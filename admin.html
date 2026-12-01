@@ -3872,7 +3872,7 @@ function renderAdminCancelledCare(){
     const who=child?pilotChildShortName(child.name):"幼兒";
     const why=reasons[r.cancel_reason]||r.cancel_reason||"當時未提供原因";
     const when=r.cancelled_at?formatDateTime(r.cancelled_at):"歷史紀錄未保留時間";
-    const extra=r.cancel_note?'<div style="margin-top:5px">💬 家長補充：'+escapeHtml(r.cancel_note)+'</div>':'';
+    const extra=r.cancel_note?'<div style="margin-top:5px">💬 取消備註：'+escapeHtml(r.cancel_note)+'</div>':'';
     return '<div style="padding:12px;background:#f7faf8;border:1px solid #e2e9e4;border-radius:12px;line-height:1.7;font-size:.86rem">'
       +'<b>'+escapeHtml(who)+'｜'+escapeHtml(requestTypeText(r.request_type))+'</b>'
       +'<div>原訂時段：'+escapeHtml(requestTimeText(r))+'</div>'
@@ -4098,6 +4098,20 @@ function setFilter(
 ==================================================
 */
 
+
+function adminCancelButton(r){
+ if(currentStaff?.role!=="admin" || r.request_date<getTaiwanDateString() || (!["submitted","pending","approved","waitlist"].includes(r.status) && !(r.status==="completed" && ["temporary","extended"].includes(r.request_type))) || !["leave","pickup_early","temporary","extended"].includes(r.request_type)) return "";
+ return `<button type="button" class="btn btnRed" style="margin-top:12px;width:100%" onclick="adminCancelRequest('${r.id}',this)">↩ 協助家長取消申請</button>`;
+}
+async function adminCancelRequest(id,btn){
+ const r=requests.find(x=>x.id===id); if(!r||currentStaff?.role!=="admin")return;
+ if(["temporary","extended"].includes(r.request_type)&&!confirm("系統將依托育完成紀錄判定是否保留費用。若幼兒已接受托育但尚未登記完成，請先完成紀錄再取消。"))return;
+ const note=prompt("請輸入取消原因（必填，最多300字）"); if(note===null||!note.trim()||note.trim().length>300)return;
+ if(!confirm("確定取消此申請？已完成托育保留費用；未完成且已收費者列為待退款，不會自動退錢。"))return;
+ btn.disabled=true;
+ try{const {data,error}=await supabaseClient.rpc("admin_cancel_request_safe",{p_request_id:id,p_note:note.trim()});if(error||!data?.ok)throw new Error(error?.message||"取消未完成");alert("已取消申請");await refreshRequests();await refreshDailyCareFees();await refreshCareCashPending();}catch(e){alert(e.message||String(e));}finally{btn.disabled=false;}
+}
+
 function renderRequests(){
 
   let list =
@@ -4191,12 +4205,21 @@ function renderRequests(){
   }
 
 
-  $("requestList").innerHTML =
-    list
-      .map(
-        requestCardHtml
-      )
-      .join("");
+  const groups=[]; const byKey=new Map();
+  for(const r of list){
+    if(r.request_type!=="leave" || !r.created_at){groups.push([r]);continue;}
+    const key=JSON.stringify([r.child_id,r.guardian_id,r.status,r.care_group,r.requested_start_time,r.requested_end_time,r.reason,r.admin_note,r.created_at]);
+    if(!byKey.has(key)){const g=[];byKey.set(key,g);groups.push(g);}
+    byKey.get(key).push(r);
+  }
+  $("requestList").innerHTML=groups.map(g=>{
+    if(g.length===1)return requestCardHtml(g[0]);
+    g.sort((a,b)=>a.request_date.localeCompare(b.request_date));
+    const dates=[...new Set(g.map(r=>r.request_date))];
+    if(dates.length!==g.length || dates.some((d,i)=>i>0 && Date.parse(d)-Date.parse(dates[i-1])!==86400000))return g.map(requestCardHtml).join("");
+    const child=childrenMap[g[0].child_id];
+    return `<details class="requestCard"><summary style="cursor:pointer;font-weight:900">${escapeHtml(child?pilotChildShortName(child.name):"幼兒")}｜連續請假 ${dates.length} 天 · ${escapeHtml(dates[0])}～${escapeHtml(dates[dates.length-1])}</summary><div class="helper">展開查看每日申請與操作</div>${g.map(requestCardHtml).join("")}</details>`;
+  }).join("");
 
 }
 
@@ -4472,6 +4495,7 @@ function requestCardHtml(
       ${adminActionHtml(
         r
       )}
+      ${adminCancelButton(r)}
 
     </div>
   `;
