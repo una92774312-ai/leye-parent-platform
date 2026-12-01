@@ -1543,6 +1543,12 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
 </div>
 <div aria-live="polite" class="helper" id="dailyCareFeeSummary">請按查詢收費。</div>
 <div id="dailyCareFeeList" style="display:grid;gap:8px;margin-top:12px"></div>
+<hr style="border:0;border-top:1px solid #dfe7e9;margin:18px 0">
+<div class="panelTitle">跨日帳務管理</div>
+<button class="btn btnBlue" type="button" onclick="refreshCareCashPending()">↻ 更新待補繳／找零</button>
+<p class="helper" id="careCashSummary" aria-live="polite">請更新帳務清單。</p>
+<h3>待補繳費用</h3><div id="careDebtList" style="display:grid;gap:8px"></div>
+<h3>待領取零錢</h3><div id="careChangeList" style="display:grid;gap:8px"></div>
 </div>
 <!-- 行政逾時接送管理：只有 admin 可編輯，所有儲存由資料庫 RPC 驗證並稽核 -->
 <div class="panel" id="latePickupAdminPanel">
@@ -8163,6 +8169,7 @@ async function refreshDailyCareFees(){
   const date=document.getElementById("dailyCareFeeDate")?.value||getTaiwanDateString();
   const summary=document.getElementById("dailyCareFeeSummary"),list=document.getElementById("dailyCareFeeList");
   if(!summary||!list)return;
+  void refreshCareCashPending();
   summary.textContent="正在查詢……";list.replaceChildren();
   const {data,error}=await supabaseClient.rpc("admin_daily_care_fee_overview",{p_date:date});
   if(error){summary.textContent="查詢失敗："+error.message;return;}
@@ -8192,7 +8199,7 @@ async function refreshDailyCareFees(){
     }
     if(x.fee_status==="refund_required"){
       const btn=document.createElement("button");btn.type="button";btn.className="btn btnOrange";btn.style.marginTop="9px";btn.textContent="確認已退款 NT$"+Number(x.collected_amount||0);
-      btn.onclick=async()=>{if(!confirm("確認已實際退還 NT$"+Number(x.collected_amount||0)+"？"))return;btn.disabled=true;try{const {data,error}=await supabaseClient.rpc("admin_mark_care_fee_refunded",{p_request_id:x.id});if(error||!data?.ok)throw new Error(error?.message||"退款登記未完成");alert("已確認退款紀錄");}catch(e){alert(e.message);}finally{await refreshDailyCareFees();}};el.append(btn);
+      btn.onclick=async()=>{if(!confirm("確認已實際退還托育費 NT$"+Number(x.collected_amount||0)+"？若另有待找零，請在待領取零錢區另外確認，不可重複支付。"))return;btn.disabled=true;try{const {data,error}=await supabaseClient.rpc("admin_mark_care_fee_refunded",{p_request_id:x.id});if(error||!data?.ok)throw new Error(error?.message||"退款登記未完成");alert("已確認退款紀錄");}catch(e){alert(e.message);}finally{await refreshDailyCareFees();}};el.append(btn);
     }
     list.append(el);
   }
@@ -8200,18 +8207,43 @@ async function refreshDailyCareFees(){
 
 
 async function adminMarkCareFeeCollected(item,button,date){
-  const amount=Number(item.expected_amount||0);
-  if(!amount || !item.id){alert("收費資料不完整，請重新查詢。");return;}
-  const label=(item.morning_class||"未分班")+"｜"+pilotChildShortName(item.child_name)+"｜"+(item.type==="temporary"?"臨托":"延托");
-  if(!confirm("請確認已實際收到款項後再登記。\n\n"+label+"\n日期："+date+"\n金額：NT$"+amount+"\n\n登記後，課後老師也會看見已收費狀態。"))return;
-  button.disabled=true;button.textContent="儲存中…";
+  const amount=Number(item.expected_amount||item.amount_due||0);
+  if(!amount||!item.id){alert("收費資料不完整，請重新查詢。");return;}
+  const raw=prompt("應收 NT$"+amount+"，請輸入實際收到的現金金額（取消則不登記）",String(amount));
+  if(raw===null)return;
+  const cash=Number(raw);
+  if(!raw.trim()||!Number.isInteger(cash)||cash<amount||cash>100000){alert("請輸入有效的實收金額，不得低於應收費用。");return;}
+  if(!confirm("確認已實收 NT$"+cash+"？應找零 NT$"+(cash-amount)+(cash>amount?"，請家長下一個上課日至辦公室領取。":"")))return;
+  button.disabled=true;
   try{
-    const {data,error}=await supabaseClient.rpc("teacher_mark_care_fee_collected",{p_request_id:item.id});
+    const {data,error}=await supabaseClient.rpc("record_care_cash",{p_request_id:item.id,p_unpaid:false,p_cash:cash});
+    if(error||!data?.ok)throw new Error(error?.message||"未確認儲存成功");
+    alert("已登記收費，應找零 NT$"+(cash-amount));
+  }catch(e){alert("收費登記失敗："+e.message);}
+  finally{button.disabled=false;await refreshDailyCareFees();}
+}
+async function refreshCareCashPending(){
+  const summary=document.getElementById("careCashSummary"),debt=document.getElementById("careDebtList"),change=document.getElementById("careChangeList");
+  if(!summary||!debt||!change)return;
+  summary.textContent="正在查詢…";debt.replaceChildren();change.replaceChildren();
+  try{
+    const {data,error}=await supabaseClient.rpc("admin_care_cash_pending");
     if(error)throw error;
-    if(!data?.ok)throw new Error("資料庫未確認儲存成功");
-    alert(data.result==="already_collected"?"此筆費用已由其他老師登記，沒有重複收費。":"已登記收費 NT$"+Number(data.amount||amount)+"，課後老師可同步查詢。");
-  }catch(e){alert("收費登記失敗："+(e.message||String(e)));}
-  finally{await refreshDailyCareFees();}
+    const rows=Array.isArray(data)?data:[];
+    const ds=rows.filter(x=>x.kind==="debt"),cs=rows.filter(x=>x.kind==="change");
+    summary.textContent="待補繳 "+ds.length+" 筆 NT$"+ds.reduce((n,x)=>n+Number(x.amount_due),0)+"｜待找零 "+cs.length+" 筆 NT$"+cs.reduce((n,x)=>n+Number(x.change_due),0);
+    for(const [items,target] of [[ds,debt],[cs,change]]){
+      if(!items.length)target.textContent="目前沒有待處理紀錄。";
+      for(const x of items){
+        const el=document.createElement("div");el.className="staffRow";
+        const head=document.createElement("strong");head.textContent=(x.morning_class||"未分班")+"｜"+pilotChildShortName(x.child_name)+"｜"+x.request_date;
+        const detail=document.createElement("div");detail.className="helper";detail.textContent=(x.request_type==="temporary"?"臨托":"延托")+"｜應收 NT$"+x.amount_due+(x.kind==="debt"?"｜欠費登記："+(x.debt_staff||"—"):"｜實收 NT$"+x.cash_received+"｜應找零 NT$"+x.change_due+"｜收費："+(x.collector_name||"—"));
+        const btn=document.createElement("button");btn.className="btn btnGreen";btn.type="button";btn.style.marginTop="8px";btn.textContent=x.kind==="debt"?"確認補繳":"確認家長已領取零錢";
+        btn.onclick=async()=>{if(x.kind==="debt")return adminMarkCareFeeCollected(x,btn,x.request_date);if(!confirm("確認已實際交付零錢 NT$"+x.change_due+"？此金額不包含托育退款。"))return;btn.disabled=true;try{const {data,error}=await supabaseClient.rpc("admin_confirm_care_change",{p_request_id:x.id});if(error||!data?.ok)throw new Error(error?.message||"儲存失敗");}catch(e){alert(e.message);}finally{await refreshCareCashPending();}};
+        el.append(head,detail,btn);target.append(el);
+      }
+    }
+  }catch(e){summary.textContent="帳務查詢失敗："+e.message;}
 }
 
 
