@@ -1948,12 +1948,9 @@ label.title{font-size:.87rem;margin-bottom:7px}
         預計抵達時間
       </label>
 
-      <input
-        id="delayArrivalTime"
-        type="time"
-        value="16:20"
-        onchange="refreshLateNotice()"
-      >
+      <select id="delayArrivalTime" onchange="refreshLateNotice()">
+        <option value="16:00">16:00</option>
+      </select>
 
     </div>
 
@@ -2009,7 +2006,8 @@ label.title{font-size:.87rem;margin-bottom:7px}
 
         <br>
 
-        16:11－17:05 完成接送：臨時延長照顧 1 小時，系統試算 50 元。<br>
+        超過16:10請另外申請臨時托育。<br>
+        16:11－17:05 實際完成接送：臨時延長照顧 1 小時，系統試算 50 元。<br>
         17:06－18:05 完成接送：臨時延長照顧 2 小時，系統試算 100 元。<br>
         18:06 起：系統試算為臨時延長照顧 100 元＋逾時照顧半小時 30 元（合計 130 元）。
 
@@ -2032,7 +2030,8 @@ label.title{font-size:.87rem;margin-bottom:7px}
 
         <br>
 
-        17:06－18:05 完成接送：延長照顧 1 小時，系統試算 35 元。<br>
+        超過17:05請另外申請延長托育。<br>
+        17:06－18:05 實際完成接送：延長照顧 1 小時，系統試算 35 元。<br>
         18:06 起：系統試算為延長照顧 35 元＋逾時照顧半小時 30 元（合計 65 元）。
 
       </div>
@@ -4084,12 +4083,7 @@ async function syncDelayOriginalTimeFromChildren(){
     const original=times[0];
     if(!["16:00","17:00","18:00"].includes(original))return;
     $("delayOriginalTime").value=original;
-    const arrival=$("delayArrivalTime");
-    if(arrival){
-      const [hours,mins]=original.split(':').map(Number);
-      const total=hours*60+mins+20;
-      arrival.value=String(Math.floor(total/60)).padStart(2,'0')+':'+String(total%60).padStart(2,'0');
-    }
+    syncLateArrivalOptions(original, true);
     refreshLateNotice();
   }catch(err){console.warn('無法自動帶入原訂接回時間',err);}
 }
@@ -4100,11 +4094,31 @@ document.addEventListener('change',event=>{
 });
 
 
+function syncLateArrivalOptions(original, reset=false){
+  const el=$("delayArrivalTime");
+  const start={"16:00":960,"17:00":1020,"18:00":1080}[original];
+  const end={"16:00":970,"17:00":1025,"18:00":1439}[original];
+  if(!el || start===undefined)return;
+  const previous=el.value;
+  if(el.dataset.original!==original){
+    el.replaceChildren();
+    for(let m=start;m<=end;m++){
+      const t=String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+      el.add(new Option(t,t));
+    }
+    el.dataset.original=original;
+    reset=true;
+  }
+  el.value=reset?original:previous;
+  if(!el.value)el.value=original;
+}
+
 function refreshLateNotice(){
 
   const original =
     $("delayOriginalTime").value;
 
+  syncLateArrivalOptions(original);
   const arrival =
     $("delayArrivalTime").value;
 
@@ -4127,60 +4141,15 @@ function refreshLateNotice(){
       </div>
     `;
 
-  if(
-    original === "16:00"
-  ){
-
-    html +=
-
-    `
-      <div class="ruleLine">
-        ⏰ ${rule.lateAfter} 過後完成接送：${rule.statusName}
-      </div>
-
-      <div class="ruleLine">
-        💰 16:11－17:05：臨時延長照顧 50 元／17:06－18:05：100 元／18:06 起：100 元＋逾時照顧 30 元
-      </div>
-
-      <div class="ruleLine">
-        📌 不列入無故延遲三次累計
-      </div>
-
-      <div class="ruleLine">
-        📌 正式收費以本園核定並公告之標準為準
-      </div>
-    `;
-
-  }
-  else{
-
-    const feeText =
-      original === "17:00"
-      ?
-      "17:06－18:05：延長照顧 35 元／18:06 起：35 元＋逾時照顧 30 元"
-      :
-      "18:06 起：逾時照顧 30 元";
-
-    html +=
-
-    `
-      <div class="ruleLine">
-        📢 最晚通知時間：${rule.noticeDeadline}
-      </div>
-
-      <div class="ruleLine">
-        ⏰ ${rule.lateAfter} 過後完成接送：${rule.statusName}
-      </div>
-
-      <div class="ruleLine">
-        💰 ${feeText}
-      </div>
-
-      <div class="ruleLine">
-        📌 正式收費以本園核定並公告之標準為準
-      </div>
-    `;
-
+  if(original === "16:00"){
+    html += `<div class="ruleLine">可通報時間：16:00～16:10。超過16:10請另外申請臨時托育。</div>
+      <button type="button" class="btn btnPrimary" onclick="showPage('temporary')">前往臨時托育申請</button>`;
+  }else if(original === "17:00"){
+    html += `<div class="ruleLine">可通報時間：17:00～17:05。超過17:05請另外申請延長托育。</div>
+      <button type="button" class="btn btnPrimary" onclick="showPage('extended')">前往延長托育申請</button>`;
+  }else{
+    html += `<div class="ruleLine">18:00起可通報晚到。實際接回超過18:05，不論是否提前通知，皆依園方規定記逾時接送1點。</div>
+      <div class="ruleLine">逾時照顧費用依園方核定標準辦理。</div>`;
   }
 
   const estimatedFee =
@@ -4667,11 +4636,11 @@ async function submitPickup(){
 
 
     if(
-      arrival <= original
+      arrival < original
     ){
 
       alert(
-        "「我會晚到」的預計抵達時間應晚於原訂接回時間。"
+        "「我會晚到」的預計抵達時間不得早於原訂接回時間。"
       );
 
       return;
@@ -4679,6 +4648,12 @@ async function submitPickup(){
     }
 
 
+    if(original === "16:00" && arrival > "16:10"){
+      alert("超過16:10請使用臨時托育申請功能。"); return;
+    }
+    if(original === "17:00" && arrival > "17:05"){
+      alert("超過17:05請使用延長托育申請功能。"); return;
+    }
     try{
       const trueTimes=await Promise.all(list.map(child=>getOriginalPickupTime(child.id)));
       if(trueTimes.some(t=>t!==original)){
