@@ -1449,7 +1449,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
 .adminSectionLabel{font-size:.82rem;color:#54705a;font-weight:900;letter-spacing:.04em;margin:18px 0 9px;padding-left:5px}
 .adminSectionNav a:focus-visible{outline:3px solid #1976d2;outline-offset:3px}
 
-#parent-binding,#staff-management,#schoolClosedPanel{display:none !important;}
+#parent-binding,#schoolClosedPanel{display:none !important;}
 </style></head>
 <body>
 <div class="app">
@@ -1502,6 +1502,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
 <p class="helper">班導與課後行政各自確認；此處不會變更幼兒原本的請假取消狀態。</p>
 <div class="cancelAckList" id="adminCancelAckList">尚未讀取。</div>
 </details>
+<div id="scheduleReminder" class="panel" style="display:none;background:#fff8e1;margin-bottom:12px" aria-live="polite"></div>
 <div class="summaryGrid">
 <div class="summaryCard summaryAction" onclick="openRequestView('pending')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openRequestView('pending')}" role="button" tabindex="0">
 <div class="summaryLabel">待處理申請</div>
@@ -1738,87 +1739,6 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
 <!-- ====================================== -->
 <!-- 老師與課後班排班管理 V16 -->
 <!-- ====================================== -->
-<div class="panel adminManagePanel adminSecondaryPanel" id="staff-management" style="display:none">
-<div class="panelTitle">👩‍🏫 老師與課後班管理</div>
-<div class="helper">正式啟用名單以 27 位人員為主；此處只顯示目前啟用中的教職員。</div>
-<div class="manageTabs">
-<button class="manageTab active" id="manageTabStaff" onclick="setManageTab('staff')" type="button">👩‍🏫 老師名單</button>
-<button class="manageTab" id="manageTabSchedule" onclick="setManageTab('schedule')" type="button">📅 月排班匯入</button>
-<button class="manageTab" id="manageTabLine" onclick="setManageTab('line')" type="button">🔗 LINE 綁定</button>
-</div>
-<div class="manageSection active" id="manageStaffSection">
-<div class="staffTopBar">
-<input class="staffSearch" id="staffSearch" oninput="renderStaffManagement()" placeholder="搜尋老師姓名"/>
-<select class="staffFilter" id="staffRoleFilter" onchange="renderStaffManagement()">
-<option value="all">全部身分</option>
-<option value="admin">行政老師</option>
-<option value="class_teacher">原班導師</option>
-<option value="aftercare_teacher">支援／外聘</option>
-</select>
-<button class="btn btnGreen" onclick="toggleAddStaffBox()" type="button">＋ 新增老師</button>
-</div>
-<div class="staffStats" id="staffStats"></div>
-<div class="staffAddBox" id="staffAddBox">
-<div class="manageCardTitle">新增老師</div>
-<div class="staffEditGrid">
-<div><div class="helper">姓名</div><input id="newStaffName" placeholder="例：王小美"/></div>
-<div><div class="helper">主要身分</div><select id="newStaffRole"><option value="class_teacher">原班導師</option><option value="aftercare_teacher">支援／外聘</option><option value="admin">行政老師</option></select></div>
-<div><div class="helper">固定原班</div><select id="newStaffHomeroom"><option value="">無</option><option value="C01">櫻桃班</option><option value="C02">蘋果班</option><option value="C03">蝴蝶班</option><option value="C04">白兔班</option><option value="C05">蜜蜂班</option><option value="C06">袋鼠班</option><option value="C07">綿羊班</option><option value="C08">企鵝班</option></select></div>
-<div><div class="helper">固定課後班</div><select id="newStaffAftercare"><option value="">無</option><option value="AC01">蝴蝶班｜18:00</option><option value="AC02">白兔班｜17:00</option><option value="AC03">蜜蜂班｜18:00</option><option value="AC04">綿羊班｜17:00</option><option value="AC05">櫻桃班｜幼幼</option><option value="AC06">蘋果班｜幼幼</option></select></div>
-<div><div class="helper">Excel 別名（選填）</div><input id="newStaffAliases" placeholder="例：小美, 美美"/></div>
-</div>
-<div class="actionButtons"><button class="btn btnGreen" onclick="addStaffMember()" type="button">儲存新增</button><button class="btn btnGray" onclick="toggleAddStaffBox(false)" type="button">取消</button></div>
-</div>
-<div id="staffManageList"><div class="empty">請先登入行政帳號。</div></div>
-</div>
-<div class="manageSection" id="manageScheduleSection">
-<div class="manageCard">
-<div class="manageCardTitle">上傳每月 Excel 班表</div>
-<div class="scheduleToolbar">
-<div><div class="helper">Excel 檔案</div><input accept=".xlsx,.xls" id="scheduleExcelFile" onchange="loadScheduleExcel(event)" type="file"/></div>
-<div><div class="helper">工作表</div><select id="scheduleSheetSelect" onchange="parseSelectedScheduleSheet()"><option value="">請先選擇 Excel</option></select></div>
-<button class="btn btnBlue" onclick="parseSelectedScheduleSheet()" type="button">🔎 解析班表</button>
-</div>
-<div class="helper" id="scheduleFileState">尚未選擇 Excel。</div>
-<div aria-live="polite" class="helper" id="scheduleClassDetection">班級辨識：尚未解析。</div>
-<div class="scheduleSummary">
-<div class="scheduleSummaryItem"><div class="helper">月份</div><div class="scheduleSummaryNumber" id="scheduleMonthSummary">—</div></div>
-<div class="scheduleSummaryItem"><div class="helper">正式老師排班</div><div class="scheduleSummaryNumber" id="scheduleStaffCount">0</div></div>
-<div class="scheduleSummaryItem"><div class="helper">支援老師排班</div><div class="scheduleSummaryNumber" id="scheduleSupportCount">0</div></div>
-<div class="scheduleSummaryItem"><div class="helper">未建檔支援提醒</div><div class="scheduleSummaryNumber" id="scheduleUnmatchedCount">0</div></div>
-<div class="scheduleSummaryItem"><div class="helper">排班衝突／錯誤</div><div class="scheduleSummaryNumber red" id="scheduleProblemCount">0</div></div>
-</div>
-<div class="previewBox" id="schedulePreview" style="display:none"><div class="previewHeader">班表預覽與檢查</div><div class="previewBody" id="schedulePreviewBody"></div></div>
-<div class="actionButtons"><button class="btn btnGreen" disabled="" id="scheduleImportBtn" onclick="confirmScheduleImport()" type="button">✅ 確認匯入本月班表</button></div>
-<div class="helper">園務會議當天的國小、巡輔等支援老師會按姓名匯入；其他未建檔的姓名也會列為「其他支援」，不需先建立帳號。請在預覽核對提醒；只有真正的排班衝突或格式錯誤會阻止匯入。</div>
-</div>
-<div class="manageCard" id="currentScheduleBox" style="margin-top:12px">
-<div class="manageCardTitle">目前資料庫月排班</div>
-<div class="scheduleToolbar" style="margin-top:10px">
-<div>
-<div class="helper">年份</div>
-<input id="dbScheduleYear" max="2100" min="2025" type="number"/>
-</div>
-<div>
-<div class="helper">月份</div>
-<select id="dbScheduleMonth">
-<option value="1">1 月</option><option value="2">2 月</option><option value="3">3 月</option><option value="4">4 月</option><option value="5">5 月</option><option value="6">6 月</option><option value="7">7 月</option><option value="8">8 月</option><option value="9">9 月</option><option value="10">10 月</option><option value="11">11 月</option><option value="12">12 月</option>
-</select>
-</div>
-<button class="btn btnBlue" onclick="loadDatabaseScheduleView()" type="button">📋 查看資料庫班表</button>
-</div>
-<div class="empty" id="currentScheduleList">可直接選擇月份查看已匯入資料，不必先上傳 Excel。</div>
-</div>
-</div>
-<div class="manageSection" id="manageLineSection">
-<div class="manageCard">
-<div class="manageCardTitle">LINE 綁定狀態</div>
-<div class="helper">老師不需要自行找 LINE User ID；之後由老師平台送出綁定申請，行政只需確認。這裡先管理「已綁定／未綁定」與待審申請。</div>
-<div class="staffStats" id="lineBindingStats"></div>
-<div class="lineBindingList" id="lineBindingList"><div class="empty">尚未載入綁定資料。</div></div>
-</div>
-</div>
-</div>
 <dialog class="staffEditDialog" id="staffEditDialog">
 <div class="staffEditBody">
 <div class="staffEditHeader"><div class="staffEditTitle" id="staffEditTitle">編輯老師</div><button class="staffMiniBtn" onclick="closeStaffEditor()" type="button">✕</button></div>
@@ -1904,6 +1824,103 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
     </div>
 </div>
 </div>
+<section class="panel" style="display:none" id="substitutionPanel">
+<div class="panelTitle">🔄 臨時代課安排（限行政管理）</div>
+<p class="helper">選擇日期及班級後自動帶入當日負責老師；代課候選名單僅列出當天沒有課後班職務的人員。代課只調整指定日期，不變更固定排班。</p>
+<div class="staffEditGrid">
+<div><div class="helper">代課日期</div><input id="subDate" onchange="refreshSubstituteChoices()" type="date"/></div>
+<div><div class="helper">課後班</div><select id="subClass" onchange="refreshSubstituteChoices()"><option value="">選擇班級</option></select></div>
+<div><div class="helper">請假老師（當日排班）</div><select id="subAbsent"><option value="">請先選擇日期與班級</option></select></div>
+<div><div class="helper">代課老師（當日無課後班）</div><select id="subTeacher"><option value="">請先選擇日期與班級</option></select></div>
+</div>
+<div class="helper" style="margin-top:10px">若當天有兩位以上原排班老師，請確認要替換的是哪一位；沒有可用代課老師時不可送出。</div>
+<div class="helper" style="margin-top:12px">代課原因（請勿填寫健康等敏感資訊）</div>
+<input id="subNote" maxlength="300" placeholder="例：當日職務調整" style="width:100%;box-sizing:border-box"/>
+<button class="btn btnGreen" id="subSave" onclick="submitAftercareSubstitution()" style="margin-top:12px" type="button">確認安排代課</button>
+<p aria-live="polite" class="helper" id="subStatus"></p>
+</section>
+<div class="panel adminManagePanel" id="staff-management" style="display:none">
+<div class="panelTitle">👩‍🏫 老師與課後班管理</div>
+<div class="helper">正式啟用名單以 27 位人員為主；此處只顯示目前啟用中的教職員。</div>
+<div class="manageTabs">
+<button class="manageTab active" id="manageTabStaff" onclick="setManageTab('staff')" type="button">👩‍🏫 老師名單</button>
+<button class="manageTab" id="manageTabSchedule" onclick="setManageTab('schedule')" type="button">📅 月排班匯入</button>
+<button class="manageTab" id="manageTabLine" onclick="setManageTab('line')" type="button">🔗 LINE 綁定</button>
+</div>
+<div class="manageSection active" id="manageStaffSection">
+<div class="staffTopBar">
+<input class="staffSearch" id="staffSearch" oninput="renderStaffManagement()" placeholder="搜尋老師姓名"/>
+<select class="staffFilter" id="staffRoleFilter" onchange="renderStaffManagement()">
+<option value="all">全部身分</option>
+<option value="admin">行政老師</option>
+<option value="class_teacher">原班導師</option>
+<option value="aftercare_teacher">支援／外聘</option>
+</select>
+<button class="btn btnGreen" onclick="toggleAddStaffBox()" type="button">＋ 新增老師</button>
+</div>
+<div class="staffStats" id="staffStats"></div>
+<div class="staffAddBox" id="staffAddBox">
+<div class="manageCardTitle">新增老師</div>
+<div class="staffEditGrid">
+<div><div class="helper">姓名</div><input id="newStaffName" placeholder="例：王小美"/></div>
+<div><div class="helper">主要身分</div><select id="newStaffRole"><option value="class_teacher">原班導師</option><option value="aftercare_teacher">支援／外聘</option><option value="admin">行政老師</option></select></div>
+<div><div class="helper">固定原班</div><select id="newStaffHomeroom"><option value="">無</option><option value="C01">櫻桃班</option><option value="C02">蘋果班</option><option value="C03">蝴蝶班</option><option value="C04">白兔班</option><option value="C05">蜜蜂班</option><option value="C06">袋鼠班</option><option value="C07">綿羊班</option><option value="C08">企鵝班</option></select></div>
+<div><div class="helper">固定課後班</div><select id="newStaffAftercare"><option value="">無</option><option value="AC01">蝴蝶班｜18:00</option><option value="AC02">白兔班｜17:00</option><option value="AC03">蜜蜂班｜18:00</option><option value="AC04">綿羊班｜17:00</option><option value="AC05">櫻桃班｜幼幼</option><option value="AC06">蘋果班｜幼幼</option></select></div>
+<div><div class="helper">Excel 別名（選填）</div><input id="newStaffAliases" placeholder="例：小美, 美美"/></div>
+</div>
+<div class="actionButtons"><button class="btn btnGreen" onclick="addStaffMember()" type="button">儲存新增</button><button class="btn btnGray" onclick="toggleAddStaffBox(false)" type="button">取消</button></div>
+</div>
+<div id="staffManageList"><div class="empty">請先登入行政帳號。</div></div>
+</div>
+<div class="manageSection" id="manageScheduleSection">
+<div class="manageCard">
+<div class="manageCardTitle">上傳每月 Excel 班表</div>
+<div class="scheduleToolbar">
+<div><div class="helper">Excel 檔案</div><input accept=".xlsx,.xls" id="scheduleExcelFile" onchange="loadScheduleExcel(event)" type="file"/></div>
+<div><div class="helper">工作表</div><select id="scheduleSheetSelect" onchange="parseSelectedScheduleSheet()"><option value="">請先選擇 Excel</option></select></div>
+<button class="btn btnBlue" onclick="parseSelectedScheduleSheet()" type="button">🔎 解析班表</button>
+</div>
+<div class="helper" id="scheduleFileState">尚未選擇 Excel。</div>
+<div aria-live="polite" class="helper" id="scheduleClassDetection">班級辨識：尚未解析。</div>
+<div class="scheduleSummary">
+<div class="scheduleSummaryItem"><div class="helper">月份</div><div class="scheduleSummaryNumber" id="scheduleMonthSummary">—</div></div>
+<div class="scheduleSummaryItem"><div class="helper">正式老師排班</div><div class="scheduleSummaryNumber" id="scheduleStaffCount">0</div></div>
+<div class="scheduleSummaryItem"><div class="helper">支援老師排班</div><div class="scheduleSummaryNumber" id="scheduleSupportCount">0</div></div>
+<div class="scheduleSummaryItem"><div class="helper">未建檔支援提醒</div><div class="scheduleSummaryNumber" id="scheduleUnmatchedCount">0</div></div>
+<div class="scheduleSummaryItem"><div class="helper">排班衝突／錯誤</div><div class="scheduleSummaryNumber red" id="scheduleProblemCount">0</div></div>
+</div>
+<div class="previewBox" id="schedulePreview" style="display:none"><div class="previewHeader">班表預覽與檢查</div><div class="previewBody" id="schedulePreviewBody"></div></div>
+<div class="actionButtons"><button class="btn btnGreen" disabled="" id="scheduleImportBtn" onclick="confirmScheduleImport()" type="button">✅ 確認匯入本月班表</button></div>
+<div class="helper">園務會議當天的國小、巡輔等支援老師會按姓名匯入；其他未建檔的姓名也會列為「其他支援」，不需先建立帳號。請在預覽核對提醒；只有真正的排班衝突或格式錯誤會阻止匯入。</div>
+</div>
+<div class="manageCard" id="currentScheduleBox" style="margin-top:12px">
+<div class="manageCardTitle">目前資料庫月排班</div>
+<div class="scheduleToolbar" style="margin-top:10px">
+<div>
+<div class="helper">年份</div>
+<input id="dbScheduleYear" max="2100" min="2025" type="number"/>
+</div>
+<div>
+<div class="helper">月份</div>
+<select id="dbScheduleMonth">
+<option value="1">1 月</option><option value="2">2 月</option><option value="3">3 月</option><option value="4">4 月</option><option value="5">5 月</option><option value="6">6 月</option><option value="7">7 月</option><option value="8">8 月</option><option value="9">9 月</option><option value="10">10 月</option><option value="11">11 月</option><option value="12">12 月</option>
+</select>
+</div>
+<button class="btn btnBlue" onclick="loadDatabaseScheduleView()" type="button">📋 查看資料庫班表</button>
+</div>
+<div class="empty" id="currentScheduleList">可直接選擇月份查看已匯入資料，不必先上傳 Excel。</div>
+</div>
+</div>
+<div class="manageSection" id="manageLineSection">
+<div class="manageCard">
+<div class="manageCardTitle">LINE 綁定狀態</div>
+<div class="helper">老師不需要自行找 LINE User ID；之後由老師平台送出綁定申請，行政只需確認。這裡先管理「已綁定／未綁定」與待審申請。</div>
+<div class="staffStats" id="lineBindingStats"></div>
+<div class="lineBindingList" id="lineBindingList"><div class="empty">尚未載入綁定資料。</div></div>
+</div>
+</div>
+</div>
+
 </div>
 <div style="text-align:center;margin:0 auto 24px;font-size:12px;color:#78909c">
 <a href="privacy.html" rel="noopener" target="_blank">個人資料蒐集告知暨隱私權說明</a>
@@ -2174,6 +2191,7 @@ async function validateAdmin(){
     );
 
 
+  $("substitutionPanel").style.display=staff.role==="admin"?"block":"none";
   await refreshAll();
 
   if(
@@ -2222,7 +2240,7 @@ async function refreshAll(){
   await Promise.all([
     refreshPickupRecords(),
     refreshRequests(),
-    ...(currentStaff.role==="admin" ? [refreshStaffManagement(),loadSchoolClosedAdmin()] : [])
+    ...(currentStaff.role==="admin" ? [refreshStaffManagement(),loadSchoolClosedAdmin(),initializeSubstitutionManagement(),checkScheduleReminder()] : [])
   ]);
   try{await loadAdminCancelAcks();}catch(e){console.warn("取消請假確認讀取失敗",e);}
 
@@ -7438,6 +7456,7 @@ async function renderSchedulePreview(){
   );
 
 
+  await checkScheduleReminder();
   await renderSchedulePreview();
   await loadDatabaseScheduleView(
     parsedScheduleYear,
@@ -8277,6 +8296,59 @@ async function refreshNotificationCenter(){
    rows.append(line);
  }
 }
+
+async function initializeSubstitutionManagement(){
+  const date=$("subDate"),klass=$("subClass");
+  if(!date || !klass || !currentStaff || currentStaff.role!=="admin")return;
+  date.value=getTaiwanDateString();
+  const {data,error}=await supabaseClient.from("aftercare_classes").select("id,name").eq("active",true).order("name");
+  if(error){$("subStatus").textContent="班級讀取失敗："+error.message;return;}
+  klass.innerHTML='<option value="">選擇班級</option>'+(data||[]).map(x=>'<option value="'+escapeHtml(x.id)+'">'+escapeHtml(x.name)+'</option>').join("");
+}
+async function refreshSubstituteChoices(){
+  const date=$("subDate").value,klass=$("subClass").value,absent=$("subAbsent"),teacher=$("subTeacher");
+  absent.innerHTML='<option value="">請先選擇日期與班級</option>';teacher.innerHTML='<option value="">請先選擇日期與班級</option>';
+  $("subSave").disabled=true;
+  if(!date||!klass)return;
+  const previousAbs=absent.value,previousSub=teacher.value;
+  $("subStatus").textContent="正在核對當日課後排班……";
+  const {data,error}=await supabaseClient.rpc("admin_substitute_available_staff",{p_date:date,p_class_id:klass});
+  if(error){$("subStatus").textContent="排班查詢失敗："+error.message;return;}
+  const opts=(arr,label)=>'<option value="">'+label+'</option>'+(arr||[]).map(x=>'<option value="'+escapeHtml(x.id)+'">'+escapeHtml(x.name)+'</option>').join("");
+  absent.innerHTML=opts(data?.absent,"請選擇原排班老師");
+  teacher.innerHTML=opts(data?.available,"請選擇代課老師");
+  if((data?.absent||[]).length===1)absent.value=data.absent[0].id;
+  else if(previousAbs&&(data?.absent||[]).some(x=>x.id===previousAbs))absent.value=previousAbs;
+  if(previousSub&&(data?.available||[]).some(x=>x.id===previousSub))teacher.value=previousSub;
+  $("subStatus").textContent="當日排班 "+(data?.absent||[]).length+" 位；可代課 "+(data?.available||[]).length+" 位。";
+  $("subSave").disabled=!(data?.absent?.length && data?.available?.length);
+}
+async function submitAftercareSubstitution(){
+  const date=$("subDate").value,klass=$("subClass").value,absent=$("subAbsent").value,teacher=$("subTeacher").value,btn=$("subSave");
+  if(!date||!klass||!absent||!teacher){$("subStatus").textContent="請完成日期、班級、原排班老師與代課老師選擇。";return;}
+  if(absent===teacher){$("subStatus").textContent="原排班老師與代課老師不可相同。";return;}
+  if(!confirm("確定調整 "+date+" 的課後班代課？此操作會變更當日接送授權。"))return;
+  btn.disabled=true;$("subStatus").textContent="重新檢查排班衝突並儲存……";
+  const {data,error}=await supabaseClient.rpc("assign_aftercare_substitute",{p_date:date,p_class_id:klass,p_absent_staff_id:absent,p_substitute_staff_id:teacher,p_note:$("subNote").value.trim()||null});
+  if(error){$("subStatus").textContent="儲存失敗："+error.message;btn.disabled=false;return;}
+  $("subStatus").textContent=data?.ok?"✅ 當日代課已安排，固定排班未修改。":"請重新確認代課結果。";
+  await refreshSubstituteChoices();
+}
+
+
+async function checkScheduleReminder(){
+ const el=$("scheduleReminder"); if(!el)return; el.style.display="none";
+ if(currentStaff?.role!=="admin")return;
+ const [y,m,d]=getTaiwanDateString().split('-').map(Number);
+ const targets=[new Date(Date.UTC(y,m-1,1))]; if(d>=25)targets.push(new Date(Date.UTC(y,m,1)));
+ const missing=[]; let failed=false;
+ for(const t of targets){const start=t.toISOString().slice(0,10);const end=new Date(Date.UTC(t.getUTCFullYear(),t.getUTCMonth()+1,1)).toISOString().slice(0,10);
+ const {count,error}=await supabaseClient.from('staff_assignments').select('id',{count:'exact',head:true}).gte('assignment_date',start).lt('assignment_date',end).not('aftercare_class_id','is',null).eq('active',true);
+ if(error)failed=true;else if(!count)missing.push(start.slice(0,7));}
+ if(!missing.length&&!failed)return;
+ el.style.display='block';el.innerHTML='<b>🔔 班表上傳提醒</b><p class="helper">'+(failed?'班表狀態查詢失敗，請手動確認。':missing.join('、')+' 尚無正式課後排班資料，請確認並匯入班表。')+'</p><button class="btn btnOrange" type="button" onclick="openScheduleReminder()">前往班表管理</button>';
+}
+function openScheduleReminder(){const p=$("staff-management");p.classList.remove('panelAutoCollapsed');setManageTab('schedule');p.scrollIntoView({behavior:'smooth'});}
 
 async function main(){
 
