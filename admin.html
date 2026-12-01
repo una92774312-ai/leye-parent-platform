@@ -4208,7 +4208,7 @@ function renderRequests(){
   const groups=[]; const byKey=new Map();
   for(const r of list){
     if(r.request_type!=="leave" || !r.created_at){groups.push([r]);continue;}
-    const key=JSON.stringify([r.child_id,r.guardian_id,r.status,r.care_group,r.requested_start_time,r.requested_end_time,r.reason,r.admin_note,r.created_at]);
+    const key=JSON.stringify([r.child_id,r.guardian_id,r.status,r.care_group,r.requested_start_time,r.requested_end_time,r.reason,r.note,r.admin_note,Math.floor(Date.parse(r.created_at)/60000)]);
     if(!byKey.has(key)){const g=[];byKey.set(key,g);groups.push(g);}
     byKey.get(key).push(r);
   }
