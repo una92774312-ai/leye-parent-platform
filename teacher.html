@@ -2669,7 +2669,7 @@ async function correctCareFeeCollection(
   const ok=
     window.confirm(
       "確定要撤銷這筆「已收費」紀錄嗎？\n\n"+
-      "僅限誤觸修正；若已實際收款後幼兒取消或請假，請交由行政處理退款。"
+      "僅限未實際收款的誤觸修正；若已收現金，請交由行政處理退款，不可撤銷。"
     );
 
   if(!ok) return;
@@ -2740,6 +2740,22 @@ async function correctCareFeeCollection(
   }
 }
 
+function chooseCareCash(amount,childName,date,type){
+  return new Promise(resolve=>{
+    const d=document.createElement("dialog");
+    d.style.cssText="width:min(420px,calc(100vw - 28px));border:0;border-radius:16px;padding:20px;max-height:85vh;overflow:auto;color:#263238;";
+    d.innerHTML=`<form style="display:grid;gap:12px"><strong style="font-size:1.15rem">收費登記</strong><div class="cashDetail"></div><strong>應收 NT$${amount}</strong><label><input type="radio" name="cashMode" value="exact" required> 已收費（不需找零）</label><label><input type="radio" name="cashMode" value="change"> 已收費（需要找零）</label><label><input type="radio" name="cashMode" value="debt"> 未收費（欠費）</label><label class="cashInput" hidden>實收金額 <input type="number" min="${amount+1}" max="100000" step="1" inputmode="numeric" style="width:100%"></label><div class="cashHint" aria-live="polite"></div><button type="submit" class="feeCollectBtn" disabled>確認登記</button><button type="button" class="cashCancel">取消</button></form>`;
+    d.querySelector('.cashDetail').textContent=[childName,date,type].join('｜');
+    const f=d.querySelector('form'), input=d.querySelector('input[type=number]'), hint=d.querySelector('.cashHint'), submit=d.querySelector('[type=submit]');
+    d.querySelectorAll('input[type=radio]').forEach(x=>x.style.cssText='width:auto;margin-right:8px');
+    let result=null;
+    function update(){const mode=f.elements.cashMode.value;const change=mode==='change';d.querySelector('.cashInput').hidden=!change;input.required=change;input.disabled=!change;const n=Number(input.value);submit.disabled=!mode||(change&&(!Number.isInteger(n)||n<=amount||n>100000));hint.textContent=mode==='debt'?'確認後將暫停此幼兒臨托及延托申請，直到欠費繳清。':change?(submit.disabled?'請輸入大於應收金額的整數。':`應找零 NT$${n-amount}，請口頭告知家長下一個上課日至辦公室領取。`):'';}
+    f.addEventListener('input',update);f.addEventListener('change',update);
+    f.addEventListener('submit',e=>{e.preventDefault();update();if(submit.disabled)return;const mode=f.elements.cashMode.value;result={unpaid:mode==='debt',cash:mode==='debt'?null:mode==='change'?Number(input.value):amount};d.close();});
+    d.querySelector('.cashCancel').onclick=()=>d.close();d.addEventListener('close',()=>{d.remove();resolve(result);},{once:true});document.body.appendChild(d);d.showModal();update();
+  });
+}
+
 async function markCareFeeCollected(
   requestId,
   button,
@@ -2760,22 +2776,9 @@ async function markCareFeeCollected(
   const aftercareClass=
     detail?.aftercareClass || "";
 
-  const ok=
-    window.confirm(
-      "請確認「已實際收到費用」後再按確定。\n\n"+
-      `幼兒：${childName}\n`+
-      `日期：${date}\n`+
-      `項目：${type}\n`+
-      (aftercareClass
-        ? `課後班：${aftercareClass}\n`
-        : "")+
-      (amount
-        ? `金額：NT$${amount}\n\n`
-        : "\n")+
-      "如果尚未實際收款，請按取消。"
-    );
-
-  if(!ok) return;
+  if(!Number.isInteger(amount)||amount<=0){alert("無法確認應收金額，請重新整理。");return;}
+  const choice=await chooseCareCash(amount,childName,date,type);
+  if(!choice)return;
 
   if(button){
     button.disabled=true;
@@ -2785,10 +2788,8 @@ async function markCareFeeCollected(
   try{
     const {data,error}=
       await teacherSupabase.rpc(
-        "teacher_mark_care_fee_collected",
-        {
-          p_request_id:requestId
-        }
+        "record_care_cash",
+        {p_request_id:requestId,p_unpaid:choice.unpaid,p_cash:choice.cash}
       );
 
     if(error){
@@ -2799,6 +2800,8 @@ async function markCareFeeCollected(
 
       const msg=String(error.message||"");
 
+      if(msg.includes("ADMIN_REQUIRED")){throw new Error("此筆欠費須由行政老師確認補繳。");}
+      if(msg.includes("FEE_ALREADY_PROCESSED")){throw new Error("此筆費用已處理，請重新整理確認。");}
       if(msg.includes("CHILD_ABSENT")){
         throw new Error(
           "這位幼兒今日已請假，系統已鎖定收費，不能標記已收費。"
@@ -2837,11 +2840,7 @@ async function markCareFeeCollected(
     const savedAmount=
       Number(data?.amount||amount||0);
 
-    alert(
-      data?.result==="already_collected"
-        ? `這筆費用已經記錄為已收費 NT$${savedAmount}。`
-        : `已成功記錄收費 NT$${savedAmount}。\n5 分鐘內若為誤觸，可由原收費老師撤銷。`
-    );
+    alert(choice.unpaid ? `已登記未收費 NT$${savedAmount}。臨托及延托申請暫停，請家長至辦公室補繳。` : `已成功記錄收費 NT$${savedAmount}。`+(Number(data?.change_due)>0?`\n應找零 NT$${data.change_due}，請口頭告知家長下一個上課日至辦公室領取。`:""));
 
     await Promise.all([
       loadTeacherWeekItems(),
@@ -2911,6 +2910,7 @@ function appendCareFeeControls(
     return;
   }
 
+  if(item?.care_debt||item?.debt_check_failed){box.textContent=item.care_debt?"未收費｜待行政補繳":"欠費狀態查詢失敗，請重新整理";card.appendChild(box);return;}
   if(item?.fee_status==="refunded"){box.textContent="✓ 已退款｜不再收費";card.appendChild(box);return;}
   if(item?.fee_status==="refund_required"){
     box.classList.add("warning");
@@ -2993,7 +2993,7 @@ function appendCareFeeControls(
     btn.type="button";
     btn.className="feeCollectBtn";
     btn.textContent=
-      `💰 已實際收款，確認 NT$${amount}`;
+      `💰 登記收費 NT$${amount}`;
 
     btn.addEventListener(
       "click",
@@ -3563,6 +3563,15 @@ async function changeTeacherWeek(direction){
   try{await loadTeacherWeekItems();}catch(error){console.error(error);el("todayItemsStatus").textContent="讀取週資料失敗，請稍後重試。";}
 }
 
+async function attachCareDebtFlags(items){
+ const ids=[...new Set(items.filter(x=>['temporary','extended'].includes(x.request_type)||Number(x.fee_amount)>0).map(x=>x.request_id||x.source_id).filter(x=>/^[0-9a-f-]{36}$/i.test(x||'')))];
+ if(!ids.length)return;
+ const {data,error}=await teacherSupabase.rpc('teacher_care_debt_flags',{p_request_ids:ids});
+ if(error){for(const x of items)x.debt_check_failed=true;return;}
+ const flags=new Set((data||[]).map(x=>x.request_id));
+ for(const x of items)x.care_debt=flags.has(x.request_id||x.source_id);
+}
+
 async function loadTeacherWeekItems(){
   const statusBox =
     el("todayItemsStatus");
@@ -3580,6 +3589,7 @@ async function loadTeacherWeekItems(){
     return data||{};
   };
   const data=await fetchWeek(referenceDate);
+  await attachCareDebtFlags(data.care||[]);
   // Read adjacent weeks so a single submission spanning weekends or month-end remains one card.
   // Only leave records are combined; care and pickup still display selected-week data.
   const neighborDates=[-2,-1,1,2].map(offset=>{
@@ -3769,6 +3779,7 @@ function historyCardHtml(item){
         </div>
       `;
     }
+    else if(item?.care_debt||item?.debt_check_failed){feeHtml=`<div class="feeCollectBox warning">${item.care_debt?"未收費｜待行政補繳":"欠費狀態查詢失敗，請重新整理"}</div>`;}
     else if(item?.fee_status==="refunded"){feeHtml=`<div class="feeCollectBox collected">✓ 已退款｜不再收費</div>`;}
     else if(item?.fee_status==="refund_required"){
       feeHtml=`
@@ -3829,7 +3840,7 @@ function historyCardHtml(item){
                 }
               )"
             >
-              💰 已實際收款，確認 NT$${feeAmount}
+              💰 登記收費 NT$${feeAmount}
             </button>
           </div>
         `;
@@ -3965,6 +3976,7 @@ async function searchTeacherHistory(){
       ? data.items
       : [];
 
+  await attachCareDebtFlags(items);
   meta.textContent=
     `${formatDateText(data?.start_date)} ～ ${formatDateText(data?.end_date)}｜共 ${items.length} 筆`;
 
