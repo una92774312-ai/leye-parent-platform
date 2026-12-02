@@ -1,17 +1,28 @@
 <!DOCTYPE html>
-
 <html lang="zh-Hant">
 <head>
-<meta content="no-referrer" name="referrer"/>
-<meta content="no-cache, no-store, must-revalidate" http-equiv="Cache-Control"/>
-<meta content="no-cache" http-equiv="Pragma"/>
-<meta content="0" http-equiv="Expires"/>
-<meta charset="utf-8">
-<meta content="width=device-width, initial-scale=1.0, viewport-fit=cover" name="viewport">
-<title>樂業附幼｜教職員平台 V17</title>
-<script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3"></script>
-<style>
+<meta name="referrer" content="no-referrer">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+
+  <meta charset="UTF-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+  />
+  <title>樂業附幼｜教職員平台 V16</title>
+
+  <script
+    charset="utf-8"
+    src="https://static.line-scdn.net/liff/edge/2/sdk.js"
+  ></script>
+
+  <script
+    src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3"
+  ></script>
+
+  <style>
     :root{
       --bg:#f5f7f4;
       --card:#ffffff;
@@ -43,7 +54,6 @@
         -apple-system,
         BlinkMacSystemFont,
         "Segoe UI",
-        "Noto Sans TC",
         "Microsoft JhengHei",
         sans-serif;
       background:var(--bg);
@@ -1217,6 +1227,7 @@
 .cancelAckCard button:disabled{opacity:.55;cursor:default}
 .cancelAckDetail{color:#647267;margin-top:4px}
 </style>
+
 <style>
 .leyeTeacherDialog{border:0;border-radius:18px;padding:22px;width:min(94vw,450px);max-height:85dvh;overflow:auto;background:#fff;color:#263a2d;box-shadow:0 14px 70px #0003}
 .leyeTeacherDialog::backdrop{background:#0007}
@@ -1259,317 +1270,420 @@
 .rotationSectionBody button{width:100%;margin-top:10px}
 @media(max-width:420px){.leyeRotationDialog{padding:14px}.rotationDialogHeader{top:-14px}}
 </style>
-<style>#adminSupportToggle{width:100%;border:0;background:transparent;color:#395b40;text-align:left;cursor:pointer;padding:3px;font:inherit;display:flex;gap:6px;align-items:center}#adminMorningSupport:not(.adminSupportExpanded) .adminSupportExpandable{display:none!important}#adminSupportToggle:focus-visible{outline:2px solid #26743d}</style><style> .workTitle{font-weight:900;font-size:20px}.todayClassHeading,.todayTitle{font-weight:900;font-size:18px}.todayClassRosters .rosterClassDetails>summary{font-size:15px;font-weight:900;min-height:56px;padding:12px}.rosterClassCount,.rosterSummaryText{font-size:12px;font-weight:700}.rosterDetails>summary{font-size:16px;font-weight:900;min-height:56px}.adminSupportHeader strong{font-weight:900} </style><style id="leye-v17-layout">
-#adminMorningSupport{padding:0;overflow:hidden}
-#adminSupportToggle{margin:0;padding:14px 12px;min-height:58px;display:flex;flex-wrap:nowrap;align-items:center;gap:8px;font-size:16px;font-weight:800;line-height:1.5}
-#adminSupportToggle>span:first-child{flex:0 1 auto}#adminSupportCurrent{flex:1;text-align:right;overflow-wrap:anywhere;font-size:14px}
-.supportToggleIcon{flex:0 0 32px;width:32px;height:32px;border-radius:50%;background:#eaf3e8;color:#31533a;display:grid;place-items:center;font-size:20px;font-weight:900}.supportToggleIcon:after{content:"＋"}#adminSupportToggle[aria-expanded="true"] .supportToggleIcon:after{content:"－"}
-#adminMorningSupport .adminSupportExpandable{margin:0 12px 12px}
-.todayClassRosters .rosterClassDetails>summary,.rosterDetails>summary{display:flex;justify-content:flex-start;align-items:center;gap:8px;padding:12px;min-height:58px;font-size:16px;line-height:1.5}
-.todayClassRosters .rosterClassDetails>summary>span:first-child,#rosterTitle{flex:1;min-width:0;overflow-wrap:anywhere}
-.todayClassRosters .rosterClassCount,.rosterSummaryText{margin-left:auto;text-align:right;flex:0 0 auto;font-size:12px;white-space:nowrap}
-.todayClassRosters .rosterClassDetails>summary:after,.rosterDetails>summary:after{flex:0 0 32px;width:32px;height:32px}
-#todayItemsSection{border:1px solid var(--line);border-radius:16px;background:#fff;padding:14px;margin-top:14px}
-.todayClassHeading,.todayTitle{font-size:18px;font-weight:900;line-height:1.5}
-@media(max-width:480px){.todayClassRosters .rosterClassDetails>summary,.rosterDetails>summary{font-size:14px;padding:10px;gap:6px}.todayClassRosters .rosterClassCount{font-size:11px}.rosterSummaryText{display:block;font-size:10px}#adminSupportToggle{font-size:14px}#adminSupportCurrent{font-size:13px}#todayItemsSection{padding:12px}}
-@media(max-width:350px){.rosterSummaryText{display:none}.todayClassRosters .rosterClassCount{white-space:normal;max-width:75px}}
-</style></head>
+</head>
+
 <body>
-<main class="wrap">
-<div class="brand">
-<h1>樂業附幼教職員平台</h1>
-<p id="pageIntro">
+  <main class="wrap">
+
+    <div class="brand">
+      <h1>樂業附幼教職員平台</h1>
+      <p id="pageIntro">
         正在確認您的 LINE 與教職員身分。
       </p>
-</div>
-<section class="card">
-<div class="loading" id="loading">
+    </div>
+
+    <section class="card">
+
+      <div id="loading" class="loading">
         正在登入教職員平台…
       </div>
-<div class="hidden" id="content">
-<div class="profile">
-<img alt="LINE 頭像" class="avatar" id="avatar"/>
-<div>
-<div class="profileName" id="lineName">
+
+      <div id="content" class="hidden">
+
+        <div class="profile">
+          <img
+            id="avatar"
+            class="avatar"
+            alt="LINE 頭像"
+          />
+
+          <div>
+            <div
+              id="lineName"
+              class="profileName"
+            >
               —
             </div>
-<div class="profileSub">
+
+            <div class="profileSub">
               目前登入的 LINE 帳號
             </div>
-</div>
-</div>
-<div class="hidden" id="boundSection">
-<div class="identityBox">
-<div class="identityTitle">
+          </div>
+        </div>
+
+        <div id="boundSection" class="hidden">
+
+          <div class="identityBox">
+            <div class="identityTitle">
               ✓ 教職員身分已確認
             </div>
-<div>
+
+            <div>
               老師：
               <strong id="boundStaffName">—</strong>
-</div>
-<div>
+            </div>
+
+            <div>
               LINE：
               <strong id="boundLineName">—</strong>
-</div>
-</div>
-<div class="status show info" id="loginStatus">
+            </div>
+          </div>
+
+          <div id="loginStatus" class="status show info">
             正在建立老師系統登入狀態…
           </div>
-<div class="workBox hidden" id="workEntry">
-<div class="leyeRotationHead"><div class="workTitle" id="teacherGreeting">🌿 今天也辛苦了，老師！</div><button class="leyeRotationOpen" id="leyeRotationOpen" onclick="openTeacherRotation()" type="button">📅 教師輪值</button></div>
-<div class="workSub">
+
+          <div id="workEntry" class="workBox hidden">
+            <div class="leyeRotationHead"><div class="workTitle" id="teacherGreeting">🌿 今天也辛苦了，老師！</div><button type="button" id="leyeRotationOpen" class="leyeRotationOpen" onclick="openTeacherRotation()">📅 教師輪值</button></div>
+
+            <div class="workSub">
               孩子們今天需要留意的事，都幫您整理在這裡了。
             </div>
-<div class="roleBadge" id="roleBadge">—</div>
-<section aria-label="每天給老師的一點溫柔" class="warmQuote">
-<div class="warmQuoteText" id="warmQuoteText">今天也辛苦了，記得好好照顧自己。</div>
-<div class="warmQuoteAuthor" id="warmQuoteAuthor">—— 樂業附幼・暖心小語</div>
-</section>
-<a class="adminPortalBtn hidden" href="admin.html?v=19" id="adminPortalBtn" onclick="prepareAdminPortal(event)">
+
+            <div id="roleBadge" class="roleBadge">—</div>
+            <section class="warmQuote" aria-label="每天給老師的一點溫柔">
+              
+              <div id="warmQuoteText" class="warmQuoteText">今天也辛苦了，記得好好照顧自己。</div>
+              <div id="warmQuoteAuthor" class="warmQuoteAuthor">—— 樂業附幼・暖心小語</div>
+
+            </section>
+
+            <a
+              id="adminPortalBtn"
+              class="adminPortalBtn hidden"
+              href="admin.html?v=19"
+              onclick="prepareAdminPortal(event)"
+            >
               ⚙️ 進入行政管理平台
             </a>
-<div class="scopeGrid" id="teacherScopeGrid">
-<div class="scopeCard" id="morningScopeCard">
-<div class="scopeLabel">班級幼兒概況</div>
-<div class="scopeValue" id="morningScope">讀取中…</div> </div>
-<div class="scopeCard" id="aftercareScopeCard">
-<div class="scopeLabel">今天負責的課後班</div>
-<div class="scopeValue" id="aftercareScope">讀取中…</div>
-</div>
-<div class="scopeCard" id="specialScopeCard">
-<div class="scopeLabel">協助照顧的班級</div>
-<div class="scopeValue" id="specialScope">讀取中…</div>
-</div>
-</div>
-<div class="status show info" id="scopeStatus">
+
+            <div class="scopeGrid" id="teacherScopeGrid">
+              <div class="scopeCard" id="morningScopeCard">
+                <div class="scopeLabel">班級幼兒概況</div>
+                <div id="morningScope" class="scopeValue">讀取中…</div>              </div>
+
+              <div class="scopeCard" id="aftercareScopeCard">
+                <div class="scopeLabel">今天負責的課後班</div>
+                <div id="aftercareScope" class="scopeValue">讀取中…</div>
+              </div>
+
+              <div class="scopeCard" id="specialScopeCard">
+                <div class="scopeLabel">協助照顧的班級</div>
+                <div id="specialScope" class="scopeValue">讀取中…</div>
+              </div>
+            </div>
+
+            <div id="scopeStatus" class="status show info">
               正在讀取老師可查看範圍…
             </div>
-<section aria-label="今日補休代班" class="adminMorningSupport hidden" id="adminMorningSupport">
-<button aria-expanded="false" class="adminSupportHeader" id="adminSupportToggle" onclick="toggleAdminSupportPanel()" type="button"><span>🌿 今日補休代班：</span><strong id="adminSupportCurrent">無代班</strong><span class="supportToggleIcon" aria-hidden="true"></span></button>
-<div class="adminSupportControls adminSupportExpandable">
-<label for="adminSupportClass">選擇今天支援的原班</label>
-<select id="adminSupportClass"><option value="">請選擇班級</option></select>
-<div class="adminSupportTimes"><label>開始時間<select id="adminSupportStart"></select></label><label>結束時間<select id="adminSupportEnd"></select></label></div>
-<div id="adminSupportList"></div>
-<button id="adminSupportSave" onclick="saveAdminMorningSupport()" type="button">新增時段</button>
-</div>
-<p aria-live="polite" class="adminSupportStatus adminSupportExpandable" id="adminSupportStatus">每次安排半小時為單位，可新增多個不重疊時段。</p>
+
+            <section id="adminMorningSupport" class="adminMorningSupport hidden" aria-label="今日補休代班">
+  <div class="adminSupportHeader"><span>🌿 今日補休代班：</span><strong id="adminSupportCurrent">無代班</strong></div>
+  <div class="adminSupportControls">
+    <label for="adminSupportClass">選擇今天支援的原班</label>
+    <select id="adminSupportClass"><option value="">請選擇班級</option></select>
+    <div class="adminSupportTimes"><label>開始時間<select id="adminSupportStart"></select></label><label>結束時間<select id="adminSupportEnd"></select></label></div>
+    <div id="adminSupportList"></div>
+    <button type="button" id="adminSupportSave" onclick="saveAdminMorningSupport()">新增時段</button>
+  </div>
+  <p id="adminSupportStatus" class="adminSupportStatus" aria-live="polite">每次安排半小時為單位，可新增多個不重疊時段。</p>
 </section>
-<div class="todayClassRosters" id="todayClassRosters"></div>
-<section aria-label="16點尚未接回待安排" class="todayBox" id="leyeProvisionalSection" style="display:none;margin-top:10px">
-<div class="todayTitle">⏰ 16:00 未接回｜暫列17:00／18:00</div>
-<div id="leyeProvisionalList" style="padding:10px"></div>
-<small>這是待確認的照顧名單，不代表臨托已核准；不處理收費。</small>
-</section>
-<dialog class="leyeTeacherDialog" id="leyeTeacherDialog">
-<form method="dialog" onsubmit="return false">
-<h3 id="leyeDialogTitle">今日接送操作</h3>
-<p id="leyeDialogHint" style="font-size:13px;color:#647367"></p>
-<div id="leyeDialogTypeWrap"><label for="leyeDialogType">操作類別</label>
-<select id="leyeDialogType" onchange="updateLeYeActionFields()">
-<option value="leave">一般請假</option><option value="aftercare_leave">課後照顧請假（僅課後時段）</option><option value="early">提早接送</option>
-<option value="extended">延長托育（17:00→18:00）</option>
-<option value="temporary">臨時托育</option>
-</select></div>
-<div id="leyeDialogTimeWrap"><label for="leyeDialogTime">時間或時段</label><select id="leyeDialogTime"></select></div>
-<div id="leyeDialogDateWrap"><label for="leyeDialogDate">開始日期（老師代辦可選未來 30 天）</label><input id="leyeDialogDate" type="date"/></div>
-<div id="leyeAftercareLeaveInfo" style="display:none;font-size:13px;color:#425c4b">正常上課不受影響；課後請假日改為16:00接回。僅適用原定17:00接送的孩子。</div><div id="leyeDialogLongLeaveWrap" style="display:none"><label for="leyeDialogLeaveMode">請假方式</label><select id="leyeDialogLeaveMode" onchange="updateLeYeLongLeaveMode()"><option value="single">單日請假</option><option value="multi">連續多日請假</option></select><div id="leyeDialogLeaveEndWrap" style="display:none"><label for="leyeDialogLeaveEnd">請假結束日期</label><input id="leyeDialogLeaveEnd" type="date"/><p style="font-size:12px;color:#647367">最多連續31天；逐日登記，遇到休園日請依園方規則確認。</p></div></div>
-<label for="leyeDialogReason">原因／備註（如家長口頭告知）</label>
-<textarea id="leyeDialogReason" maxlength="250" placeholder="請簡短填寫原因或家長確認情況" rows="2"></textarea>
-<div aria-live="polite" id="leyeDialogError" style="color:#a93529;font-size:13px"></div>
-<div class="leyeDialogButtons"><button onclick="document.getElementById('leyeTeacherDialog').close()" type="button">返回</button>
-<button id="leyeDialogSubmit" onclick="saveLeYeTeacherAction()" type="button">儲存登記</button></div>
-</form>
-</dialog>
-<details class="rosterDetails" id="rosterDetails">
-<summary>
-<span id="rosterTitle">👥 我的班級幼兒</span>
-<span class="rosterSummaryText" id="rosterSummary">讀取中…</span>
-</summary>
-<div class="rosterBody">
-<div class="status show info" id="rosterStatus">
+            <div id="todayClassRosters" class="todayClassRosters"></div>
+            <section id="leyeProvisionalSection" class="todayBox" style="display:none;margin-top:10px" aria-label="16點尚未接回待安排">
+              <div class="todayTitle">⏰ 16:00 未接回｜暫列17:00／18:00</div>
+              <div id="leyeProvisionalList" style="padding:10px"></div>
+              <small>這是待確認的照顧名單，不代表臨托已核准；不處理收費。</small>
+            </section>
+            <dialog id="leyeTeacherDialog" class="leyeTeacherDialog">
+              <form method="dialog" onsubmit="return false">
+                <h3 id="leyeDialogTitle">今日接送操作</h3>
+                <p id="leyeDialogHint" style="font-size:13px;color:#647367"></p>
+                <div id="leyeDialogTypeWrap"><label for="leyeDialogType">操作類別</label>
+                  <select id="leyeDialogType" onchange="updateLeYeActionFields()">
+                    <option value="leave">今日請假</option><option value="early">提早接送</option>
+                    <option value="extended">延長托育（17:00→18:00）</option>
+                    <option value="temporary">臨時托育</option>
+                  </select></div>
+                <div id="leyeDialogTimeWrap"><label for="leyeDialogTime">時間或時段</label><select id="leyeDialogTime"></select></div>
+                <div id="leyeDialogDateWrap"><label for="leyeDialogDate">日期（老師代辦可選未來 30 天）</label><input type="date" id="leyeDialogDate"></div>
+                <label for="leyeDialogReason">原因／備註（如家長口頭告知）</label>
+                <textarea id="leyeDialogReason" rows="2" maxlength="250" placeholder="請簡短填寫原因或家長確認情況"></textarea>
+                <div id="leyeDialogError" aria-live="polite" style="color:#a93529;font-size:13px"></div>
+                <div class="leyeDialogButtons"><button type="button" onclick="document.getElementById('leyeTeacherDialog').close()">返回</button>
+                  <button type="button" id="leyeDialogSubmit" onclick="saveLeYeTeacherAction()">儲存登記</button></div>
+              </form>
+            </dialog>
+
+            <details id="rosterDetails" class="rosterDetails">
+              <summary>
+                <span id="rosterTitle">👥 我的班級幼兒</span>
+                <span id="rosterSummary" class="rosterSummaryText">讀取中…</span>
+              </summary>
+
+              <div class="rosterBody">
+                <div id="rosterStatus" class="status show info">
                   正在讀取班級名冊…
                 </div>
-<div id="rosterContent"></div>
-</div>
-</details>
-<div class="todayBox" id="todayItemsSection">
-<div class="todayHeader">
-<div>
-<div class="todayTitle">🌷 今日孩子們的大小事</div>
-<div class="todayDate" id="todayItemsDate">讀取中…</div>
-</div>
-<div class="totalBadge" id="todayTotalBadge">0</div>
-</div>
-<button class="weekUtilityBtn" onclick="openTeacherHistory()" type="button">
+                <div id="rosterContent"></div>
+              </div>
+            </details>
+
+            <div id="todayItemsSection" class="todayBox">
+              <div class="todayHeader">
+                <div>
+                  <div class="todayTitle">🌷 今日孩子們的大小事</div>
+                  <div id="todayItemsDate" class="todayDate">讀取中…</div>
+                </div>
+
+                <div id="todayTotalBadge" class="totalBadge">0</div>
+              </div>
+
+              <button
+                class="weekUtilityBtn"
+                type="button"
+                onclick="openTeacherHistory()"
+              >
                 🔎 查詢其他日期的紀錄
               </button>
-<div class="todayCounts" id="teacherWeekCounts">
-<button aria-label="跳到今日請假紀錄" class="countCard" onclick="jumpToTeacherItems('leaveItems')" type="button"><div class="countNum" id="leaveCount">0</div>
-<div class="countLabel">今日請假</div></button>
-<button aria-label="跳到今日臨托紀錄" class="countCard" onclick="jumpToTeacherItems('careItems')" type="button"><div class="countNum" id="temporaryCount">0</div>
-<div class="countLabel">今日臨托</div></button>
-<button aria-label="跳到今日延托紀錄" class="countCard" onclick="jumpToTeacherItems('careItems')" type="button"><div class="countNum" id="extendedCount">0</div>
-<div class="countLabel">今日延托</div></button>
-<button aria-label="跳到今日接送紀錄" class="countCard" onclick="jumpToTeacherItems('pickupItems')" type="button"><div class="countNum" id="pickupCount">0</div>
-<div class="countLabel">今日接送</div></button>
-</div>
-<details class="cancelledMiniFold" id="cancelledCareFold">
-<summary class="cancelledMiniSummary">
-<span>↩️ 已取消紀錄</span>
-<span class="cancelledMiniRight"><span class="cancelledMiniCount" id="cancelledCareGroupCount">0</span><span aria-hidden="true" class="cancelledMiniChevron">⌄</span></span>
-</summary>
-<div class="itemList cancelledMiniBody" id="cancelledCareItems"></div>
-</details>
-<div class="status show info" id="todayItemsStatus">
+
+              <div class="todayCounts" id="teacherWeekCounts">
+                <button class="countCard" type="button" onclick="jumpToTeacherItems('leaveItems')" aria-label="跳到今日請假紀錄"><div id="leaveCount" class="countNum">0</div>
+                  <div class="countLabel">今日請假</div></button>
+
+                <button class="countCard" type="button" onclick="jumpToTeacherItems('careItems')" aria-label="跳到今日臨托紀錄"><div id="temporaryCount" class="countNum">0</div>
+                  <div class="countLabel">今日臨托</div></button>
+
+                <button class="countCard" type="button" onclick="jumpToTeacherItems('careItems')" aria-label="跳到今日延托紀錄"><div id="extendedCount" class="countNum">0</div>
+                  <div class="countLabel">今日延托</div></button>
+
+                <button class="countCard" type="button" onclick="jumpToTeacherItems('pickupItems')" aria-label="跳到今日接送紀錄"><div id="pickupCount" class="countNum">0</div>
+                  <div class="countLabel">今日接送</div></button>
+              </div>
+
+
+              <details class="cancelledMiniFold" id="cancelledCareFold">
+                <summary class="cancelledMiniSummary">
+                  <span>↩️ 已取消紀錄</span>
+                  <span class="cancelledMiniRight"><span id="cancelledCareGroupCount" class="cancelledMiniCount">0</span><span class="cancelledMiniChevron" aria-hidden="true">⌄</span></span>
+                </summary>
+                <div id="cancelledCareItems" class="itemList cancelledMiniBody"></div>
+              </details>
+
+              <div id="todayItemsStatus" class="status show info">
                 正在讀取今日學生事項…
               </div>
-<div class="hidden teacherWeeklyGroups" id="todayItemsContent">
-<details class="itemGroup teacherFoldGroup" id="leaveFold">
-<summary class="teacherFoldHeading"><span>🌷 請假通知</span><span class="groupCount" id="leaveGroupCount">0</span><span aria-hidden="true" class="teacherFoldToggle"></span></summary>
-<div class="itemList teacherFoldContent" id="leaveItems"></div>
-</details>
-<details class="itemGroup teacherFoldGroup" id="cancelAckTeacherFold">
-<summary class="teacherFoldHeading"><span>↩️ 取消請假待確認</span><span class="groupCount" id="cancelAckTeacherCount">0</span><span aria-hidden="true" class="teacherFoldToggle"></span></summary>
-<div class="itemList teacherFoldContent" id="cancelAckTeacherList"></div>
-</details>
-<details class="itemGroup teacherFoldGroup" id="careFold">
-<summary class="teacherFoldHeading"><span>🧸 課後照顧安排</span><span class="groupCount" id="careGroupCount">0</span><span aria-hidden="true" class="teacherFoldToggle"></span></summary>
-<div class="itemList teacherFoldContent" id="careItems"></div>
-</details>
-<details class="itemGroup teacherFoldGroup" id="pickupFold">
-<summary class="teacherFoldHeading"><span>🚗 接送小提醒</span><span class="groupCount" id="pickupGroupCount">0</span><span aria-hidden="true" class="teacherFoldToggle"></span></summary>
-<div class="itemList teacherFoldContent" id="pickupItems"></div>
-</details>
-</div>
-</div>
-<div aria-hidden="true" class="historyOverlay hidden" id="historyPanel">
-<div class="historySheet">
-<div class="historyHeader">
-<div>
-<div class="historyTitle">🔎 查詢過去紀錄</div>
-<div class="todayDate">僅顯示您有權限查看的幼兒資料</div>
-</div>
-<button aria-label="關閉" class="historyCloseBtn" onclick="closeTeacherHistory()" type="button">×</button>
-</div>
-<div class="historyBody">
-<div class="historyForm">
-<div class="historyField full">
-<label for="historyKeyword">幼兒暱稱</label>
-<input id="historyKeyword" maxlength="50" placeholder="輸入暱稱搜尋；留白則顯示全部" type="search"/>
-</div>
-<div class="historyField">
-<label for="historyStart">開始日期</label>
-<input id="historyStart" type="date"/>
-</div>
-<div class="historyField">
-<label for="historyEnd">結束日期</label>
-<input id="historyEnd" type="date"/>
-</div>
-<div class="historyField full">
-<label for="historyType">類型</label>
-<select id="historyType">
-<option value="all">全部</option>
-<option value="leave">請假</option>
-<option value="extended">延托</option>
-<option value="temporary">臨托</option>
-</select>
-</div>
-<button class="historySearchBtn" onclick="searchTeacherHistory()" type="button">
+
+              <div id="todayItemsContent" class="hidden teacherWeeklyGroups">
+                <details class="itemGroup teacherFoldGroup" id="leaveFold">
+                  <summary class="teacherFoldHeading"><span>🌷 請假通知</span><span id="leaveGroupCount" class="groupCount">0</span><span class="teacherFoldToggle" aria-hidden="true"></span></summary>
+                  <div id="leaveItems" class="itemList teacherFoldContent"></div>
+                </details>
+
+
+      <details class="itemGroup teacherFoldGroup" id="cancelAckTeacherFold">
+        <summary class="teacherFoldHeading"><span>↩️ 取消請假待確認</span><span id="cancelAckTeacherCount" class="groupCount">0</span><span class="teacherFoldToggle" aria-hidden="true"></span></summary>
+        <div id="cancelAckTeacherList" class="itemList teacherFoldContent"></div>
+      </details>
+                <details class="itemGroup teacherFoldGroup" id="careFold">
+                  <summary class="teacherFoldHeading"><span>🧸 課後照顧安排</span><span id="careGroupCount" class="groupCount">0</span><span class="teacherFoldToggle" aria-hidden="true"></span></summary>
+                  <div id="careItems" class="itemList teacherFoldContent"></div>
+                </details>
+                <details class="itemGroup teacherFoldGroup" id="pickupFold">
+                  <summary class="teacherFoldHeading"><span>🚗 接送小提醒</span><span id="pickupGroupCount" class="groupCount">0</span><span class="teacherFoldToggle" aria-hidden="true"></span></summary>
+                  <div id="pickupItems" class="itemList teacherFoldContent"></div>
+                </details>
+              </div>
+            </div>
+
+            <div id="historyPanel" class="historyOverlay hidden" aria-hidden="true">
+              <div class="historySheet">
+                <div class="historyHeader">
+                  <div>
+                    <div class="historyTitle">🔎 查詢過去紀錄</div>
+                    <div class="todayDate">僅顯示您有權限查看的幼兒資料</div>
+                  </div>
+                  <button
+                    class="historyCloseBtn"
+                    type="button"
+                    aria-label="關閉"
+                    onclick="closeTeacherHistory()"
+                  >×</button>
+                </div>
+
+                <div class="historyBody">
+                  <div class="historyForm">
+                    <div class="historyField full">
+                      <label for="historyKeyword">幼兒暱稱</label>
+                      <input
+                        id="historyKeyword"
+                        type="search"
+                        maxlength="50"
+                        placeholder="輸入暱稱搜尋；留白則顯示全部"
+                      >
+                    </div>
+
+                    <div class="historyField">
+                      <label for="historyStart">開始日期</label>
+                      <input id="historyStart" type="date">
+                    </div>
+
+                    <div class="historyField">
+                      <label for="historyEnd">結束日期</label>
+                      <input id="historyEnd" type="date">
+                    </div>
+
+                    <div class="historyField full">
+                      <label for="historyType">類型</label>
+                      <select id="historyType">
+                        <option value="all">全部</option>
+                        <option value="leave">請假</option>
+                        <option value="extended">延托</option>
+                        <option value="temporary">臨托</option>
+                      </select>
+                    </div>
+
+                    <button
+                      class="historySearchBtn"
+                      type="button"
+                      onclick="searchTeacherHistory()"
+                    >
                       查詢紀錄
                     </button>
-</div>
-<div class="status show info" id="historyStatus">
+                  </div>
+
+                  <div id="historyStatus" class="status show info">
                     可依暱稱、日期與類型查詢。
                   </div>
-<div class="historyMeta" id="historyMeta"></div>
-<div class="historyResults" id="historyResults"></div>
-</div>
-</div>
-</div>
-</div>
-</div>
-<div class="hidden" id="pendingSection">
-<div class="status show warn">
+
+                  <div id="historyMeta" class="historyMeta"></div>
+                  <div id="historyResults" class="historyResults"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <div id="pendingSection" class="hidden">
+
+          <div class="status show warn">
             LINE 綁定申請已送出，目前正在等待行政人員確認。
           </div>
-<div class="identityBox">
-<div>
+
+          <div class="identityBox">
+            <div>
               申請老師：
               <strong id="pendingStaffName">—</strong>
-</div>
-<div>
+            </div>
+
+            <div>
               LINE：
               <strong id="pendingLineName">—</strong>
-</div>
-</div>
-<div class="note">
+            </div>
+          </div>
+
+          <div class="note">
             行政確認完成後，重新開啟本頁即可自動登入老師平台。
           </div>
-</div>
-<div class="hidden" id="bindSection">
-<label for="staffBindingCode">
+
+        </div>
+
+        <div id="bindSection" class="hidden">
+
+          <label for="staffBindingCode">
             教職員綁定碼
           </label>
-<input autocomplete="one-time-code" id="staffBindingCode" inputmode="text" maxlength="16" oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,16)" placeholder="請輸入 16 碼綁定碼" type="text"/>
-<label style="display:flex;gap:8px;align-items:flex-start;margin:12px 0;cursor:pointer;font-size:.86rem;line-height:1.5">
-<input id="teacherPrivacyAck" style="width:auto;margin-top:4px" type="checkbox"/>
-<span>
+
+          <input
+            id="staffBindingCode"
+            type="text"
+            inputmode="text"
+            autocomplete="one-time-code"
+            maxlength="16"
+            placeholder="請輸入 16 碼綁定碼"
+            oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,16)"
+          >
+
+          <label style="display:flex;gap:8px;align-items:flex-start;margin:12px 0;cursor:pointer;font-size:.86rem;line-height:1.5">
+            <input id="teacherPrivacyAck" type="checkbox" style="width:auto;margin-top:4px">
+            <span>
               我已閱讀
-              <a href="privacy.html" rel="noopener" target="_blank">個人資料蒐集告知暨隱私權說明</a>，
+              <a href="privacy.html" target="_blank" rel="noopener">個人資料蒐集告知暨隱私權說明</a>，
               並了解本平台僅供教職員職務使用。
             </span>
-</label>
-<button class="primary" disabled="" id="submitBtn" type="button">
+          </label>
+
+          <button
+            id="submitBtn"
+            class="primary"
+            type="button"
+            disabled
+          >
             送出 LINE 綁定申請
           </button>
-<div class="status" id="status"></div>
-<div class="note">
+
+          <div id="status" class="status"></div>
+
+          <div class="note">
             為保護教職員個資，本平台不公開教職員名單。
             請輸入行政人員提供的一次性綁定碼。
             綁定碼驗證後仍需由行政人員確認，才會正式啟用。
           </div>
-</div>
-<button class="secondary hidden" id="reloadBtn" type="button">
+
+        </div>
+
+        <button
+          id="reloadBtn"
+          class="secondary hidden"
+          type="button"
+        >
           重新載入
         </button>
-<button class="primary hidden" id="lineReloginBtn" type="button">
+
+        <button
+          id="lineReloginBtn"
+          class="primary hidden"
+          type="button"
+        >
           重新登入 LINE
         </button>
-</div> </section>
-<div style="text-align:center;margin:18px 0 0;font-size:12px;color:#7d847c">
-<a href="privacy.html" rel="noopener" style="color:#52644e" target="_blank">個人資料蒐集告知暨隱私權說明</a>
-</div>
-<footer class="backToTopFooter">
-<button aria-label="回到網頁頂部" class="backToTopBtn" onclick="window.scrollTo({top:0,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})" type="button">↑ 回到頂部</button>
-</footer>
-</main>
-<dialog aria-labelledby="leyeRotationTitle" class="leyeRotationDialog" id="leyeRotationDialog">
-<div class="rotationDialogHeader"><h3 id="leyeRotationTitle">📅 每週導師輪值</h3><button aria-label="關閉教師輪值視窗" class="rotationClose" onclick="document.getElementById('leyeRotationDialog').close()" title="關閉" type="button">×</button></div>
-<p class="rotationStatus">每班兩位導師，每週一自動交替；臨時代班不影響下週順序。</p>
-<div id="leyeRotationClassPicker"><label for="leyeRotationClass">班級</label><select id="leyeRotationClass" onchange="loadTeacherRotation()"></select></div><p class="rotationStatus" hidden="" id="leyeRotationOwnClass"></p>
-<p class="rotationStatus" id="leyeRotationStatus" role="status">讀取中…</p>
-<details class="rotationSection"><summary><span class="rotationSectionTitle">首次設定／重設未來輪值</span><small>設定每週自動輪替的起點</small></summary><div class="rotationSectionBody">
-<label for="leyeRotationStart">起始週（一）</label><input id="leyeRotationStart" type="date">
-<label for="leyeRotationFirst">第一週主責</label><select id="leyeRotationFirst"></select>
-<button class="saveRotation" onclick="saveTeacherRotation()" type="button">儲存輪值設定</button>
-</input></div></details>
-<details class="rotationSection"><summary><span class="rotationSectionTitle">整週手動修正</span><small>僅調整指定的一週</small></summary><div class="rotationSectionBody">
-<label for="leyeRotationOverrideWeek">指定週（一）</label><input id="leyeRotationOverrideWeek" type="date">
-<label for="leyeRotationSubstitute">該週主責導師</label><select id="leyeRotationSubstitute"></select>
-<button class="saveRotation" onclick="saveTeacherRotationOverride()" type="button">指定該週代班</button>
-<button onclick="clearTeacherRotationOverride()" type="button">取消該週代班，恢復自動輪值</button>
-</input></div></details>
-<details class="rotationSection"><summary><span class="rotationSectionTitle">臨時請假代班（可指定單日或連續日期）</span><small>只調整選定日期</small></summary><div class="rotationSectionBody">
-<p class="rotationStatus">選擇請假起訖日期，系統由另一位導師接手指定期間；結束後恢復原定輪值。</p>
-<label for="leyeRotationLeaveStart">請假開始日期</label><input id="leyeRotationLeaveStart" type="date">
-<label for="leyeRotationLeaveEnd">請假結束日期</label><input id="leyeRotationLeaveEnd" type="date">
-<label for="leyeRotationLeaveTeacher">代班導師</label><select id="leyeRotationLeaveTeacher"></select>
-<button class="saveRotation" onclick="saveTeacherRotationLeave()" type="button">確認指定日期代班</button>
-<button onclick="clearTeacherRotationLeave()" type="button">取消指定日期代班</button>
-<p class="rotationStatus" id="leyeRotationLeaveStatus" role="status"></p>
-</input></input></div></details>
-<p class="rotationStatus">僅可調整自己任教班級；代班不影響下一週的輪值，也不會補發歷史 LINE 通知。</p>
+
+      </div>    </section>
+    <div style="text-align:center;margin:18px 0 0;font-size:12px;color:#7d847c">
+      <a href="privacy.html" target="_blank" rel="noopener" style="color:#52644e">個人資料蒐集告知暨隱私權說明</a>
+    </div>
+  <footer class="backToTopFooter">
+      <button class="backToTopBtn" type="button" onclick="window.scrollTo({top:0,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})" aria-label="回到網頁頂部">↑ 回到頂部</button>
+    </footer>
+  </main>
+
+<dialog id="leyeRotationDialog" class="leyeRotationDialog" aria-labelledby="leyeRotationTitle">
+  <div class="rotationDialogHeader"><h3 id="leyeRotationTitle">📅 每週導師輪值</h3><button type="button" class="rotationClose" onclick="document.getElementById('leyeRotationDialog').close()" aria-label="關閉教師輪值視窗" title="關閉">×</button></div>
+  <p class="rotationStatus">每班兩位導師，每週一自動交替；臨時代班不影響下週順序。</p>
+  <div id="leyeRotationClassPicker"><label for="leyeRotationClass">班級</label><select id="leyeRotationClass" onchange="loadTeacherRotation()"></select></div><p id="leyeRotationOwnClass" class="rotationStatus" hidden></p>
+  <p id="leyeRotationStatus" class="rotationStatus" role="status">讀取中…</p>
+  <details class="rotationSection"><summary><span class="rotationSectionTitle">首次設定／重設未來輪值</span><small>設定每週自動輪替的起點</small></summary><div class="rotationSectionBody">
+    <label for="leyeRotationStart">起始週（一）</label><input type="date" id="leyeRotationStart" />
+    <label for="leyeRotationFirst">第一週主責</label><select id="leyeRotationFirst"></select>
+    <button type="button" class="saveRotation" onclick="saveTeacherRotation()">儲存輪值設定</button>
+  </div></details>
+  <details class="rotationSection"><summary><span class="rotationSectionTitle">整週手動修正</span><small>僅調整指定的一週</small></summary><div class="rotationSectionBody">
+    <label for="leyeRotationOverrideWeek">指定週（一）</label><input type="date" id="leyeRotationOverrideWeek" />
+    <label for="leyeRotationSubstitute">該週主責導師</label><select id="leyeRotationSubstitute"></select>
+    <button type="button" class="saveRotation" onclick="saveTeacherRotationOverride()">指定該週代班</button>
+    <button type="button" onclick="clearTeacherRotationOverride()">取消該週代班，恢復自動輪值</button>
+  </div></details>
+  <details class="rotationSection"><summary><span class="rotationSectionTitle">臨時請假代班（可指定單日或連續日期）</span><small>只調整選定日期</small></summary><div class="rotationSectionBody">
+    <p class="rotationStatus">選擇請假起訖日期，系統由另一位導師接手指定期間；結束後恢復原定輪值。</p>
+    <label for="leyeRotationLeaveStart">請假開始日期</label><input type="date" id="leyeRotationLeaveStart" />
+    <label for="leyeRotationLeaveEnd">請假結束日期</label><input type="date" id="leyeRotationLeaveEnd" />
+    <label for="leyeRotationLeaveTeacher">代班導師</label><select id="leyeRotationLeaveTeacher"></select>
+    <button type="button" class="saveRotation" onclick="saveTeacherRotationLeave()">確認指定日期代班</button>
+    <button type="button" onclick="clearTeacherRotationLeave()">取消指定日期代班</button>
+    <p id="leyeRotationLeaveStatus" class="rotationStatus" role="status"></p>
+  </div></details>
+  <p class="rotationStatus">僅可調整自己任教班級；代班不影響下一週的輪值，也不會補發歷史 LINE 通知。</p>
+
 </dialog>
 <script>
 const LIFF_ID =
@@ -2033,26 +2147,12 @@ function fillLeYeTimeOptions(opts){
  const elSel=document.getElementById("leyeDialogTime");
  elSel.innerHTML=opts.map(([value,label])=>`<option value="${value}">${label}</option>`).join("");
 }
-function updateLeYeLongLeaveMode(){
- const multi=document.getElementById("leyeDialogLeaveMode").value==="multi";
- document.getElementById("leyeDialogLeaveEndWrap").style.display=multi?"":"none";
- if(multi && !document.getElementById("leyeDialogLeaveEnd").value)document.getElementById("leyeDialogLeaveEnd").value=document.getElementById("leyeDialogDate").value;
-}
-function leyeLongLeaveDates(start,end){
- const parse=x=>{const [y,m,d]=x.split("-").map(Number);const v=new Date(Date.UTC(y,m-1,d));if(v.toISOString().slice(0,10)!==x)throw Error("日期格式不正確");return v;};
- const a=parse(start),b=parse(end),days=Math.round((b-a)/86400000);
- if(days<0)throw Error("結束日期不可早於開始日期");
- if(days>30)throw Error("多日請假最多連續31天");
- return Array.from({length:days+1},(_,i)=>new Date(a.getTime()+i*86400000).toISOString().slice(0,10));
-}
 function updateLeYeActionFields(){
  const type=leyeDialogAction==="proxy"?document.getElementById("leyeDialogType").value:leyeDialogAction;
  const timeWrap=document.getElementById("leyeDialogTimeWrap");
  const dateWrap=document.getElementById("leyeDialogDateWrap");
  dateWrap.style.display=leyeDialogAction==="proxy"?"":"none";
- document.getElementById("leyeDialogLongLeaveWrap").style.display=leyeDialogAction==="proxy"&&(type==="leave"||type==="aftercare_leave")?"":"none";
- document.getElementById("leyeAftercareLeaveInfo").style.display=type==="aftercare_leave"?"":"none";
- timeWrap.style.display=(type==="leave"||type==="aftercare_leave")?"none":"";
+ timeWrap.style.display=type==="leave"?"none":"";
  const now=leyeTaipeiClock();
  if(type==="slot"){
    timeWrap.style.display="";
@@ -2072,9 +2172,6 @@ async function openLeYeTeacherAction(childId,action){
   document.getElementById("leyeDialogError").textContent="";
   document.getElementById("leyeDialogReason").value="";
   document.getElementById("leyeDialogDate").value=leyeTaipeiDay();
-  document.getElementById("leyeDialogLeaveEnd").value=leyeTaipeiDay();
-  document.getElementById("leyeDialogLeaveMode").value="single";
-  updateLeYeLongLeaveMode();
   document.getElementById("leyeDialogTypeWrap").style.display=action==="proxy"?"":"none";
   document.getElementById("leyeDialogTitle").textContent=action==="slot"?"選擇已接送時段":action==="proxy"?"老師代家長登記":"16:00 未接回安排";
   document.getElementById("leyeDialogHint").textContent=action==="slot"?"請依現場實際接送時段登記。時段僅供接送核對，不自動產生或修改費用。":action==="proxy"?"紀錄操作老師，托育申請仍須依園方規定審核。":"先暫列17:00；確認後可改為18:00。未經確認不視為托育核准。";
@@ -2092,34 +2189,6 @@ async function openLeYeTeacherAction(childId,action){
   if(action==="late18")document.getElementById("leyeDialogTime").value="18:00";
   dlg.showModal();
 }
-// 送出前檢查並在必要時更新 Supabase 登入憑證；不會寫入幼兒資料。
-async function ensureTeacherWriteSession(){
-  let {data:{session},error}=await teacherSupabase.auth.getSession();
-  if(error || !session?.access_token){
-    throw new Error("老師登入狀態已失效，請關閉頁面並從 LINE 重新開啟教師平台。");
-  }
-  if(session.expires_at && session.expires_at*1000<Date.now()+60000){
-    const refreshed=await teacherSupabase.auth.refreshSession();
-    if(refreshed.error || !refreshed.data?.session){
-      throw new Error("老師登入憑證已過期且無法更新，請從 LINE 重新開啟教師平台。");
-    }
-    session=refreshed.data.session;
-  }
-  let role="";
-  try{
-    const part=session.access_token.split(".")[1];
-    const encoded=part.replace(/-/g,"+").replace(/_/g,"/");
-    role=JSON.parse(atob(encoded)).role||"";
-  }catch(_){throw new Error("老師登入憑證格式異常，請從 LINE 重新開啟教師平台。");}
-  if(role!=="authenticated"){
-    throw new Error("請假送出權限異常（登入角色："+(role||"未知")+"），請從 LINE 重新開啟教師平台。");
-  }
-  const user=await teacherSupabase.auth.getUser();
-  if(user.error || !user.data?.user){
-    throw new Error("無法確認老師的 Supabase 身分，請從 LINE 重新開啟教師平台。");
-  }
-}
-
 async function saveLeYeTeacherAction(){
  const btn=document.getElementById("leyeDialogSubmit");
  const errorBox=document.getElementById("leyeDialogError");
@@ -2136,59 +2205,13 @@ async function saveLeYeTeacherAction(){
   }else if(leyeDialogAction==="proxy"){
     rpc="teacher_proxy_child_request";
     const type=document.getElementById("leyeDialogType").value;
-    if(type==="aftercare_leave"){
-      const multi=document.getElementById("leyeDialogLeaveMode").value==="multi";
-      const dates=leyeLongLeaveDates(date,multi?document.getElementById("leyeDialogLeaveEnd").value:date)
-        .filter(day=>new Date(day+"T12:00:00Z").getUTCDay()%6!==0);
-      if(!dates.length)throw Error("期間沒有平日服務日");
-      if(dates.some(day=>day<leyeTaipeiDay()))throw Error("不可登記過去日期");
-      if(!confirm(`確認課後照顧請假？\n${dates[0]} 至 ${dates[dates.length-1]}\n正常上課，課後改16:00接回。`))return;
-      await ensureTeacherWriteSession();
-      const {data,error}=await teacherSupabase.rpc("leye_teacher_submit_aftercare_leave",{
-        p_child_id:leyeDialogChild,p_dates:dates,p_note:reason||null
-      });
-      if(error)throw Error("課後請假尚未完成後端設定或登記失敗："+error.message);
-      if(!data?.ok)throw Error(data?.message||"登記未完成");
-      document.getElementById("leyeTeacherDialog").close();
-      alert("課後照顧請假已登記。");
-      await loadTeacherRoster();
-      if(typeof loadTeacherWeekItems==="function")await loadTeacherWeekItems();
-      return;
-    }
-    if(type==="leave" && document.getElementById("leyeDialogLeaveMode").value==="multi"){
-      const end=document.getElementById("leyeDialogLeaveEnd").value;
-      if(!date||!end)throw Error("請選擇開始與結束日期");
-      const dates=leyeLongLeaveDates(date,end);
-      if(!confirm(`確認代家長登記長假？\n日期：${date} 至 ${end}\n共 ${dates.length} 個日曆日（系統將逐日檢查登記）`))return;
-      await ensureTeacherWriteSession();
-      const {data:existing,error:existingError}=await teacherSupabase.from("requests")
-        .select("request_date").eq("child_id",leyeDialogChild).eq("request_type","leave")
-        .in("status",["submitted","pending","approved"]).gte("request_date",date).lte("request_date",end);
-      if(existingError)throw Error("無法確認既有請假，未開始新增："+existingError.message);
-      const occupied=new Set((existing||[]).map(x=>x.request_date));
-      let added=0,skipped=0,failed=[];
-      for(const day of dates){
-        if(occupied.has(day)){skipped++;continue;}
-        const result=await teacherSupabase.rpc("teacher_proxy_child_request",{p_child_id:leyeDialogChild,p_request_date:day,p_type:"leave",p_end_or_early_time:null,p_reason:reason||null});
-        if(result.error||!result.data?.ok){failed.push(day+"："+(result.error?.message||"登記未完成"));continue;}
-        added++;
-      }
-      if(added){document.getElementById("leyeTeacherDialog").close();await loadTeacherRoster();if(typeof loadTeacherWeekItems==="function")await loadTeacherWeekItems();}
-      alert(`長假登記結果：新增 ${added} 天、略過已請假 ${skipped} 天、失敗 ${failed.length} 天。`+(failed.length?"\n"+failed.join("\n"):""));
-      return;
-    }
     args={p_child_id:leyeDialogChild,p_request_date:date,p_type:type,p_end_or_early_time:type==="leave"?null:type==="extended"?"18:00":time,p_reason:reason||null};
   }else{
     rpc="teacher_provisional_late_pickup";
     args={p_child_id:leyeDialogChild,p_pickup_date:leyeTaipeiDay(),p_end_time:time,p_reason:reason||null};
   }
-  await ensureTeacherWriteSession();
   const {data,error}=await teacherSupabase.rpc(rpc,args);
-  if(error){
-    if(/permission denied for function/i.test(error.message||""))
-      throw new Error("一般請假函式拒絕執行：登入身分未正確傳遞。請將此訊息回報管理員，勿重複送出。");
-    throw error;
-  }
+  if(error)throw error;
   if(!data?.ok)throw Error("登記未完成");
   document.getElementById("leyeTeacherDialog").close();
   alert("✓ 已儲存。需要審核的托育申請請由行政確認。");
@@ -2503,7 +2526,7 @@ function renderTeacherRoster(data,todayScope={}){
     todayGroups.push('<details class="rosterClassDetails" data-roster-key="morning:'+escapeHtmlText(String(group.class_id||''))+'"><summary><span>🏫 '+escapeHtmlText(group.class_name||group.class_id)+'・班級幼兒</span><span class="rosterClassCount">'+Number(group.child_count||0)+' 人</span></summary><div class="rosterClassBody">'+rosterListHtml(group.children,"morning")+'</div></details>');
   }
   for(const group of ownAftercare){
-    todayGroups.push('<details class="rosterClassDetails" data-roster-key="aftercare:'+escapeHtmlText(String(group.aftercare_class_id||''))+'"><summary><span>🌙 '+escapeHtmlText(group.aftercare_class_name||group.aftercare_class_id)+'・今日課後班</span><span class="rosterClassCount">課後 '+Number(group.regular_count||0)+'｜臨托 '+Number(group.temporary_count||0)+'</span></summary><div class="rosterClassBody"><div class="rosterSubTitle">固定課後幼兒</div>'+rosterListHtml(group.regular_children,"regular",true)+(group.aftercare_leave_children?.length?'<div class="rosterSubTitle">課後請假（16:00接回）</div>'+rosterListHtml(group.aftercare_leave_children,"regular",false):'')+'<div class="rosterSubTitle">今日臨托</div>'+rosterListHtml(group.temporary_children,"temporary")+'</div></details>');
+    todayGroups.push('<details class="rosterClassDetails" data-roster-key="aftercare:'+escapeHtmlText(String(group.aftercare_class_id||''))+'"><summary><span>🌙 '+escapeHtmlText(group.aftercare_class_name||group.aftercare_class_id)+'・今日課後班</span><span class="rosterClassCount">課後 '+Number(group.regular_count||0)+'｜臨托 '+Number(group.temporary_count||0)+'</span></summary><div class="rosterClassBody"><div class="rosterSubTitle">固定課後幼兒</div>'+rosterListHtml(group.regular_children,"regular",true)+'<div class="rosterSubTitle">今日臨托</div>'+rosterListHtml(group.temporary_children,"temporary")+'</div></details>');
   }
   todayBox.innerHTML='<div class="todayClassHeading">🌿 今天的班級幼兒</div>'+(todayGroups.length?todayGroups.join(""):'<div class="rosterEmpty">今天沒有安排需要帶班的課程。</div>');
   todayBox.querySelectorAll('.rosterClassDetails[data-roster-key]').forEach(details=>{
@@ -2588,26 +2611,6 @@ async function refreshLeYeProvisional(){
   target.innerHTML=data.map(x=>`<div class="rosterChildRow"><span>${escapeHtmlText(x.morning_class_name||"")}・${escapeHtmlText(staffChildNickname(x.child_name))}</span><span>${escapeHtmlText(String(x.provisional_end_time||"").slice(0,5))} 待確認 ${leyeTeacherActionButton(x.child_id,"late18","調整時間",true)}</span></div>`).join("");
 }
 
-async function leyeApplyAftercareLeaveToRoster(roster){
- const day=roster?.date||leyeTaipeiDay();
- const {data,error}=await teacherSupabase.rpc('leye_aftercare_leave_list',{p_start:day,p_end:day});
- if(error){console.warn('課後請假名單未同步',error);return roster;}
- const active=new Map((Array.isArray(data)?data:[]).filter(x=>x.status==='active').map(x=>[String(x.child_id),x]));
- if(!active.size)return roster;
- for(const group of roster.morning_groups||[]){
-  for(const child of group.children||[]){if(active.has(String(child.child_id))){child.aftercare_leave=true;child.scheduled_pickup_time='16:00:00';child.status_label='課後請假（16:00接回）';}}
- }
- for(const group of roster.aftercare_groups||[]){
-  const removed=[];
-  group.regular_children=(group.regular_children||[]).filter(child=>{
-   if(active.has(String(child.child_id))){removed.push({...child,aftercare_leave:true,status_label:'課後請假（16:00接回）',scheduled_pickup_time:'16:00:00'});return false;}
-   return true;
-  });
-  group.regular_count=group.regular_children.length;
-  group.aftercare_leave_children=removed;
- }
- return roster;
-}
 async function loadTeacherRoster(){
   const status=el("rosterStatus");
 
@@ -2635,9 +2638,8 @@ async function loadTeacherRoster(){
   completedPilotPickupIds=new Set(Array.isArray(pickupStatuses.data)?pickupStatuses.data.map(String):[]);
   const {data:todayScope,error:todayError}=await teacherSupabase.rpc("get_teacher_today_assigned_classes");
   if(todayError){console.error("today assigned classes error",todayError);status.className="status show error";status.textContent="當日班級資料讀取失敗。";return;}
-  const syncedRoster=await leyeApplyAftercareLeaveToRoster(data||{});
-  await loadLeYeTodayStatus(syncedRoster);
-  renderTeacherRoster(syncedRoster,todayScope||{});
+  await loadLeYeTodayStatus(data||{});
+  renderTeacherRoster(data||{},todayScope||{});
   await refreshLeYeProvisional();
   await loadAdminMorningSupport(data||{});
 
@@ -2669,7 +2671,7 @@ async function correctCareFeeCollection(
   const ok=
     window.confirm(
       "確定要撤銷這筆「已收費」紀錄嗎？\n\n"+
-      "僅限未實際收款的誤觸修正；若已收現金，請交由行政處理退款，不可撤銷。"
+      "僅限誤觸修正；若已實際收款後幼兒取消或請假，請交由行政處理退款。"
     );
 
   if(!ok) return;
@@ -2740,21 +2742,6 @@ async function correctCareFeeCollection(
   }
 }
 
-function chooseCareCash(amount,childName,date,type){
-  return new Promise(resolve=>{
-    const d=document.createElement("dialog");
-    d.style.cssText="width:min(420px,calc(100vw - 28px));border:0;border-radius:16px;padding:20px;max-height:85vh;overflow:auto;color:#263238;";
-    d.innerHTML=`<style>.cashForm label{margin:0}.cashForm .cashOption{display:flex;align-items:center;gap:10px;min-height:44px;line-height:1.4}.cashForm .cashOption input{appearance:auto;width:18px;height:18px;padding:0;margin:0;flex:none}.cashForm .cashInput[hidden]{display:none!important}.cashForm .cashActions{display:grid;grid-template-columns:1fr 2fr;gap:8px}.cashForm .cashActions button{margin:0;padding:12px 8px}.cashForm button:disabled{opacity:.5;cursor:not-allowed}</style><form class="cashForm" style="display:grid;gap:8px"><strong style="font-size:1.15rem">收費登記</strong><div class="cashDetail"></div><strong>應收 NT$${amount}</strong><label class="cashOption"><input type="radio" name="cashMode" value="exact" required checked> 已收費（不需找零）</label><label class="cashOption"><input type="radio" name="cashMode" value="change"> 已收費（需要找零）</label><label class="cashOption"><input type="radio" name="cashMode" value="debt"> 未收費（欠費）</label><label class="cashInput" hidden>實收金額 <input type="number" min="${amount+1}" max="100000" step="1" inputmode="numeric" style="width:100%"></label><div class="cashHint" aria-live="polite"></div><div class="cashActions"><button type="button" class="cashCancel">取消</button><button type="submit" class="feeCollectBtn" disabled>確認登記</button></div></form>`;
-    d.querySelector('.cashDetail').textContent=[childName,date,type].join('｜');
-    const f=d.querySelector('form'), input=d.querySelector('input[type=number]'), hint=d.querySelector('.cashHint'), submit=d.querySelector('[type=submit]');
-    let result=null;
-    function update(){const mode=f.elements.cashMode.value;const change=mode==='change';d.querySelector('.cashInput').hidden=!change;input.required=change;input.disabled=!change;const n=Number(input.value);submit.disabled=!mode||(change&&(!Number.isInteger(n)||n<=amount||n>100000));hint.textContent=mode==='debt'?'確認後將暫停此幼兒臨托及延托申請，直到欠費繳清。':change?(submit.disabled?'請輸入大於應收金額的整數。':`應找零 NT$${n-amount}，請口頭告知家長下一個上課日至辦公室領取。`):`確認已實際收到 NT$${amount}。`;}
-    f.addEventListener('input',update);f.addEventListener('change',update);
-    f.addEventListener('submit',e=>{e.preventDefault();update();if(submit.disabled)return;const mode=f.elements.cashMode.value;result={unpaid:mode==='debt',cash:mode==='debt'?null:mode==='change'?Number(input.value):amount};d.close();});
-    d.querySelector('.cashCancel').onclick=()=>d.close();d.addEventListener('close',()=>{d.remove();resolve(result);},{once:true});document.body.appendChild(d);d.showModal();update();
-  });
-}
-
 async function markCareFeeCollected(
   requestId,
   button,
@@ -2775,9 +2762,22 @@ async function markCareFeeCollected(
   const aftercareClass=
     detail?.aftercareClass || "";
 
-  if(!Number.isInteger(amount)||amount<=0){alert("無法確認應收金額，請重新整理。");return;}
-  const choice=await chooseCareCash(amount,childName,date,type);
-  if(!choice)return;
+  const ok=
+    window.confirm(
+      "請確認「已實際收到費用」後再按確定。\n\n"+
+      `幼兒：${childName}\n`+
+      `日期：${date}\n`+
+      `項目：${type}\n`+
+      (aftercareClass
+        ? `課後班：${aftercareClass}\n`
+        : "")+
+      (amount
+        ? `金額：NT$${amount}\n\n`
+        : "\n")+
+      "如果尚未實際收款，請按取消。"
+    );
+
+  if(!ok) return;
 
   if(button){
     button.disabled=true;
@@ -2787,8 +2787,10 @@ async function markCareFeeCollected(
   try{
     const {data,error}=
       await teacherSupabase.rpc(
-        "record_care_cash",
-        {p_request_id:requestId,p_unpaid:choice.unpaid,p_cash:choice.cash}
+        "teacher_mark_care_fee_collected",
+        {
+          p_request_id:requestId
+        }
       );
 
     if(error){
@@ -2799,8 +2801,6 @@ async function markCareFeeCollected(
 
       const msg=String(error.message||"");
 
-      if(msg.includes("ADMIN_REQUIRED")){throw new Error("此筆欠費須由行政老師確認補繳。");}
-      if(msg.includes("FEE_ALREADY_PROCESSED")){throw new Error("此筆費用已處理，請重新整理確認。");}
       if(msg.includes("CHILD_ABSENT")){
         throw new Error(
           "這位幼兒今日已請假，系統已鎖定收費，不能標記已收費。"
@@ -2839,7 +2839,11 @@ async function markCareFeeCollected(
     const savedAmount=
       Number(data?.amount||amount||0);
 
-    alert(choice.unpaid ? `已登記未收費 NT$${savedAmount}。臨托及延托申請暫停，請家長至辦公室補繳。` : `已成功記錄收費 NT$${savedAmount}。`+(Number(data?.change_due)>0?`\n應找零 NT$${data.change_due}，請口頭告知家長下一個上課日至辦公室領取。`:""));
+    alert(
+      data?.result==="already_collected"
+        ? `這筆費用已經記錄為已收費 NT$${savedAmount}。`
+        : `已成功記錄收費 NT$${savedAmount}。\n5 分鐘內若為誤觸，可由原收費老師撤銷。`
+    );
 
     await Promise.all([
       loadTeacherWeekItems(),
@@ -2909,8 +2913,6 @@ function appendCareFeeControls(
     return;
   }
 
-  if(item?.care_debt||item?.debt_check_failed){box.textContent=item.care_debt?"未收費｜待行政補繳":"欠費狀態查詢失敗，請重新整理";card.appendChild(box);return;}
-  if(item?.fee_status==="refunded"){box.textContent="✓ 已退款｜不再收費";card.appendChild(box);return;}
   if(item?.fee_status==="refund_required"){
     box.classList.add("warning");
     box.textContent=
@@ -2992,7 +2994,7 @@ function appendCareFeeControls(
     btn.type="button";
     btn.className="feeCollectBtn";
     btn.textContent=
-      `💰 登記收費 NT$${amount}`;
+      `💰 已實際收款，確認 NT$${amount}`;
 
     btn.addEventListener(
       "click",
@@ -3562,15 +3564,6 @@ async function changeTeacherWeek(direction){
   try{await loadTeacherWeekItems();}catch(error){console.error(error);el("todayItemsStatus").textContent="讀取週資料失敗，請稍後重試。";}
 }
 
-async function attachCareDebtFlags(items){
- const ids=[...new Set(items.filter(x=>['temporary','extended'].includes(x.request_type)||Number(x.fee_amount)>0).map(x=>x.request_id||x.source_id).filter(x=>/^[0-9a-f-]{36}$/i.test(x||'')))];
- if(!ids.length)return;
- const {data,error}=await teacherSupabase.rpc('teacher_care_debt_flags',{p_request_ids:ids});
- if(error){for(const x of items)x.debt_check_failed=true;return;}
- const flags=new Set((data||[]).map(x=>x.request_id));
- for(const x of items)x.care_debt=flags.has(x.request_id||x.source_id);
-}
-
 async function loadTeacherWeekItems(){
   const statusBox =
     el("todayItemsStatus");
@@ -3588,7 +3581,6 @@ async function loadTeacherWeekItems(){
     return data||{};
   };
   const data=await fetchWeek(referenceDate);
-  await attachCareDebtFlags(data.care||[]);
   // Read adjacent weeks so a single submission spanning weekends or month-end remains one card.
   // Only leave records are combined; care and pickup still display selected-week data.
   const neighborDates=[-2,-1,1,2].map(offset=>{
@@ -3778,8 +3770,6 @@ function historyCardHtml(item){
         </div>
       `;
     }
-    else if(item?.care_debt||item?.debt_check_failed){feeHtml=`<div class="feeCollectBox warning">${item.care_debt?"未收費｜待行政補繳":"欠費狀態查詢失敗，請重新整理"}</div>`;}
-    else if(item?.fee_status==="refunded"){feeHtml=`<div class="feeCollectBox collected">✓ 已退款｜不再收費</div>`;}
     else if(item?.fee_status==="refund_required"){
       feeHtml=`
         <div class="feeCollectBox warning">
@@ -3839,7 +3829,7 @@ function historyCardHtml(item){
                 }
               )"
             >
-              💰 登記收費 NT$${feeAmount}
+              💰 已實際收款，確認 NT$${feeAmount}
             </button>
           </div>
         `;
@@ -3975,7 +3965,6 @@ async function searchTeacherHistory(){
       ? data.items
       : [];
 
-  await attachCareDebtFlags(items);
   meta.textContent=
     `${formatDateText(data?.start_date)} ～ ${formatDateText(data?.end_date)}｜共 ${items.length} 筆`;
 
@@ -4658,5 +4647,6 @@ async function clearTeacherRotationOverride(){
 
 init();
 </script>
-<script>function toggleAdminSupportPanel(){const p=document.getElementById('adminMorningSupport');if(!p)return;const open=p.classList.toggle('adminSupportExpanded');const b=document.getElementById('adminSupportToggle');if(b){b.setAttribute('aria-expanded',String(open));}}</script></body>
+
+</body>
 </html>
