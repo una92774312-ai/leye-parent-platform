@@ -1470,6 +1470,8 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
 <button class="btn btnBlue" onclick="refreshAll()" type="button">↻ 更新資料</button>
 </div>
 </div>
+<section class="panel" id="lineQuotaPanel" hidden style="display:none;margin:10px 0 16px;border:1px solid #dce6d9">
+<div class="panelTitle">LINE 本月通知額度</div><div id="lineQuotaRows" aria-live="polite" class="helper">尚未讀取</div><button class="btn btnGray" type="button" onclick="refreshLineQuota()">↻ 更新額度紀錄</button><p class="helper">160則預警；180則教師延托即時通知限制。資料為後台最近一次查詢紀錄，非即時用量。</p></section>
 <section class="panel" hidden="" id="notificationCenterPanel" style="display:none;margin:10px 0 16px;border:1px solid #dce6d9">
 <div class="panelTitle">🔔 通知紀錄</div>
 <p class="helper">顯示近 14 日教師／行政通知發送紀錄；「已送出」代表 LINE API 接受，不代表收件人已閱讀。家長通知尚未納入這份集中日誌。</p>
@@ -2224,6 +2226,22 @@ async function validateAdmin(){
 */
 
 
+async function refreshLineQuota(){
+ const panel=document.getElementById("lineQuotaPanel"),rows=document.getElementById("lineQuotaRows");
+ if(!panel||!rows)return;
+ const allowed=currentStaff?.role==="admin";panel.hidden=!allowed;panel.style.display=allowed?"":"none";rows.replaceChildren();if(!allowed)return;
+ rows.textContent="讀取中…";
+ try{const {data,error}=await supabaseClient.rpc("admin_line_quota_overview");if(error)throw error;
+ rows.replaceChildren();for(const x of (Array.isArray(data)?data:[])){
+ const row=document.createElement("div");row.style.margin="8px 0";
+ const label=document.createElement("strong");const levels={normal:"正常",warning:"預警",critical:"警戒",exhausted:"已達上限",unknown:"尚無紀錄"};
+ label.textContent=(x.channel==="teacher"?"教師端":"家長端")+"｜"+(x.usage??"—")+" / "+(x.quota??"—")+" 則｜"+(levels[x.level]||"未知");
+ label.style.color=x.level==="critical"||x.level==="exhausted"?"#a62929":x.level==="warning"?"#956000":"";row.append(label);
+ if(x.quota>0&&x.usage!=null){const bar=document.createElement("progress");bar.max=x.quota;bar.value=Math.min(x.usage,x.quota);bar.style.cssText="display:block;width:100%;margin:4px 0";row.append(bar);}
+ const time=document.createElement("div");time.textContent=x.checked_at?"紀錄時間："+new Date(x.checked_at).toLocaleString("zh-TW",{timeZone:"Asia/Taipei"}):"尚未取得本月用量";row.append(time);rows.append(row);}
+ }catch(e){rows.textContent="額度紀錄讀取失敗，請稍後重試。";console.warn(e);}
+}
+
 async function refreshAll(){
 
   if(
@@ -2240,6 +2258,7 @@ async function refreshAll(){
   await Promise.all([
     refreshPickupRecords(),
     refreshRequests(),
+    refreshLineQuota(),
     ...(currentStaff.role==="admin" ? [refreshStaffManagement(),loadSchoolClosedAdmin(),initializeSubstitutionManagement(),checkScheduleReminder()] : [])
   ]);
   try{await loadAdminCancelAcks();}catch(e){console.warn("取消請假確認讀取失敗",e);}
