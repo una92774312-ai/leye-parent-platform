@@ -4099,6 +4099,23 @@ function setFilter(
 */
 
 
+const parentResendInFlight=new Set();
+function parentResendButton(r){
+ if(currentStaff?.role!=="admin" || r.request_date<getTaiwanDateString() || !["approved","waitlist","rejected"].includes(r.status) || !["temporary","extended"].includes(r.request_type))return "";
+ return `<button type="button" class="btn btnBlue" style="margin-top:12px;width:100%" onclick="resendParentResult('${r.id}',this)">補發家長 LINE 通知</button>`;
+}
+async function resendParentResult(id,btn){
+ if(currentStaff?.role!=="admin" || parentResendInFlight.has(id))return;
+ const r=requests.find(x=>x.id===id);
+ if(!r || !parentResendButton(r))return;
+ const key="parent-resend:"+id+":"+r.status;
+ let prior=false;try{prior=!!localStorage.getItem(key);}catch(e){}
+ if(prior){alert("此瀏覽器已記錄補發成功，請勿重複發送。");return;}
+ if(!confirm("確認補發家長 LINE？若家長已收到原通知，可能再次收到。此操作不會更改申請或收費。"))return;
+ parentResendInFlight.add(id);btn.disabled=true;
+ try{const result=await notifyRequestResult(id);if(!result?.ok||result.skipped)throw new Error(result?.reason||result?.error||"通知未送出");try{localStorage.setItem(key,new Date().toISOString());}catch(e){}btn.textContent="LINE 已補發";alert("LINE 已接受補發通知，不代表家長已閱讀。");}catch(e){alert("補發未確認成功："+(e.message||String(e)));btn.disabled=false;}finally{parentResendInFlight.delete(id);}
+}
+
 function adminCancelButton(r){
  if(currentStaff?.role!=="admin" || r.request_date<getTaiwanDateString() || (!["submitted","pending","approved","waitlist"].includes(r.status) && !(r.status==="completed" && ["temporary","extended"].includes(r.request_type))) || !["leave","pickup_early","temporary","extended"].includes(r.request_type)) return "";
  return `<button type="button" class="btn btnRed" style="margin-top:12px;width:100%" onclick="adminCancelRequest('${r.id}',this)">↩ 協助家長取消申請</button>`;
@@ -4495,6 +4512,7 @@ function requestCardHtml(
       ${adminActionHtml(
         r
       )}
+      ${parentResendButton(r)}
       ${adminCancelButton(r)}
 
     </div>
