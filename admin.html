@@ -1557,7 +1557,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
 <div class="summaryCard summaryAction" onclick="openRequestView('leave_today')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openRequestView('leave_today')}" role="button" tabindex="0">
 <div class="summaryLabel">今日請假</div>
 <div class="summaryNumber blue" id="leaveCount">0</div>
-<div class="summaryOwner">原班老師確認</div>
+<div class="summaryOwner">一般請假、課後請假</div>
 </div>
 </div>
 <details class="panel" id="adminCancelledCareFold" style="margin-bottom:16px;border:1px solid #e3eae4;padding:13px 16px">
@@ -1566,6 +1566,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
 </details>
 <div class="dashboardHint">
   點選上方卡片，即可查看詳情。
+  <div id="adminAftercareLeaveStatus" role="status" style="color:#9a3412;display:none"></div>
 </div>
 <!-- ====================================== -->
 <!-- 每月延托 / 臨托 / 逾時統計 -->
@@ -2085,6 +2086,28 @@ let currentStaff =
 
 let requests =
   [];
+let adminAftercareLeaves=[];
+let adminAftercareLeaveReadFailed=false;
+function getAdminTodayAftercareLeaves(today,ordinary,records){
+  const seen=new Set(ordinary.filter(r=>r.request_date===today&&r.request_type==='leave'&&!['cancelled','rejected'].includes(r.status)).map(r=>String(r.child_id)));
+  const result=[];
+  for(const r of records||[]){
+    const id=String(r.child_id);
+    if(r.leave_date!==today||r.status!=='active'||seen.has(id))continue;
+    seen.add(id);result.push(r);
+  }
+  return result;
+}
+function todayAdminAftercareLeaves(){
+  return getAdminTodayAftercareLeaves(getTaiwanDateString(),requests,adminAftercareLeaves);
+}
+function adminAftercareLeaveCardHtml(r){
+  const child=childrenMap[r.child_id], who=child?pilotChildShortName(child.name):'幼兒';
+  const klass=child?(CLASS_MAP[child.morning_class_id]||child.morning_class_id||'未設定班級'):'未設定班級';
+  const source={guardian:'家長登記',teacher:'教師登記',admin:'行政登記'}[r.source]||'未標示';
+  const clock=x=>String(x||'—').slice(0,5);
+  return '<div class="requestCard"><div style="font-weight:900">'+escapeHtml(who)+' ｜ '+escapeHtml(klass)+'　<span style="color:#3d7154">課後請假</span></div><div class="helper">'+escapeHtml(r.leave_date)+' ｜ '+escapeHtml(source)+'</div><div>原定接送：'+escapeHtml(clock(r.original_pickup_time))+'</div><div style="font-weight:800">今日接送：'+escapeHtml(clock(r.adjusted_pickup_time))+'（不參加今日課後照顧）</div></div>';
+}
 
 
 let childrenMap =
@@ -3819,12 +3842,20 @@ async function completePickupRecord(
 
   requests =
     requestData || [];
-
+  const day=getTaiwanDateString();
+  const leaveResponse=await supabaseClient.rpc('leye_aftercare_leave_list',{p_start:day,p_end:day});
+  adminAftercareLeaveReadFailed=!!leaveResponse.error;
+  adminAftercareLeaves=Array.isArray(leaveResponse.data)&&!leaveResponse.error?leaveResponse.data:[];
+  const leaveStatus=$("adminAftercareLeaveStatus");
+  if(leaveStatus){
+    leaveStatus.style.display=adminAftercareLeaveReadFailed?"":"none";
+    leaveStatus.textContent=adminAftercareLeaveReadFailed?"課後請假讀取失敗，今日請假數量可能不完整，請重新整理。":"";
+  }
 
   const childIds =
     [
       ...new Set(
-        requests
+        [...requests,...adminAftercareLeaves.filter(r=>r.status==='active')]
           .map(
             r =>
             r.child_id
@@ -3980,7 +4011,7 @@ function updateCounts(){
         &&
         r.request_date === today
       )
-      .length;
+      .length + todayAdminAftercareLeaves().length;
 
 
   $("temporaryCount").textContent =
@@ -4017,6 +4048,10 @@ function updateCounts(){
 
 
 function resetCounts(){
+  adminAftercareLeaves=[];
+  adminAftercareLeaveReadFailed=false;
+  const leaveStatus=$("adminAftercareLeaveStatus");
+  if(leaveStatus){leaveStatus.style.display="none";leaveStatus.textContent="";}
 
   $("pendingCount").textContent =
     "0";
@@ -4201,7 +4236,7 @@ function renderRequests(){
     scopeHint.style.display = todayOnly ? "block" : "none";
     if (todayOnly) {
       const today = getTaiwanDateString();
-      const count = requests.filter(r => r.request_type === "leave" && r.request_date === today && !["cancelled", "rejected"].includes(r.status)).length;
+      const count = requests.filter(r => r.request_type === "leave" && r.request_date === today && !["cancelled", "rejected"].includes(r.status)).length + todayAdminAftercareLeaves().length;
       scopeHint.textContent = `📅 今日（${today}）請假共 ${count} 筆。若要查看其他日期，請點上方「請假」分頁。`;
     }
   }
@@ -4267,8 +4302,10 @@ function renderRequests(){
   }
 
 
+  const aftercareCards=['all','leave','leave_today'].includes(currentFilter)?todayAdminAftercareLeaves().map(adminAftercareLeaveCardHtml).join(""):"";
+  const aftercareError=['all','leave','leave_today'].includes(currentFilter)&&adminAftercareLeaveReadFailed?'<div class="helper">課後請假資料暫時讀取失敗，請重新整理。</div>':"";
   if(
-    !list.length
+    !list.length && !aftercareCards && !aftercareError
   ){
 
     $("requestList").innerHTML =
@@ -4290,7 +4327,7 @@ function renderRequests(){
     if(!byKey.has(key)){const g=[];byKey.set(key,g);groups.push(g);}
     byKey.get(key).push(r);
   }
-  $("requestList").innerHTML=groups.map(g=>{
+  $("requestList").innerHTML=aftercareError+aftercareCards+groups.map(g=>{
     if(g.length===1)return requestCardHtml(g[0]);
     g.sort((a,b)=>a.request_date.localeCompare(b.request_date));
     const dates=[...new Set(g.map(r=>r.request_date))];

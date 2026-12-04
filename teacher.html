@@ -3629,6 +3629,54 @@ async function attachCareDebtFlags(items){
  for(const x of items)x.care_debt=flags.has(x.request_id||x.source_id);
 }
 
+// Course-only leave is separate from ordinary leave requests. Scope it to
+// today's assigned aftercare roster and show it without ordinary leave actions.
+function collectTodayAftercareLeaves(roster,scope,records,today,ordinaryLeaves){
+  const assigned=new Set((scope?.aftercare_ids||[]).map(String));
+  const canViewAll=['admin','admin_viewer'].includes(roster?.staff?.role);
+  const active=new Map((Array.isArray(records)?records:[])
+    .filter(x=>x.status==='active'&&String(x.leave_date)===today)
+    .map(x=>[String(x.child_id),x]));
+  const counted=new Set((ordinaryLeaves||[]).filter(x=>!["cancelled","rejected"].includes(x.status)).map(x=>String(x.child_id)));
+  const result=[];
+  for(const group of roster?.aftercare_groups||[]){
+    if(!canViewAll&&!assigned.has(String(group.aftercare_class_id)))continue;
+    for(const child of group.regular_children||[]){
+      const id=String(child.child_id),record=active.get(id);
+      if(!record||counted.has(id))continue;
+      counted.add(id);
+      result.push({...record,child_name:(child.seat_no!=null?child.seat_no+'號 ':'')+staffChildNickname(child.name),
+        morning_class_name:child.morning_class_name,aftercare_class_name:group.aftercare_class_name||group.aftercare_class_id});
+    }
+  }
+  return result;
+}
+async function fetchTodayAftercareLeaves(today,ordinaryLeaves){
+  const [roster,scope,leaves]=await Promise.all([
+    teacherSupabase.rpc('get_teacher_roster_overview',{p_date:today}),
+    teacherSupabase.rpc('get_teacher_today_assigned_classes'),
+    teacherSupabase.rpc('leye_aftercare_leave_list',{p_start:today,p_end:today})
+  ]);
+  for(const response of [roster,scope,leaves])if(response.error)throw response.error;
+  return collectTodayAftercareLeaves(roster.data,scope.data,leaves.data,today,ordinaryLeaves);
+}
+function makeAftercareLeaveNotice(item){
+  const card=document.createElement('div');card.className='studentItem';
+  const top=document.createElement('div');top.className='studentTop';
+  const left=document.createElement('div');left.style.flex='1';
+  const name=document.createElement('div');name.className='studentName';name.textContent=item.child_name;
+  const meta=document.createElement('div');meta.className='studentClass';
+  meta.textContent=[item.morning_class_name,item.aftercare_class_name?'課後班：'+item.aftercare_class_name:'',formatDateText(item.leave_date)].filter(Boolean).join('｜');
+  left.append(name,meta);
+  const badge=document.createElement('div');badge.className='itemBadge leave';badge.textContent='課後請假';
+  top.append(left,badge);card.append(top);
+  const detail=document.createElement('div');detail.className='itemDetail';detail.style.whiteSpace='pre-line';
+  const sourceLabel={guardian:'家長登記',teacher:'教師登記',admin:'行政登記'}[item.source];
+  detail.textContent='原定接送：'+formatClock(item.original_pickup_time)+'\n今日接送：'+formatClock(item.adjusted_pickup_time)+'（不參加今日課後照顧）'+(sourceLabel?'\n來源：'+sourceLabel:'');
+  card.append(detail);
+  return card;
+}
+
 async function loadTeacherWeekItems(){
   const statusBox =
     el("todayItemsStatus");
@@ -3669,12 +3717,15 @@ async function loadTeacherWeekItems(){
 
   const today = leyeTaipeiDay();
   const isToday = item => String(item?.request_date || item?.pickup_date || item?.date || "").slice(0,10) === today;
-  const todayLeave = leave.filter(isToday);
+  const todayLeave = leave.filter(x=>isToday(x)&&!["cancelled","rejected"].includes(x.status));
+  let todayAftercareLeave=[],aftercareLeaveReadFailed=false;
+  try{todayAftercareLeave=await fetchTodayAftercareLeaves(today,todayLeave);}
+  catch(error){aftercareLeaveReadFailed=true;console.warn('課後請假統計讀取失敗',error);}
   const allTodayCare = (Array.isArray(data?.care) ? data.care : []).filter(isToday);
   const cancelledCare = allTodayCare.filter(x => String(x?.status || "").toLowerCase() === "cancelled");
   const todayCare = allTodayCare.filter(x => String(x?.status || "").toLowerCase() !== "cancelled");
   const todayPickup = (Array.isArray(data?.pickup) ? data.pickup : []).filter(isToday);
-  const todayLeaveCount = groupConsecutiveLeaves(todayLeave).length;
+  const todayLeaveCount = groupConsecutiveLeaves(todayLeave).length + todayAftercareLeave.length;
   const todayTemporaryCount = todayCare.filter(x => String(x.type || x.request_type || x.care_type || "").toLowerCase().includes("temporary")).length;
   const todayExtendedCount = todayCare.length - todayTemporaryCount;
   const todayTotal = todayLeaveCount + todayCare.length + todayPickup.length;
@@ -3689,6 +3740,11 @@ async function loadTeacherWeekItems(){
   setText("cancelledCareGroupCount", cancelledCare.length);
   setText("pickupGroupCount", todayPickup.length);
   renderItemList("leaveItems", todayLeave, "leave");
+  if(todayAftercareLeave.length){
+    const container=el("leaveItems");
+    if(!todayLeave.length)container.innerHTML="";
+    for(const item of todayAftercareLeave)container.appendChild(makeAftercareLeaveNotice(item));
+  }
   renderItemList("careItems", todayCare, "care");
   renderItemList("cancelledCareItems", cancelledCare, "care");
   renderItemList("pickupItems", todayPickup, "pickup");
@@ -3701,7 +3757,11 @@ async function loadTeacherWeekItems(){
     "status show ok";
 
   statusBox.textContent = todayTotal > 0 ? `今日有 ${todayTotal} 件孩子們的事項，辛苦您留意了 🌱` : "今日目前沒有新事項 🌿";
-  [["leave",todayLeave.length],["care",todayCare.length],["pickup",todayPickup.length],["cancelledCare",cancelledCare.length]].forEach(([kind,n])=>{const elem=el(kind+"Items")?.closest(".itemGroup, .cancelledMiniFold");if(elem)elem.style.display=n?"":"none";});
+  if(aftercareLeaveReadFailed){
+    statusBox.className="status show error";
+    statusBox.textContent="課後請假統計讀取失敗，今日請假數量可能不完整，請更新資料。";
+  }
+  [["leave",todayLeaveCount],["care",todayCare.length],["pickup",todayPickup.length],["cancelledCare",cancelledCare.length]].forEach(([kind,n])=>{const elem=el(kind+"Items")?.closest(".itemGroup, .cancelledMiniFold");if(elem)elem.style.display=n?"":"none";});
 
   try{await loadTeacherCancelAcks();}catch(e){console.warn("取消請假確認清單讀取失敗",e);}
   return data;
