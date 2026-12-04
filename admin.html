@@ -1450,6 +1450,14 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
 .adminSectionNav a:focus-visible{outline:3px solid #1976d2;outline-offset:3px}
 
 #parent-binding,#schoolClosedPanel{display:none !important;}
+
+.adminSectionLabel{margin:22px 0 9px;padding-left:8px;border-left:3px solid #91ad96;line-height:1.4}
+#request-management,#dailyCareFeePanel,#latePickupAdminPanel,#semesterPickupPointsPanel,#fees,#substitutionPanel,#staff-management{margin-bottom:12px;border:1px solid #e1e9e2;box-shadow:0 4px 14px rgba(35,65,45,.045)}
+#request-management{border-color:#a9c7ad;background:#f8fcf8}
+#request-management .panelTitle{flex-wrap:wrap;gap:8px}
+.requestPendingBadge{font-size:.78rem;font-weight:800;color:#42654a;background:#e6f0e5;padding:5px 10px;border-radius:999px;white-space:nowrap}
+.requestPendingBadge.hasPending{color:#9b4a18;background:#fff0da}
+#dailyCareFeePanel.panelAutoCollapsed > .panelTitle:not(:first-child){display:none!important}
 </style></head>
 <body>
 <div class="app">
@@ -1537,6 +1545,38 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
 <!-- ====================================== -->
 <!-- 每月延托 / 臨托 / 逾時統計 -->
 <!-- ====================================== -->
+<div class="adminSectionLabel">申請處理</div><div class="panel" id="request-management">
+<div class="panelTitle">
+    📋 申請處理 <span id="requestPendingBadge" class="requestPendingBadge" aria-live="polite">待處理 0 筆</span>
+  </div>
+<div class="helper" id="lastUpdated">
+    尚未載入
+  </div>
+<div class="errorBox" id="errorBox"></div>
+<div class="tabs">
+<button class="tab active" id="tabAll" onclick="setFilter('all')">
+      全部
+    </button>
+<button class="tab" id="tabPending" onclick="setFilter('pending')">
+      待處理申請
+    </button>
+<button class="tab" id="tabLeave" onclick="setFilter('leave')">
+      請假
+    </button>
+<button class="tab" id="tabTemporary" onclick="setFilter('temporary')">
+      臨時托育
+    </button>
+<button class="tab" id="tabExtended" onclick="setFilter('extended')">
+      延長托育
+    </button>
+</div>
+<div aria-live="polite" class="helper" id="requestScopeHint" style="display:none;margin:4px 0 12px;color:#4e6e82"></div>
+<div class="requestList" id="requestList">
+<div class="empty">
+      尚未登入行政帳號。
+    </div>
+</div>
+</div>
 <div class="adminSectionLabel">每日收費與接送</div><div class="panel" id="dailyCareFeePanel">
 <div class="panelTitle">💰 今日臨托／延托收費查核</div>
 <div class="helper">行政老師可提前登記已實際收到的臨托／延托費用；課後老師亦可登記，兩端共用收費紀錄，避免重複收費。</div>
@@ -1794,39 +1834,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
 <!-- ====================================== -->
 <!-- 家長申請 -->
 <!-- ====================================== -->
-<div class="adminSectionLabel">申請處理</div><div class="panel" id="request-management">
-<div class="panelTitle">
-    📋 申請處理
-  </div>
-<div class="helper" id="lastUpdated">
-    尚未載入
-  </div>
-<div class="errorBox" id="errorBox"></div>
-<div class="tabs">
-<button class="tab active" id="tabAll" onclick="setFilter('all')">
-      全部
-    </button>
-<button class="tab" id="tabPending" onclick="setFilter('pending')">
-      待處理申請
-    </button>
-<button class="tab" id="tabLeave" onclick="setFilter('leave')">
-      請假
-    </button>
-<button class="tab" id="tabTemporary" onclick="setFilter('temporary')">
-      臨時托育
-    </button>
-<button class="tab" id="tabExtended" onclick="setFilter('extended')">
-      延長托育
-    </button>
-</div>
-<div aria-live="polite" class="helper" id="requestScopeHint" style="display:none;margin:4px 0 12px;color:#4e6e82"></div>
-<div class="requestList" id="requestList">
-<div class="empty">
-      尚未登入行政帳號。
-    </div>
-</div>
-</div>
-<section class="panel" style="display:none" id="substitutionPanel">
+<div class="adminSectionLabel">人員與排班管理</div><section class="panel" style="display:none" id="substitutionPanel">
 <div class="panelTitle">🔄 臨時代課安排（限行政管理）</div>
 <p class="helper">選擇日期及班級後自動帶入當日負責老師；代課候選名單僅列出當天沒有課後班職務的人員。代課只調整指定日期，不變更固定排班。</p>
 <div class="staffEditGrid">
@@ -3906,6 +3914,13 @@ function renderAdminCancelledCare(){
 ==================================================
 */
 
+function syncRequestPendingBadge(){
+  const badge=$("requestPendingBadge"), count=$("pendingCount");
+  if(!badge||!count)return;
+  const n=Number(count.textContent)||0;
+  badge.textContent=`待處理 ${n} 筆`;
+  badge.classList.toggle("hasPending",n>0);
+}
 function updateCounts(){
 
   const today =
@@ -3927,6 +3942,7 @@ function updateCounts(){
       .length;
 
 
+  syncRequestPendingBadge();
   $("leaveCount").textContent =
     requests
       .filter(
@@ -3980,6 +3996,7 @@ function resetCounts(){
   $("pendingCount").textContent =
     "0";
 
+  syncRequestPendingBadge();
   $("leaveCount").textContent =
     "0";
 
@@ -8041,6 +8058,7 @@ function panelStorageKey(panel,index){
     panel
       .querySelector(":scope > .panelTitle")
       ?.textContent
+      ?.replace(/待處理 \d+ 筆/g,"")
       ?.replace(/[＋－]/g,"")
       ?.trim()
     || ("panel-"+index);
