@@ -8,7 +8,7 @@
 <meta content="0" http-equiv="Expires"/>
 <meta charset="utf-8">
 <meta content="width=device-width, initial-scale=1.0, viewport-fit=cover" name="viewport">
-<title>樂業附幼｜教職員平台 V18</title>
+<title>樂業附幼｜教職員平台 V20</title>
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3"></script>
 <style>
@@ -1375,9 +1375,10 @@
 <p id="leyeDialogHint" style="font-size:13px;color:#647367"></p>
 <div id="leyeDialogTypeWrap"><label for="leyeDialogType">操作類別</label>
 <select id="leyeDialogType" onchange="updateLeYeActionFields()">
-<option value="leave">一般請假</option><option value="aftercare_leave">課後照顧請假（僅課後時段）</option><option value="early">提早接送</option>
-<option value="extended">延長托育（17:00→18:00）</option>
-<option value="temporary">臨時托育</option>
+<option value="leave">🌿　一般請假</option><option value="aftercare_leave">🏡　課後照顧請假（僅課後時段）</option><option value="early">🚗　提早接送</option>
+<option value="extended">🌙　延長托育（17:00→18:00）</option>
+<option value="temporary">🧸　臨時托育</option>
+<option value="overdue">⏰　逾時接送（記點1次）</option>
 </select></div>
 <div id="leyeDialogTimeWrap"><label for="leyeDialogTime">時間或時段</label><select id="leyeDialogTime"></select></div>
 <div id="leyeDialogDateWrap"><label for="leyeDialogDate">開始日期（老師代辦可選未來 30 天）</label><input id="leyeDialogDate" type="date"/></div>
@@ -2062,6 +2063,8 @@ function updateLeYeActionFields(){
  document.getElementById("leyeAftercareLeaveInfo").style.display=type==="aftercare_leave"?"":"none";
  timeWrap.style.display=(type==="leave"||type==="aftercare_leave")?"none":"";
  const now=leyeTaipeiClock();
+ if(type==="overdue"){timeWrap.style.display="none";dateWrap.style.display="none";document.getElementById("leyeDialogDate").value=leyeTaipeiDay();document.getElementById("leyeDialogHint").textContent="17:05 起可登記原訂17:00的未接幼兒；同日記1點，依當日課後班分流，只推播一位家長並顯示應收費用。";}
+ else if(leyeDialogAction==="proxy")document.getElementById("leyeDialogHint").textContent="紀錄操作老師，托育申請仍須依園方規定審核。";
  if(type==="slot"){
    timeWrap.style.display="";
  }else if(type==="early"){
@@ -2144,6 +2147,25 @@ async function saveLeYeTeacherAction(){
   }else if(leyeDialogAction==="proxy"){
     rpc="teacher_proxy_child_request";
     const type=document.getElementById("leyeDialogType").value;
+    if(type==="overdue"){
+      if(leyeTaipeiClock()<"17:05")throw Error("17:05 起才能登記逾時接送。");
+      if(!confirm("確認本名幼兒已超過接送時間且尚未接回？\n系統將記點一次、安排後續照顧班並通知一位家長。"))return;
+      await ensureTeacherWriteSession();
+      const {data,error}=await teacherSupabase.functions.invoke("teacher-overdue-notify",{body:{child_id:leyeDialogChild,date:leyeTaipeiDay(),reason:reason||null}});
+      if(error){
+        let detail="";try{detail=(await error.context?.json())?.error||"";}catch(_){}
+        const msgs={NOT_OVERDUE_TIME:"尚未到可登記的時間",NOT_1700_PICKUP:"目前僅開放原訂17:00接送的幼兒",PICKUP_OR_NOTICE_EXISTS:"幼兒已接回或已有晚到通知",CHILD_ON_LEAVE:"幼兒今日請假",NO_OVERDUE_ROUTE:"當日課後班尚未設定分流",NO_AFTERCARE_ACCESS:"僅限當日課後老師或行政操作",NOT_ACTIVE_AFTERCARE:"今日課後照顧狀態不適用",POINT_ALREADY_EXISTS:"今日已記點"};
+        throw Error(msgs[detail]||detail||"未能確認登記結果，請重新整理或重試；同日不會重複記點。");
+      }
+      if(!data?.ok)throw Error(data?.error||"未能確認逾時登記");
+      const sent=["sent","already_sent"].includes(data.notification);
+      const txt="已登記逾時（同日1點）\n後續照顧："+data.destination+"\n目前應收：NT$ "+data.fee+"\n"+(sent?"家長 LINE 已通知":data.notification==="test_suppressed"?"測試幼兒：未發送 LINE":"家長 LINE 尚未送出，請由原登記老師重新選擇逾時接送重試（不重複記點）。");
+      if(sent||data.notification==="test_suppressed"){document.getElementById("leyeTeacherDialog").close(); alert(txt);}
+      else {errorBox.textContent=txt;alert(txt);}
+      await loadTeacherRoster();
+      if(typeof loadTeacherWeekItems==="function")await loadTeacherWeekItems();
+      return;
+    }
     if(type==="aftercare_leave"){
       const multi=document.getElementById("leyeDialogLeaveMode").value==="multi";
       const dates=leyeLongLeaveDates(date,multi?document.getElementById("leyeDialogLeaveEnd").value:date)
