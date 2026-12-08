@@ -1880,6 +1880,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
 <div class="helper">正式啟用名單以 27 位人員為主；此處只顯示目前啟用中的教職員。</div>
 <div class="manageTabs">
 <button class="manageTab active" id="manageTabStaff" onclick="setManageTab('staff')" type="button">👩‍🏫 老師名單</button>
+<button class="manageTab" id="manageTabRoster" onclick="setManageTab('roster')" type="button">🎒 幼兒課後名單</button>
 <button class="manageTab" id="manageTabSchedule" onclick="setManageTab('schedule')" type="button">📅 月排班匯入</button>
 <button class="manageTab" id="manageTabLine" onclick="setManageTab('line')" type="button">🔗 LINE 綁定</button>
 </div>
@@ -1907,6 +1908,32 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
 <div class="actionButtons"><button class="btn btnGreen" onclick="addStaffMember()" type="button">儲存新增</button><button class="btn btnGray" onclick="toggleAddStaffBox(false)" type="button">取消</button></div>
 </div>
 <div id="staffManageList"><div class="empty">請先登入行政帳號。</div></div>
+</div>
+<div class="manageSection" id="manageRosterSection">
+<div class="manageCard">
+<div class="manageCardTitle">🎒 固定課後照顧名單管理</div>
+<p class="helper">新增、退出、換班或變更 17:00／18:00 梯次。選擇生效日後保存；原班與已完成紀錄不變。當天 16:00 後須從次日開始生效。</p>
+<div class="staffEditGrid">
+<label><span class="helper">查詢／生效日期</span><input id="rosterDate" type="date" onchange="loadFixedCareRoster()"/></label>
+<label><span class="helper">原班</span><select id="rosterMorning" onchange="renderFixedCareRoster()"><option value="">全部原班</option></select></label>
+<label><span class="helper">固定課後梯次</span><select id="rosterShift" onchange="renderFixedCareRoster()"><option value="">全部</option><option value="16:00">未參加（16:00）</option><option value="17:00">第一梯（17:00）</option><option value="18:00">第二梯（18:00）</option></select></label>
+<label><span class="helper">課後班</span><select id="rosterCareClass" onchange="renderFixedCareRoster()"><option value="">全部課後班</option></select></label>
+<label><span class="helper">搜尋幼兒</span><input id="rosterSearch" type="search" placeholder="幼兒姓名" oninput="renderFixedCareRoster()"/></label>
+</div>
+<div class="actionButtons"><button id="rosterRefresh" class="btn btnBlue" type="button" onclick="loadFixedCareRoster()">↻ 更新名單</button></div>
+<div class="staffStats" id="rosterCounts"></div>
+<div class="helper" role="status" aria-live="polite" id="rosterStatus">請先登入行政帳號。</div>
+<div class="staffAddBox" id="rosterEditor" style="margin-top:12px">
+<div class="manageCardTitle" id="rosterChildName">調整課後安排</div>
+<p class="helper" id="rosterBefore"></p>
+<div class="staffEditGrid">
+<label><span class="helper">新接送時段</span><select id="rosterEditTime" onchange="fixedCareClassOptions()"><option value="16:00">16:00 一般放學（不參加課後）</option><option value="17:00">17:00 第一梯</option><option value="18:00">18:00 第二梯</option></select></label>
+<label><span class="helper">新課後班</span><select id="rosterEditClass"></select></label>
+</div>
+<div class="actionButtons"><button class="btn btnGreen" id="rosterSave" type="button" onclick="saveFixedCareRoster()">確認儲存</button><button class="btn btnGray" type="button" onclick="closeFixedCareEditor()">取消</button></div>
+</div>
+<div id="rosterList"></div>
+</div>
 </div>
 <div class="manageSection" id="manageScheduleSection">
 <div class="manageCard">
@@ -5780,13 +5807,106 @@ let teacherBindingRequests = [];
 let currentEditingStaffId = null;
 
 function setManageTab(tab){
-  const map={staff:["manageTabStaff","manageStaffSection"],schedule:["manageTabSchedule","manageScheduleSection"],line:["manageTabLine","manageLineSection"]};
+  const map={staff:["manageTabStaff","manageStaffSection"],roster:["manageTabRoster","manageRosterSection"],schedule:["manageTabSchedule","manageScheduleSection"],line:["manageTabLine","manageLineSection"]};
   Object.entries(map).forEach(([key,ids])=>{
     $(ids[0])?.classList.toggle("active",key===tab);
     $(ids[1])?.classList.toggle("active",key===tab);
   });
+  if(tab==="roster") loadFixedCareRoster();
   if(tab==="line") renderLineBindingManagement();
   if(tab==="schedule") loadDatabaseScheduleView();
+}
+
+// Fixed aftercare roster: reads and writes only through admin-checked RPCs.
+let fixedCareRoster={children:[],classes:[]},fixedCareEdit=null,fixedCareSeq=0,fixedCareDate="",fixedCareBusy=false;
+function fixedCareClock(c){return c.scheduled_pickup_time?.slice(0,5)||"16:00";}
+function fixedCareSummary(c){
+  const t=fixedCareClock(c);
+  const a=fixedCareRoster.classes.find(x=>x.id===c.aftercare_class_id);
+  return t==="16:00"?"16:00 一般放學":t+" "+(a?.name||c.aftercare_class_id||"未指定課後班");
+}
+function closeFixedCareEditor(){if(fixedCareBusy)return;fixedCareEdit=null;$("rosterEditor").classList.remove("show");}
+async function loadFixedCareRoster(){
+  if(currentStaff?.role!=="admin"||fixedCareBusy)return;
+  const date=$("rosterDate");
+  date.min=getTaiwanDateString();
+  if(!date.value||date.value<date.min)date.value=date.min;
+  const seq=++fixedCareSeq,requested=date.value;
+  closeFixedCareEditor();
+  fixedCareDate="";
+  $("rosterList").replaceChildren();$("rosterCounts").replaceChildren();
+  $("rosterStatus").textContent="讀取固定課後名單中…";
+  try{
+    const {data,error}=await supabaseClient.rpc("admin_fixed_aftercare_roster",{p_date:requested});
+    if(seq!==fixedCareSeq)return;if(error)throw error;
+    fixedCareRoster={children:data?.children||[],classes:data?.classes||[]};fixedCareDate=requested;
+    const select=$("rosterMorning"),prev=select.value;
+    select.replaceChildren(new Option("全部原班",""));
+    for(const c of fixedCareRoster.children){if(!Array.from(select.options).some(o=>o.value===c.morning_class_id))select.add(new Option(c.morning_class_name,c.morning_class_id));}
+    select.value=Array.from(select.options).some(o=>o.value===prev)?prev:"";
+    const careSelect=$("rosterCareClass"),prevCare=careSelect.value;
+    careSelect.replaceChildren(new Option("全部課後班",""));
+    for(const a of fixedCareRoster.classes)careSelect.add(new Option(a.name,a.id));
+    careSelect.value=Array.from(careSelect.options).some(o=>o.value===prevCare)?prevCare:"";
+    $("rosterStatus").textContent="名單已更新："+requested+"（顯示該日的固定安排）";
+    renderFixedCareRoster();return true;
+  }catch(e){if(seq===fixedCareSeq)$("rosterStatus").textContent="名單讀取失敗，請稍後更新；若尚未安裝後端功能，請聯繫管理員。";}
+}
+function renderFixedCareRoster(){
+  if(!fixedCareDate)return;
+  const list=$("rosterList"),counts=$("rosterCounts");list.replaceChildren();counts.replaceChildren();
+  const morning=$("rosterMorning").value,shift=$("rosterShift").value,careClass=$("rosterCareClass").value,keyword=$("rosterSearch").value.trim();
+  const all=fixedCareRoster.children;
+  for(const [label,n] of [["全園",all.length],["16:00",all.filter(c=>fixedCareClock(c)==="16:00").length],["17:00",all.filter(c=>fixedCareClock(c)==="17:00").length],["18:00",all.filter(c=>fixedCareClock(c)==="18:00").length]]){
+    const count=document.createElement("span");count.className="staffStatBox";count.textContent=label+"："+n+" 人";counts.append(count);
+  }
+  const filtered=all.filter(c=>(!morning||c.morning_class_id===morning)&&(!shift||fixedCareClock(c)===shift)&&(!careClass||c.aftercare_class_id===careClass)&&(!keyword||c.name.includes(keyword)));
+  if(!filtered.length){list.textContent="沒有符合條件的幼兒。";return;}
+  for(const c of filtered){
+    const row=document.createElement("div");row.className="manageCard";row.style.cssText="margin-top:8px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap";
+    const desc=document.createElement("div"),name=document.createElement("strong"),info=document.createElement("div");
+    name.textContent=c.morning_class_name+"｜"+c.name;info.className="helper";info.textContent=fixedCareSummary(c)+(c.next_change?"｜另有 "+c.next_change+" 生效方案":"")+(Number(c.plan_count)>1?"｜方案重疊，需核對":"");
+    desc.append(name,info);const btn=document.createElement("button");btn.type="button";btn.className="btn btnBlue";btn.textContent="調整";btn.disabled=Number(c.plan_count)>1||fixedCareBusy;btn.onclick=()=>openFixedCareEditor(c.id);row.append(desc,btn);list.append(row);
+  }
+}
+function openFixedCareEditor(id){
+  if(fixedCareBusy||!fixedCareDate)return;
+  const c=fixedCareRoster.children.find(x=>x.id===id);if(!c)return;
+  fixedCareEdit=c;$("rosterChildName").textContent=c.morning_class_name+"｜"+c.name;
+  $("rosterBefore").textContent="原安排："+fixedCareSummary(c)+"；生效日期："+fixedCareDate;
+  $("rosterEditTime").value=fixedCareClock(c);fixedCareClassOptions(c.aftercare_class_id);
+  $("rosterEditor").classList.add("show");$("rosterEditor").scrollIntoView({behavior:"smooth",block:"center"});
+}
+function fixedCareClassOptions(previous){
+  if(!fixedCareEdit)return;
+  const t=$("rosterEditTime").value,sel=$("rosterEditClass");sel.replaceChildren();
+  if(t==="16:00"){sel.add(new Option("不參加固定課後",""));sel.disabled=true;return;}
+  sel.disabled=false;sel.add(new Option("請選擇課後班",""));
+  for(const a of fixedCareRoster.classes.filter(a=>a.group_type===fixedCareEdit.care_group&&(!a.default_end_time||a.default_end_time.slice(0,5)===t))){
+    sel.add(new Option(a.name,a.id));
+  }
+  if(previous&&Array.from(sel.options).some(o=>o.value===previous))sel.value=previous;
+  else if(sel.options.length===2)sel.selectedIndex=1;
+}
+async function saveFixedCareRoster(){
+  if(fixedCareBusy||currentStaff?.role!=="admin"||!fixedCareEdit||!fixedCareDate)return;
+  const c=fixedCareEdit,date=fixedCareDate,time=$("rosterEditTime").value,klass=$("rosterEditClass").value;
+  if($("rosterDate").value!==date){alert("日期已變更，請重新讀取名單");return;}
+  if(time!=="16:00"&&!klass){alert("請選擇課後班");return;}
+  const next=time==="16:00"?"16:00 一般放學（退出固定課後）":time+" "+$("rosterEditClass").selectedOptions[0].text;
+  if(!confirm("確認調整 "+c.name+"？\n生效日期："+date+"\n"+fixedCareSummary(c)+" → "+next+"\n此調整不會修改歷史接送或收費紀錄。"))return;
+  fixedCareBusy=true;
+  const controls=["rosterDate","rosterRefresh","rosterEditTime","rosterEditClass","rosterSave"];
+  controls.forEach(id=>$(id).disabled=true);renderFixedCareRoster();
+  $("rosterStatus").textContent="儲存中…";
+  try{
+    const {data,error}=await supabaseClient.rpc("admin_save_fixed_aftercare_roster",{p_child_id:c.id,p_date:date,p_class_id:klass||null,p_pickup:time+":00",p_expected_plan:c.plan_id||null});
+    if(error)throw error;if(!data?.ok)throw new Error("未確認儲存成功");
+    fixedCareBusy=false;controls.forEach(id=>$(id).disabled=false);closeFixedCareEditor();
+    const refreshed=await loadFixedCareRoster();$("rosterStatus").textContent=(data.changed?"已儲存，生效日期：":"沒有變更，查詢日期：")+date+(refreshed?"":"；重新讀取失敗，請按更新名單。");
+    return;
+  }catch(e){$("rosterStatus").textContent="未能儲存："+(e.message||"請稍後重試");}
+  finally{fixedCareBusy=false;controls.forEach(id=>$(id).disabled=false);if($("rosterEditTime").value==="16:00")$("rosterEditClass").disabled=true;renderFixedCareRoster();}
 }
 
 function toggleAddStaffBox(force){
