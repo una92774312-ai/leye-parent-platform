@@ -4662,10 +4662,65 @@ function requestCardHtml(
 行政操作區
 ==================================================
 */
-  function adminActionHtml(
+  // 已核准托育改班：不重新核准、不變更收費，由資料庫建立獨立家長通知事件。
+const adminClassChangeInFlight = new Set();
+function approvedCareClassEdit(r){
+  if(currentStaff?.role!=="admin" || r.status!=="approved" || !["temporary","extended"].includes(r.request_type) || !r.request_date || r.request_date<getTaiwanDateString() || !r.assigned_aftercare_class_code) return "";
+  const current=r.assigned_aftercare_class_code;
+  const group=r.care_group || childrenMap[r.child_id]?.care_group || AFTERCARE_CLASSES[current]?.group;
+  const end=String(r.requested_end_time||"").slice(0,5);
+  const choices=Object.entries(AFTERCARE_CLASSES).filter(([code,item])=>item.group===group && (!item.endTime || !end || item.endTime>=end));
+  const options=choices.map(([code,item])=>`<option value="${escapeHtml(code)}" ${code===current?"selected":""}>${escapeHtml(item.name)}${item.endTime?"｜至 "+escapeHtml(item.endTime):""}</option>`).join("");
+  if(!choices.some(([code])=>code===current))return '<div class="helper">目前班級與托育條件不一致，請先確認原安排。</div>';
+  return `<div class="actionBox" style="border-color:#c9dbc9;background:#f5faf5">
+    <b>修改課後班級</b>
+    <div class="helper">目前安排：${escapeHtml(AFTERCARE_CLASSES[current]?.name||current)}。修改後自動通知家長，原核准時段及費用不變。</div>
+    <select aria-label="修改課後班級" id="changeCareClass_${escapeHtml(r.id)}" style="margin-top:8px" onchange="document.getElementById('saveCareClass_${escapeHtml(r.id)}').disabled=this.value==='${escapeHtml(current)}'">${options}</select>
+    <button type="button" class="btn btnGreen" id="saveCareClass_${escapeHtml(r.id)}" style="width:100%;margin-top:8px" disabled onclick="saveApprovedCareClass('${escapeHtml(r.id)}',this)">儲存班級修改並通知家長</button>
+    <div class="helper">同一班級不會重複發送；無須另按補發。</div>
+  </div>`;
+}
+async function saveApprovedCareClass(id,btn){
+  if(currentStaff?.role!=="admin" || adminClassChangeInFlight.has(id)) return;
+  const r=requests.find(x=>x.id===id);
+  const select=$("changeCareClass_"+id);
+  const next=select?.value;
+  if(!r||!next||r.status!=="approved"||!["temporary","extended"].includes(r.request_type)||next===r.assigned_aftercare_class_code)return;
+  const old=r.assigned_aftercare_class_code;
+  if(!confirm(`確定將課後班級由 ${AFTERCARE_CLASSES[old]?.name||old} 改為 ${AFTERCARE_CLASSES[next]?.name||next}？儲存後將自動通知家長，原收費及核准時段不變。`))return;
+  adminClassChangeInFlight.add(id);btn.disabled=true;select.disabled=true;btn.textContent="正在儲存班級…";
+  let saved=false;
+  try{
+    const {data,error}=await supabaseClient.rpc("admin_change_approved_care_class",{p_request_id:id,p_expected_class:old,p_new_class:next});
+    if(error||!data?.ok)throw new Error(error?.message||"班級修改未完成");
+    saved=true;
+    if(!data.changed){alert("班級沒有異動，未發送通知。");return;}
+    btn.textContent="已儲存，正在確認通知…";
+    let sent=false;
+    if(data.notification_queued && data.event_id){
+      for(let i=0;i<4;i++){
+        if(i>0)await new Promise(resolve=>setTimeout(resolve,1100));
+        const result=await supabaseClient.rpc("admin_class_change_notification_status",{p_event_id:data.event_id});
+        if(result.error)break;
+        if(result.data?.sent){sent=true;break;}
+      }
+    }
+    alert(sent?"班級已修改，LINE 已接受家長異動通知（不代表已讀）。":data.notification_queued?"班級已修改，家長異動通知已排入發送流程，尚未確認 LINE 接收結果。請勿重複改班。":"班級已修改，但通知未排入發送流程，請聯絡管理人員。");
+    const refreshed=await Promise.allSettled([refreshRequests(),refreshPickupRecords(),refreshDailyCareFees(),refreshCareCashPending()]);
+    if(refreshed.some(x=>x.status==="rejected"))alert("班級已儲存，但部分畫面更新失敗，請重新整理頁面。");
+  }catch(e){
+    const msg=String(e.message||e);
+    const messages={ADMIN_REQUIRED:"僅行政管理人員可以修改班級。",REQUEST_NOT_FOUND:"找不到這筆申請。",APPROVED_CARE_ONLY:"只能修改已核准的臨托或延托。",PAST_REQUEST:"過去日期不可修改。",CLASS_CHANGED_REFRESH:"班級已被其他人修改，請重新整理後再操作。",INVALID_CARE_CLASS:"此班級不符合托育類別或時段。",PICKUP_ALREADY_COMPLETED:"幼兒已完成接送，不可再修改課後班級。",CLASS_CHANGE_EVENT_MISSING:"異動通知紀錄未建立，修改已取消。"};
+    alert(saved?"班級已儲存，但通知或畫面狀態未能確認，請重新整理，勿重複操作。":Object.entries(messages).find(([key])=>msg.includes(key))?.[1]||"修改失敗："+msg);
+  }finally{adminClassChangeInFlight.delete(id);if(btn.isConnected){btn.textContent=saved?"已儲存，請重新整理":"儲存班級修改並通知家長";btn.disabled=saved||select.value===old;select.disabled=saved;}}
+}
+
+function adminActionHtml(
   r
 ){
   if(currentStaff?.role==="admin_viewer")return `<div class="helper">僅供查看，課後行政審核由指定負責人處理。</div>`;
+  const classEdit=approvedCareClassEdit(r);
+  if(classEdit)return classEdit;
 
   if(
     r.status !== "pending"
