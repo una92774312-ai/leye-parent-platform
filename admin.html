@@ -1532,11 +1532,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
     </a>
 </div>
 </div><nav aria-label="行政功能分類" class="adminSectionNav"><h2>📋 行政日常作業</h2><p>快速前往申請、收費及接送管理。</p><div class="adminNavLinks"><a href="#request-management">📝 申請處理</a><a href="#dailyCareFeePanel">💰 今日收費</a><a href="#latePickupAdminPanel">⏰ 逾時接送登記</a><a href="#semesterPickupPointsPanel">📋 本學期記點</a><a href="#fees">📊 每月統計</a></div></nav>
-<details class="cancelAckSection" id="adminCancelAckPanel" style="margin-bottom:15px">
-<summary style="cursor:pointer;font-weight:850">↩️ 取消請假確認 <span id="adminCancelAckCount">0</span> 筆待確認</summary>
-<p class="helper">班導與課後行政各自確認；此處不會變更幼兒原本的請假取消狀態。</p>
-<div class="cancelAckList" id="adminCancelAckList">尚未讀取。</div>
-</details>
+
 <div id="scheduleReminder" class="panel" style="display:none;background:#fff8e1;margin-bottom:12px" aria-live="polite"></div>
 <div class="summaryGrid">
 <div class="summaryCard summaryAction" onclick="openRequestView('pending')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openRequestView('pending')}" role="button" tabindex="0">
@@ -2344,7 +2340,7 @@ async function refreshAll(){
     refreshLineQuota(),
     ...(currentStaff.role==="admin" ? [refreshStaffManagement(),loadSchoolClosedAdmin(),initializeSubstitutionManagement(),checkScheduleReminder()] : [])
   ]);
-  try{await loadAdminCancelAcks();}catch(e){console.warn("取消請假確認讀取失敗",e);}
+  // 請假取消由平台自動同步。
 
 }
 
@@ -2795,8 +2791,11 @@ async function refreshPickupRecords(){
   }
 
 
-  pickupRecords =
-    records || [];
+  const slotResponse=await supabaseClient.from("pickup_slot_confirmations").select("child_id,pickup_date,slot_start,slot_end,confirmed_at").eq("pickup_date",targetDate);
+  const slotMap=new Map((slotResponse.data||[]).map(s=>[String(s.child_id),s]));
+  pickupRecords=(records||[]).map(row=>({...row,pickup_slot:slotMap.get(String(row.child_id))||null,pickup_slot_unknown:!!slotResponse.error}));
+  if(slotResponse.error){console.warn("接送時段讀取失敗",slotResponse.error);}
+
 
 
   const childIds =
@@ -3018,7 +3017,7 @@ async function refreshPickupRecords(){
     pickupRecords
       .filter(
         row =>
-        !row.actual_pickup_at
+        !row.actual_pickup_at && !row.pickup_slot
       )
       .length;
 
@@ -3027,7 +3026,7 @@ async function refreshPickupRecords(){
     pickupRecords
       .filter(
         row =>
-        !!row.actual_pickup_at
+        !!row.actual_pickup_at || !!row.pickup_slot
       )
       .length;
 
@@ -3219,7 +3218,7 @@ function renderPickupCard(
 
 
   const isDone =
-    !!row.actual_pickup_at;
+    !!row.actual_pickup_at || !!row.pickup_slot;
 
 
   /*
@@ -3336,7 +3335,9 @@ function renderPickupCard(
     "";
 
 
-  if(
+  if(row.pickup_slot && !row.actual_pickup_at){
+    completionHtml=`<div class="pickupResult">✅ 已接送：<b>${escapeHtml(String(row.pickup_slot.slot_start).slice(0,5)+"–"+String(row.pickup_slot.slot_end).slice(0,5))}</b><br>時段紀錄，未自動計算費用。</div>`;
+  }else if(
     isDone
   ){
 
@@ -3415,7 +3416,7 @@ function renderPickupCard(
   }
   else{
 
-    completionHtml = currentStaff?.role==="admin_viewer" ? `<div class="helper">接送資訊僅供查看；若有課後排班，請至教職員平台確認接送。</div>` :
+    completionHtml = row.pickup_slot_unknown ? `<div class="helper">接送時段讀取失敗，請重新整理後再操作。</div>` : currentStaff?.role==="admin_viewer" ? `<div class="helper">接送資訊僅供查看；若有課後排班，請至教職員平台確認接送。</div>` :
       `
         <div class="pickupAction">
 
@@ -3607,7 +3608,7 @@ async function completePickupRecord(
 
 
   if(
-    record.actual_pickup_at
+    record.actual_pickup_at || record.pickup_slot || record.pickup_slot_unknown
   ){
 
     alert(
@@ -4372,6 +4373,18 @@ function renderRequests(){
 ==================================================
 */
 
+function adminLeaveRangeText(r){
+  if(r.request_type!=="leave"||!["pending","submitted","approved"].includes(r.status))return r.request_date||"-";
+  const days=new Set(requests.filter(x=>x.child_id===r.child_id&&x.request_type==="leave"&&["pending","submitted","approved"].includes(x.status)).map(x=>x.request_date));
+  const shift=(s,n)=>{const d=new Date(s+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
+  let start=r.request_date,end=r.request_date;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(start||""))return start||"-";
+  while(days.has(shift(start,-1)))start=shift(start,-1);
+  while(days.has(shift(end,1)))end=shift(end,1);
+  const fmt=s=>start.slice(0,4)!==end.slice(0,4)?s:s.slice(5).split("-").map(Number).join("/");
+  return start===end?r.request_date:fmt(start)+"–"+fmt(end)+"（當日 "+fmt(r.request_date)+"）";
+}
+
 function requestCardHtml(
   r
 ){
@@ -4517,9 +4530,7 @@ function requestCardHtml(
 
           <div class="infoValue">
             ${escapeHtml(
-              r.request_date
-              ||
-              "-"
+              adminLeaveRangeText(r)
             )}
           </div>
 

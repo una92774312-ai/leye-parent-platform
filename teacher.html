@@ -8,7 +8,7 @@
 <meta content="0" http-equiv="Expires"/>
 <meta charset="utf-8">
 <meta content="width=device-width, initial-scale=1.0, viewport-fit=cover" name="viewport">
-<title>樂業附幼｜教職員平台 V20</title>
+<title>樂業附幼｜教職員平台 V21</title>
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3"></script>
 <style>
@@ -1438,10 +1438,7 @@
 <summary class="teacherFoldHeading"><span>🌷 請假通知</span><span class="groupCount" id="leaveGroupCount">0</span><span aria-hidden="true" class="teacherFoldToggle"></span></summary>
 <div class="itemList teacherFoldContent" id="leaveItems"></div>
 </details>
-<details class="itemGroup teacherFoldGroup" id="cancelAckTeacherFold">
-<summary class="teacherFoldHeading"><span>↩️ 取消請假待確認</span><span class="groupCount" id="cancelAckTeacherCount">0</span><span aria-hidden="true" class="teacherFoldToggle"></span></summary>
-<div class="itemList teacherFoldContent" id="cancelAckTeacherList"></div>
-</details>
+
 <details class="itemGroup teacherFoldGroup" id="careFold">
 <summary class="teacherFoldHeading"><span>🧸 課後照顧安排</span><span class="groupCount" id="careGroupCount">0</span><span aria-hidden="true" class="teacherFoldToggle"></span></summary>
 <div class="itemList teacherFoldContent" id="careItems"></div>
@@ -2078,6 +2075,7 @@ function updateLeYeActionFields(){
  else if(type==="extended")fillLeYeTimeOptions([["18:00","17:00～18:00"]]);
 }
 async function openLeYeTeacherAction(childId,action){
+  if(action==="slot" && leyeTodayChildStatus(childId)?.status_code==="picked_up"){alert("這位幼兒已登記接送，無須重複操作。");return;}
   leyeDialogChild=childId;leyeDialogAction=action;
   const dlg=document.getElementById("leyeTeacherDialog");
   document.getElementById("leyeDialogError").textContent="";
@@ -2137,6 +2135,7 @@ async function saveLeYeTeacherAction(){
  const time=document.getElementById("leyeDialogTime").value;
  const date=document.getElementById("leyeDialogDate").value;
  const reason=document.getElementById("leyeDialogReason").value.trim();
+ if(btn.disabled)return;
  btn.disabled=true;errorBox.textContent="";
  try{
   let rpc,args;
@@ -2221,7 +2220,7 @@ async function saveLeYeTeacherAction(){
   }
   if(!data?.ok)throw Error("登記未完成");
   document.getElementById("leyeTeacherDialog").close();
-  alert("✓ 已儲存。需要審核的托育申請請由行政確認。");
+  alert(leyeDialogAction==="slot"?"✓ 已登記接送時段。":"✓ 已儲存。需要審核的托育申請請由行政確認。");
   await loadTeacherRoster();
   if(typeof loadTeacherWeekItems==="function")await loadTeacherWeekItems();
  }catch(err){errorBox.textContent="無法儲存："+(err?.message||String(err));}
@@ -2235,6 +2234,8 @@ function rosterBadgeHtml(
   return `<span class="rosterBadge ${className}">${escapeHtmlText(text)}</span>`;
 }
 
+function pickedUpForBadge(status,child){return status?.status_code==="picked_up" || completedPilotPickupIds.has(String(child?.child_id||""));}
+
 function rosterChildHtml(
   child,
   mode,
@@ -2244,7 +2245,7 @@ function rosterChildHtml(
   const isLeave=child?.is_leave===true || todayStatus?.status_code==="leave";
 
   const badges=[];
-  if(todayStatus?.status_text){badges.push(rosterBadgeHtml(todayStatus.status_text,todayStatus.status_code==="leave"?"leave":""));}
+  if(todayStatus?.status_text){badges.push(rosterBadgeHtml(todayStatus.status_text,todayStatus.status_code==="leave"?"leave":todayStatus.status_code==="picked_up"?"paid":""));}
 
 
   if(isLeave && todayStatus?.status_code!=="leave"){
@@ -2257,7 +2258,7 @@ function rosterChildHtml(
       )
     );
   }
-  else if(
+  else if(!isLeave && !pickedUpForBadge(todayStatus,child) &&
     mode==="temporary"
   ){
     const period=[
@@ -2276,7 +2277,7 @@ function rosterChildHtml(
       )
     );
   }
-  else if(
+  else if(!isLeave && !pickedUpForBadge(todayStatus,child) &&
     child?.is_extended===true
     || child?.extended_status
   ){
@@ -2287,7 +2288,7 @@ function rosterChildHtml(
       )
     );
   }
-  else if(
+  else if(!isLeave && !pickedUpForBadge(todayStatus,child) &&
     mode==="morning"
     && child?.temporary_status
   ){
@@ -2298,7 +2299,7 @@ function rosterChildHtml(
       )
     );
   }
-  else if(
+  else if(!isLeave && !pickedUpForBadge(todayStatus,child) &&
     mode==="morning"
     && child?.extended_status
   ){
@@ -2309,7 +2310,7 @@ function rosterChildHtml(
       )
     );
   }
-  else if(
+  else if(!isLeave && !pickedUpForBadge(todayStatus,child) &&
     mode==="regular"
   ){
     badges.push(
@@ -2320,7 +2321,7 @@ function rosterChildHtml(
       )
     );
   }
-  else if(
+  else if(!isLeave && !pickedUpForBadge(todayStatus,child) &&
     mode==="morning"
     && child?.aftercare_class_id
   ){
@@ -2333,7 +2334,7 @@ function rosterChildHtml(
     );
   }
 
-  if(
+  if(!isLeave &&
     mode==="temporary"
     && child?.fee_status==="collected"
   ){
@@ -3311,7 +3312,7 @@ function makeStudentItem(
   if(type === "leave"){
     badge.classList.add("leave");
     badge.textContent =
-      requestStatusLabel(item?.status);
+      ["cancelled","rejected"].includes(item?.status)?requestStatusLabel(item?.status):"請假已登記";
   }
   else if(type === "care"){
     const careType =
@@ -3466,7 +3467,7 @@ function makeStudentItem(
   }
 
   // 收到通知／標記處理與實際接送是不同作業；下方另外顯示已接送時段。
-  if(item?.status !== "cancelled") appendTeacherActionControls(
+  if(type !== "leave" && item?.status !== "cancelled" && !(type === "pickup" && (item?.actual_pickup_at || leyeTodayChildStatus(item?.child_id)?.status_code === "picked_up"))) appendTeacherActionControls(
     card,
     item
   );
@@ -3542,17 +3543,8 @@ function makeGroupedLeaveItem(items){
  const badge=document.createElement("div");badge.className="itemBadge leave";badge.textContent=items.length+" 天請假";
  top.append(left,badge);card.appendChild(top);
  const d=document.createElement("div");d.className="itemDetail";d.style.whiteSpace="pre-line";
- d.textContent="請假類別："+leaveCategoryLabel(first.reason)+"\n請假時段："+(first.requested_start_time&&first.requested_end_time?String(first.requested_start_time).slice(0,5)+"－"+String(first.requested_end_time).slice(0,5):"整日")+"\n每日進度："+items.map(x=>formatDateText(x.request_date)+" "+(["confirmed","handled"].includes(x.teacher_action_status)?"✓ 已確認":"待確認")).join("、");
+ d.textContent="請假類別："+leaveCategoryLabel(first.reason)+"\n請假時段："+(first.requested_start_time&&first.requested_end_time?String(first.requested_start_time).slice(0,5)+"－"+String(first.requested_end_time).slice(0,5):"整日")+"\n有效請假日期："+items.map(x=>formatDateText(x.request_date)).join("、");
  card.appendChild(d);
- const actionable=items.filter(x=>x.can_act!==false);
- const toConfirm=actionable.filter(x=>!["confirmed","handled"].includes(x.teacher_action_status));
- const toHandle=actionable.filter(x=>x.teacher_action_status==="confirmed");
- if(toConfirm.length||toHandle.length){
-  const buttons=document.createElement("div");buttons.className="itemActionButtons";
-  if(toConfirm.length){const b=document.createElement("button");b.type="button";b.className="confirmBtn";b.textContent="一次確認 "+toConfirm.length+" 天";b.onclick=()=>actOnLeaveGroup(items,"confirmed",card);buttons.append(b);}
-  if(toHandle.length){const b=document.createElement("button");b.type="button";b.className="handledBtn";b.textContent="一次標記已處理 "+toHandle.length+" 天";b.onclick=()=>actOnLeaveGroup(items,"handled",card);buttons.append(b);}
-  card.appendChild(buttons);
- } else {const d=document.createElement("div");d.className="itemActionState";d.textContent=actionable.length?"✓ 已全部確認":"僅供查看";card.appendChild(d);}
  return card;
 }
 
@@ -3739,7 +3731,8 @@ async function loadTeacherWeekItems(){
   setText("careGroupCount", todayCare.length);
   setText("cancelledCareGroupCount", cancelledCare.length);
   setText("pickupGroupCount", todayPickup.length);
-  renderItemList("leaveItems", todayLeave, "leave");
+  const todayLeaveGroups=weekGroups.filter(group=>group.some(x=>isToday(x)&&!["cancelled","rejected"].includes(x.status))).map(group=>group.filter(x=>!["cancelled","rejected"].includes(x.status)));
+  renderItemList("leaveItems", todayLeaveGroups.flat(), "leave");
   if(todayAftercareLeave.length){
     const container=el("leaveItems");
     if(!todayLeave.length)container.innerHTML="";
@@ -3763,7 +3756,7 @@ async function loadTeacherWeekItems(){
   }
   [["leave",todayLeaveCount],["care",todayCare.length],["pickup",todayPickup.length],["cancelledCare",cancelledCare.length]].forEach(([kind,n])=>{const elem=el(kind+"Items")?.closest(".itemGroup, .cancelledMiniFold");if(elem)elem.style.display=n?"":"none";});
 
-  try{await loadTeacherCancelAcks();}catch(e){console.warn("取消請假確認清單讀取失敗",e);}
+  // 請假取消即時同步，不需另外確認。
   return data;
 }
 
