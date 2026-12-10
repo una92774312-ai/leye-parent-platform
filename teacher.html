@@ -2429,6 +2429,15 @@ function leaveCategoryLabel(reason){
   const value=String(reason||"").split(/[｜|]/)[0].trim();
   return ["病假","事假","家庭因素","其他"].includes(value)?value:"未填寫";
 }
+// The RPC already redacts private notes for viewers without access.
+function leaveParentNote(item){
+  const reason=String(item?.reason||"").trim();
+  const parts=reason.split(/[｜|]/);
+  const first=parts.shift()?.trim()||"";
+  const suffix=["病假","事假","家庭因素","其他"].includes(first)?parts.join("｜").trim():reason;
+  const explicit=String(item?.note||"").trim();
+  return [...new Set([suffix,explicit].filter(Boolean))].join("\n");
+}
 let completedPilotPickupIds=new Set();
 
 
@@ -3364,11 +3373,8 @@ function makeStudentItem(
   if(type === "leave"){
     rows.push(`請假類別：${leaveCategoryLabel(item?.reason)}`);
 
-    if(canDisplayLeaveDetails() && item?.note){
-      rows.push(
-        `備註：${item.note}`
-      );
-    }
+    const parentNote=leaveParentNote(item);
+    if(parentNote) rows.push(`家長備註：${parentNote}`);
   }
   else if(type === "care"){
     const start =
@@ -3544,6 +3550,8 @@ function makeGroupedLeaveItem(items){
  top.append(left,badge);card.appendChild(top);
  const d=document.createElement("div");d.className="itemDetail";d.style.whiteSpace="pre-line";
  d.textContent="請假類別："+leaveCategoryLabel(first.reason)+"\n請假時段："+(first.requested_start_time&&first.requested_end_time?String(first.requested_start_time).slice(0,5)+"－"+String(first.requested_end_time).slice(0,5):"整日")+"\n有效請假日期："+items.map(x=>formatDateText(x.request_date)).join("、");
+ const notes=[...new Set(items.map(leaveParentNote).filter(Boolean))];
+ if(notes.length)d.textContent+="\n家長備註："+notes.join("\n");
  card.appendChild(d);
  return card;
 }

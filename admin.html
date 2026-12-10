@@ -4425,10 +4425,8 @@ function requestCardHtml(
     "";
 
 
-  const status =
-    statusText(
-      r.status
-    );
+  const leaveRegistered=r.request_type==="leave"&&["pending","submitted","approved"].includes(r.status);
+  const status = leaveRegistered?"請假已登記":statusText(r.status);
 
 
   const assignedClass =
@@ -4490,9 +4488,7 @@ function requestCardHtml(
 
         <span
           class="badge ${
-            statusClass(
-              r.status
-            )
+            statusClass(leaveRegistered?"approved":r.status)
           }"
         >
           ${escapeHtml(
@@ -4614,9 +4610,7 @@ function requestCardHtml(
         <br>
 
         ${escapeHtml(
-          r.reason
-          ||
-          "未填寫"
+          [...new Set([r.reason,r.note].map(v=>String(v||"").trim()).filter(Boolean))].join("｜") || "未填寫"
         )}
 
       </div>
@@ -4719,6 +4713,7 @@ function adminActionHtml(
   r
 ){
   if(currentStaff?.role==="admin_viewer")return `<div class="helper">僅供查看，課後行政審核由指定負責人處理。</div>`;
+  if(r.request_type==="leave"&&["pending","submitted","approved"].includes(r.status))return `<div class="helper">請假已登記，無須另外確認。</div>`;
   const classEdit=approvedCareClassEdit(r);
   if(classEdit)return classEdit;
 
