@@ -1507,7 +1507,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
 .schedulePoolStatus{font-size:.78rem;margin:7px 0;color:#536878;line-height:1.5}
 @media(max-width:650px){#currentScheduleList .scheduleWorkspace{grid-template-columns:minmax(0,1fr)}.schedulePool{grid-row:1}.schedulePoolList{grid-template-columns:repeat(3,minmax(0,1fr));max-height:180px}.schedulePool h4{display:inline}.schedulePool input{width:auto;max-width:100%}}
 </style>
-</head>
+<style>#currentScheduleList .schedulePoolTeacher[hidden]{display:none!important} #scheduleClearSelection{margin:5px 0} #schedulePoolSearch{margin-top:8px} .schedulePool{align-self:start;position:sticky;top:8px}</style></head>
 <body>
 <div class="app">
 <div class="header">
@@ -7102,6 +7102,12 @@ function bindScheduleMoveV1(records,year,month){
  function alive(){return $('schedulePoolDate')===dateInput;}
  function clear(message=defaultText){selected=null;root.querySelectorAll('.schedulePicked').forEach(e=>e.classList.remove('schedulePicked'));bar.textContent=message;}
  function highlight(){root.querySelectorAll('tr[data-db-day]').forEach(tr=>tr.dataset.poolDay=tr.dataset.dbDay===dateInput.value?'1':'0');}
+ function revealDay(day,scroll=false){const row=root.querySelector(`tr[data-db-day="${day}"]`);if(!row)return;const n=Number(day.slice(-2));if((scheduleDbHalf==='first'&&n>15)||(scheduleDbHalf==='second'&&n<=15))setScheduleDbHalf(n<=15?'first':'second');if(row.hidden&&scheduleDbOnlyFilled)setScheduleDbOnlyFilled(false);if(scroll)row.scrollIntoView({block:'nearest',inline:'nearest'});}
+ function snapshot(){const f=root.querySelector('.scheduleSheetFrame');return {half:scheduleDbHalf,filled:scheduleDbOnlyFilled,top:f?.scrollTop||0,left:f?.scrollLeft||0,x:window.scrollX,y:window.scrollY};}
+ async function reload(day,message,view){schedulePoolDate=day;await loadDatabaseScheduleView(year,month);setScheduleDbHalf(view.half);setScheduleDbOnlyFilled(view.filled);const f=root.querySelector('.scheduleSheetFrame');if(f){f.scrollTop=view.top;f.scrollLeft=view.left;}window.scrollTo(view.x,view.y);const status=$('schedEditPreview');if(status)status.textContent=message;else alert(message+'；請重新讀取班表。');}
+ const reset=$('scheduleClearSelection');if(reset)reset.onclick=()=>{if(!busy)clear();};
+ root.onkeydown=e=>{if(e.key==='Escape'&&!busy)clear();};
+ const search=$('schedulePoolSearch');if(search)search.oninput=()=>{for(const el of pool.children)el.hidden=!el.textContent.includes(search.value.trim());};
  async function refreshPool(){
    const day=dateInput.value; schedulePoolDate=day;highlight();const serial=++seq;available=[];pool.replaceChildren();
    if(!day||!day.startsWith(monthKey+'-')||day<dateInput.min||day>dateInput.max){poolStatus.textContent='請選擇此月份內的日期。';return;}
@@ -7114,19 +7120,20 @@ function bindScheduleMoveV1(records,year,month){
      el.ondragstart=e=>{if(busy){e.preventDefault();return;}choosePool(r,el);e.dataTransfer.setData('text/plain','pool:'+r.id);e.dataTransfer.effectAllowed='move';};
      el.ondragover=e=>{if(!busy&&selected?.kind==='scheduled'&&selected.r.date===dateInput.value){e.preventDefault();el.classList.add('scheduleDrop');}};
      el.ondragleave=()=>el.classList.remove('scheduleDrop');el.ondrop=e=>{e.preventDefault();e.stopPropagation();el.classList.remove('scheduleDrop');if(selected?.kind==='scheduled'&&e.dataTransfer.getData('text/plain')===selected.r.id)previewSub(selected.r,r);};
-     el.ondragend=()=>root.querySelectorAll('.scheduleDrop').forEach(x=>x.classList.remove('scheduleDrop'));pool.append(el);
+     el.ondragend=()=>root.querySelectorAll('.scheduleDrop').forEach(x=>x.classList.remove('scheduleDrop'));pool.append(el);if(search)el.hidden=!el.textContent.includes(search.value.trim());
     }
    }catch(e){if(alive()&&serial===seq)poolStatus.textContent='讀取失敗：'+(e.message||'請重新選擇日期');}
  }
- dateInput.onchange=()=>{if(busy)return;clear();refreshPool();};
+ dateInput.onchange=()=>{if(busy)return;clear();revealDay(dateInput.value,true);refreshPool();};
  function choosePool(r,el){clear();selected={kind:'pool',r,day:dateInput.value};el.classList.add('schedulePicked');bar.textContent=`已選 ${r.name}｜${dateInput.value}，請選擇同日要替換的正式老師。`;}
- function choose(el){if(busy)return;const r=records.find(x=>x.id===el.dataset.schedId);if(!r)return;clear();selected={kind:'scheduled',r,slot:Number(el.closest('td').dataset.schedSlot)};el.classList.add('schedulePicked');bar.textContent=`已選 ${r.name}｜${r.date} ${nameOf(r.classId)}，請選擇同日班表位置或右側代課老師。`;}
+ function choose(el){if(busy)return;const r=records.find(x=>x.id===el.dataset.schedId);if(!r)return;if(r.date<getTaiwanDateString()){clear('過去日期已鎖定，不可調整。');return;}clear();if(dateInput.value!==r.date){dateInput.value=r.date;refreshPool();}selected={kind:'scheduled',r,slot:Number(el.closest('td').dataset.schedSlot)};el.classList.add('schedulePicked');bar.textContent=`已選 ${r.name}｜${r.date} ${nameOf(r.classId)}，請選擇同日班表位置或右側代課老師。`;}
  function confirmChange(day,message,action){
   bar.replaceChildren();const msg=document.createElement('strong');msg.textContent=message;bar.append(msg);
   const save=document.createElement('button'),cancel=document.createElement('button');save.type=cancel.type='button';save.className='btn btnGreen';cancel.className='btn btnGray';save.textContent='確認儲存';cancel.textContent='取消';bar.append(save,cancel);cancel.onclick=()=>clear();
-  save.onclick=async()=>{if(busy||currentStaff?.role!=='admin'||!alive())return;busy=true;save.disabled=cancel.disabled=dateInput.disabled=true;
-   try{const {data,error}=await action();if(error)throw error;if(!data?.ok)throw Error('未確認儲存成功');schedulePoolDate=day;const half=scheduleDbHalf,filled=scheduleDbOnlyFilled;await loadDatabaseScheduleView(year,month);setScheduleDbHalf(half);setScheduleDbOnlyFilled(filled);const status=$('schedEditPreview');if(status)status.textContent='✓ 已儲存 '+day+' 排班；右側可代課名單已重新查詢。';else alert('已儲存，請重新讀取班表。');}
-   catch(e){if(alive()){clear('未儲存：'+(e.message||'請重新讀取班表'));refreshPool();}}finally{busy=false;dateInput.disabled=false;}
+  save.onclick=async()=>{if(busy||currentStaff?.role!=='admin'||!alive())return;if(day<getTaiwanDateString()){clear('過去日期已鎖定，不可調整。');return;}const view=snapshot();busy=true;save.disabled=cancel.disabled=dateInput.disabled=true;
+   let saved=false;
+   try{const {data,error}=await action();if(error)throw error;if(!data?.ok)throw Error('未確認儲存成功');saved=true;await reload(day,'✓ 已儲存 '+day+' 排班；已重新查詢可代課老師。',view);}
+   catch(e){const message=(saved?'已儲存，但重新讀取失敗：':'未確認儲存成功：')+(e.message||'請重新讀取班表');try{await reload(day,message,view);}catch(_){alert(message+'；請手動重新讀取班表。');}}finally{busy=false;dateInput.disabled=false;}
   };
  }
  function previewSub(src,sub){
@@ -7138,13 +7145,13 @@ function bindScheduleMoveV1(records,year,month){
  function preview(cell,targetEl){if(busy||!selected)return;const day=cell.dataset.schedDay,cls=cell.dataset.schedClass,slot=Number(cell.dataset.schedSlot);
  const formal=cell.querySelectorAll('[data-sched-id]');if(!targetEl&&formal.length===1)targetEl=formal[0];const dest=targetEl?records.find(x=>x.id===targetEl.dataset.schedId):null;
  if(selected.kind==='pool'){if(!dest){bar.textContent='請拖到原排班的正式老師姓名上，代課功能不會新增空白班級排班。';return;}previewSub(dest,selected.r);return;}
- const src=selected.r,sourceSlot=selected.slot;if(day!==src.date){bar.textContent='只能調整同一天的班級，請重新選擇目的格。';return;}
+ const src=selected.r,sourceSlot=selected.slot;if(day<getTaiwanDateString()){clear('過去日期已鎖定，不可調整。');return;}if(day!==src.date){bar.textContent='只能調整同一天的班級，請重新選擇目的格。';return;}
  if(!targetEl&&cell.querySelector('.scheduleDbPerson')){bar.textContent='該格有支援或無法辨識的老師，請選其他位置。';return;}
  if(dest?.id===src.id){clear();return;}if(cls===src.classId&&slot===sourceSlot){clear('沒有變更。');return;}
  const expected=records.filter(x=>x.id&&x.date===day&&(x.classId===src.classId||x.classId===cls)).map(x=>({id:x.id,classId:x.classId,position:x.position??null})).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
  confirmChange(day,`${day}｜${src.name}：${nameOf(src.classId)} → ${nameOf(cls)}（老師 ${slot}）${dest?'；'+dest.name+' → '+nameOf(src.classId)+'（老師 '+sourceSlot+'）':''}`,()=>supabaseClient.rpc('admin_move_aftercare_schedule_v1',{p_date:day,p_source:src.id,p_source_class:src.classId,p_source_slot:sourceSlot,p_destination_class:cls,p_destination_slot:slot,p_target:dest?.id||null,p_expected:expected}));
  }
- root.querySelectorAll('[data-sched-id]').forEach(el=>{el.onclick=e=>{e.stopPropagation();if(!selected||(selected.kind==='scheduled'&&selected.r.id===el.dataset.schedId)){choose(el);return;}preview(el.closest('td'),el);};el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();el.click();}if(e.key==='Escape')clear();};el.ondragstart=e=>{if(busy){e.preventDefault();return;}choose(el);e.dataTransfer.setData('text/plain',el.dataset.schedId);e.dataTransfer.effectAllowed='move';};el.ondragend=()=>root.querySelectorAll('.scheduleDrop').forEach(x=>x.classList.remove('scheduleDrop'));});
+ root.querySelectorAll('[data-sched-id]').forEach(el=>{el.onclick=e=>{e.stopPropagation();if(!selected||(selected.kind==='scheduled'&&selected.r.id===el.dataset.schedId)){choose(el);return;}preview(el.closest('td'),el);};el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();el.click();}if(e.key==='Escape')clear();};el.ondragstart=e=>{if(busy||el.closest('td').dataset.schedDay<getTaiwanDateString()){e.preventDefault();return;}choose(el);e.dataTransfer.setData('text/plain',el.dataset.schedId);e.dataTransfer.effectAllowed='move';};el.ondragend=()=>root.querySelectorAll('.scheduleDrop').forEach(x=>x.classList.remove('scheduleDrop'));});
  root.querySelectorAll('td[data-sched-day]').forEach(cell=>{cell.onclick=()=>preview(cell);cell.ondragover=e=>{const day=selected?.kind==='pool'?selected.day:selected?.r.date;if(!busy&&day===cell.dataset.schedDay){e.preventDefault();cell.classList.add('scheduleDrop');}};cell.ondragleave=()=>cell.classList.remove('scheduleDrop');cell.ondrop=e=>{e.preventDefault();cell.classList.remove('scheduleDrop');if(!selected||e.dataTransfer.getData('text/plain')!==(selected.kind==='pool'?'pool:'+selected.r.id:selected.r.id))return;preview(cell,e.target.closest('[data-sched-id]'));};});
  refreshPool();
 }
@@ -7186,7 +7193,7 @@ function renderDatabaseScheduleTable(year,month,records){
           const fullText = (person.sourceLabel||person.name||'未命名支援')+caption;
           // 支援老師保留 Excel 原始寫法（如「林佳樺17點（國小）」），核對時不必猜備註。
           const visibleName = person.type==='正式老師' ? person.name : (person.sourceLabel||person.name);
-          const editable=canEdit&&person.id&&!person.missing;
+          const editable=canEdit&&person.id&&!person.missing&&key>=getTaiwanDateString();
           const color=person.id&&!person.missing?`style="--teacher-color:${scheduleTeacherColor(person.staffId,person.name)}"`:'';
           peopleHtml+=`<span class="scheduleDbPerson ${kind} ${editable?'scheduleEditable':''}" ${color} ${editable?`draggable="true" role="button" tabindex="0" data-sched-id="${escapeHtml(person.id)}"`:''} title="${escapeHtml(fullText)}">${escapeHtml(visibleName||'未命名支援')}${caption?`<span class="scheduleTeacherMeta">${escapeHtml(caption)}</span>`:''}</span>`;
         }
@@ -7207,11 +7214,11 @@ function renderDatabaseScheduleTable(year,month,records){
         <div class="scheduleSheetToolbarHelp">${lastDay} 個日曆日・其中 ${scheduledDays} 日已有排班・${records.length} 筆老師／支援紀錄；未排班日顯示「—」。</div></div>
       <div class="scheduleDbControls">${buttons}<button id="scheduleDbFilledBtn" type="button" class="scheduleSheetFilter" aria-pressed="false" onclick="setScheduleDbOnlyFilled(!scheduleDbOnlyFilled)">只看有排班日期</button></div>
     </div>
-    ${canEdit?'<div class="scheduleEditBar" id="schedEditPreview" aria-live="polite">同日班表可直接互換；拖曳或點選班表老師與右側可代課老師，即可替換。</div>':''}
+    ${canEdit?'<div class="scheduleEditBar" id="schedEditPreview" aria-live="polite">同日班表可直接互換；拖曳或點選班表老師與右側可代課老師，即可替換。</div><button type="button" id="scheduleClearSelection" class="scheduleSheetFilter">取消選取（Esc）</button>':''}
     <div class="scheduleWorkspace" style="${canEdit?'':'grid-template-columns:minmax(0,1fr)'}"><div class="scheduleSheetFrame" role="region" tabindex="0" aria-label="目前資料庫六班排班表，可左右及上下捲動">
       <table class="scheduleExcelTable"><thead><tr><th class="scheduleDateHeader" rowspan="2" scope="col">日期</th><th class="scheduleWeekHeader" rowspan="2" scope="col">星期</th>${groupHeads}</tr><tr>${slotHeads}</tr></thead><tbody>${dateRows}</tbody></table>
     </div>
-    ${canEdit?'<aside class="schedulePool"><h4>可代課老師</h4><label class="helper" for="schedulePoolDate">選擇代課日期</label><input type="date" id="schedulePoolDate"><div class="schedulePoolStatus" id="schedulePoolStatus" aria-live="polite"></div><div class="helper">與左側同日正式老師拖曳互換，或依序點選兩位老師。</div><div id="schedulePoolList" class="schedulePoolList"></div></aside>':''}</div>
+    ${canEdit?'<aside class="schedulePool"><h4>可代課老師</h4><label class="helper" for="schedulePoolDate">選擇代課日期</label><input type="date" id="schedulePoolDate"><div class="schedulePoolStatus" id="schedulePoolStatus" aria-live="polite"></div><div class="helper">與左側同日正式老師拖曳互換，或依序點選兩位老師。</div><input id="schedulePoolSearch" type="search" placeholder="搜尋老師姓名" aria-label="搜尋可代課老師"><div id="schedulePoolList" class="schedulePoolList"></div></aside>':''}</div>
     <div id="scheduleDbFilteredEmpty" class="scheduleSheetEmpty" style="display:none">這個日期範圍沒有符合條件的排班，請切換「整月」。</div>
     <div class="scheduleSheetLegend"><span><i class="scheduleLegendDot" style="background:#eef2f4"></i>教師專屬色</span><span><i class="scheduleLegendDot" style="background:#dfedff"></i>支援老師</span><span><i class="scheduleLegendDot" style="background:#fff0c9"></i>未找到老師資料</span><span>每個班級可顯示多位老師，不會截斷支援人員。</span></div>
     <div class="scheduleDbInfo">資料來源：資料庫中此月份「啟用中」的正式老師及支援人員排班。顯示空白不代表該日需要排班；表格中的老師順序不一定等於 Excel 原始欄位位置。${maxShownDate?`目前有排班的最晚日期：${maxShownDate}。`:''}</div>`;
