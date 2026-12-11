@@ -2086,17 +2086,18 @@ async function openLeYeTeacherAction(childId,action){
   updateLeYeLongLeaveMode();
   document.getElementById("leyeDialogTypeWrap").style.display=action==="proxy"?"":"none";
   document.getElementById("leyeDialogTitle").textContent=action==="slot"?"選擇已接送時段":action==="proxy"?"老師代家長登記":"16:00 未接回安排";
-  document.getElementById("leyeDialogHint").textContent=action==="slot"?"請依現場實際接送時段登記。時段僅供接送核對，不自動產生或修改費用。":action==="proxy"?"紀錄操作老師，托育申請仍須依園方規定審核。":"先暫列17:00；確認後可改為18:00。未經確認不視為托育核准。";
+  document.getElementById("leyeDialogHint").textContent=action==="slot"?"時段開始前5分鐘即可選擇；請確認幼兒實際離園後再儲存。時段僅供接送核對，不自動產生或修改費用。":action==="proxy"?"紀錄操作老師，托育申請仍須依園方規定審核。":"先暫列17:00；確認後可改為18:00。未經確認不視為托育核准。";
   updateLeYeActionFields();
   if(action==="slot"){
     const {data,error}=await teacherSupabase.rpc("leye_pickup_slot_options");
     if(error){alert("時段讀取失敗："+error.message);return;}
     const now=leyeTaipeiClock();
     const list=(data||[]).map(x=>[String(x.slot_start).slice(0,5)+"|"+String(x.slot_end).slice(0,5),String(x.slot_start).slice(0,5)+"－"+String(x.slot_end).slice(0,5)])
-      .filter(x=>x[0].split("|")[1]<=now);
-    if(!list.length){alert("目前尚無可選擇的已完成時段。");return;}
+      .filter(x=>{const mins=t=>Number(t.slice(0,2))*60+Number(t.slice(3,5));return mins(x[0].split("|")[0])<=mins(now)+5;});
+    if(!list.length){alert("目前尚無可選擇的接送時段。");return;}
     fillLeYeTimeOptions(list);
-    document.getElementById("leyeDialogTime").value=list[list.length-1][0];
+    const current=list.find(x=>{const [start,end]=x[0].split("|");return start<=now&&now<end;});
+    document.getElementById("leyeDialogTime").value=(current||list[list.length-1])[0];
   }
   if(action==="late18")document.getElementById("leyeDialogTime").value="18:00";
   dlg.showModal();
