@@ -1495,6 +1495,17 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
 #currentScheduleList tr[data-today="1"] .scheduleDateCell,#currentScheduleList tr[data-today="1"] .scheduleWeekCell{background:#e3f1e7!important;color:#2b6542;box-shadow:inset 0 -2px #6b9f7d}
 .scheduleEditBar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;background:#f4f7fa;color:#35516b;border:1px solid #dbe5ee;border-radius:8px;margin:8px 0;font-size:.85rem;text-align:left}
 .scheduleEditBar strong{flex:1 1 250px}.scheduleEditBar .btn{width:auto;margin:0;min-height:36px}
+
+#currentScheduleList .scheduleWorkspace{display:grid;grid-template-columns:minmax(0,1fr) 184px;gap:12px;align-items:start}
+#currentScheduleList .scheduleWorkspace .scheduleSheetFrame{min-width:0;border:1px solid #dce6e9;border-radius:9px}
+.schedulePool{background:#f8faf9;border:1px solid #d9e5df;border-radius:9px;padding:10px;min-width:0;text-align:left;color:#36404a}
+.schedulePool h4{margin:0 0 7px;font-size:1rem}.schedulePool input{width:100%;min-width:0;box-sizing:border-box;padding:6px;font-size:.86rem}
+.schedulePoolList{max-height:440px;overflow:auto;display:grid;grid-template-columns:1fr;gap:5px;margin-top:8px}
+#currentScheduleList .schedulePoolTeacher{display:block;width:100%;box-sizing:border-box;margin:0;cursor:grab;text-align:center;color:#36404a;border:1px solid #d9e1df;background:var(--teacher-color,#eef2f4);padding:8px 4px;border-radius:7px;font:inherit;font-size:.84rem;font-weight:750;touch-action:manipulation}
+#currentScheduleList .schedulePoolTeacher.scheduleDrop{outline:2px dashed #547baf;outline-offset:-2px}
+#currentScheduleList tr[data-pool-day="1"] td.scheduleDateCell,#currentScheduleList tr[data-pool-day="1"] td.scheduleWeekCell{background:#deedf8!important;color:#285980}
+.schedulePoolStatus{font-size:.78rem;margin:7px 0;color:#536878;line-height:1.5}
+@media(max-width:650px){#currentScheduleList .scheduleWorkspace{grid-template-columns:minmax(0,1fr)}.schedulePool{grid-row:1}.schedulePoolList{grid-template-columns:repeat(3,minmax(0,1fr));max-height:180px}.schedulePool h4{display:inline}.schedulePool input{width:auto;max-width:100%}}
 </style>
 </head>
 <body>
@@ -1869,21 +1880,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
 <!-- ====================================== -->
 <!-- 家長申請 -->
 <!-- ====================================== -->
-<div class="adminSectionLabel">人員與排班管理</div><section class="panel" style="display:none" id="substitutionPanel">
-<div class="panelTitle">🔄 臨時代課安排（限行政管理）</div>
-<p class="helper">選擇日期及班級後自動帶入當日負責老師；代課候選名單僅列出當天沒有課後班職務的人員。代課只調整指定日期，不變更固定排班。</p>
-<div class="staffEditGrid">
-<div><div class="helper">代課日期</div><input id="subDate" onchange="refreshSubstituteChoices()" type="date"/></div>
-<div><div class="helper">課後班</div><select id="subClass" onchange="refreshSubstituteChoices()"><option value="">選擇班級</option></select></div>
-<div><div class="helper">請假老師（當日排班）</div><select id="subAbsent"><option value="">請先選擇日期與班級</option></select></div>
-<div><div class="helper">代課老師（當日無課後班）</div><select id="subTeacher"><option value="">請先選擇日期與班級</option></select></div>
-</div>
-<div class="helper" style="margin-top:10px">若當天有兩位以上原排班老師，請確認要替換的是哪一位；沒有可用代課老師時不可送出。</div>
-<div class="helper" style="margin-top:12px">代課原因（請勿填寫健康等敏感資訊）</div>
-<input id="subNote" maxlength="300" placeholder="例：當日職務調整" style="width:100%;box-sizing:border-box"/>
-<button class="btn btnGreen" id="subSave" onclick="submitAftercareSubstitution()" style="margin-top:12px" type="button">確認安排代課</button>
-<p aria-live="polite" class="helper" id="subStatus"></p>
-</section>
+<div class="adminSectionLabel">人員與排班管理</div>
 <div class="panel adminManagePanel" id="staff-management" style="display:none">
 <div class="panelTitle">👩‍🏫 老師與課後班管理</div>
 <div class="helper">正式啟用名單以 27 位人員為主；此處只顯示目前啟用中的教職員。</div>
@@ -2285,7 +2282,7 @@ async function validateAdmin(){
     );
 
 
-  $("substitutionPanel").style.display=staff.role==="admin"?"block":"none";
+
   await refreshAll();
 
   if(
@@ -2351,7 +2348,7 @@ async function refreshAll(){
     refreshPickupRecords(),
     refreshRequests(),
     refreshLineQuota(),
-    ...(currentStaff.role==="admin" ? [refreshStaffManagement(),loadSchoolClosedAdmin(),initializeSubstitutionManagement(),checkScheduleReminder()] : [])
+    ...(currentStaff.role==="admin" ? [refreshStaffManagement(),loadSchoolClosedAdmin(),checkScheduleReminder()] : [])
   ]);
   // 請假取消由平台自動同步。
 
@@ -7053,6 +7050,7 @@ const SCHEDULE_DISPLAY_CLASSES = [
 let scheduleDbHalf = 'all';
 let scheduleDbOnlyFilled = false;
 let scheduleDbQuerySerial = 0;
+let schedulePoolDate = '';
 
 function filterScheduleDbRows(){
   const box=$('currentScheduleList');
@@ -7094,28 +7092,61 @@ function scheduleTeacherColor(id,name){
  return `hsl(${h%360} ${45+h%15}% ${85+h%6}%)`;
 }
 function bindScheduleMoveV1(records,year,month){
- const root=$('currentScheduleList'),bar=$('schedEditPreview');if(!root||!bar)return;
- let selected=null,busy=false;
- const defaultText='點選老師姓名，或拖曳至同日目的格。確認後才會儲存。';
+ const root=$('currentScheduleList'),bar=$('schedEditPreview'),dateInput=$('schedulePoolDate'),pool=$('schedulePoolList'),poolStatus=$('schedulePoolStatus');if(!root||!bar||!pool||!dateInput)return;
+ let selected=null,busy=false,seq=0,available=[];
+ const defaultText='同日班表可直接互換；拖曳或點選班表老師與右側可代課老師，即可替換。';
  const nameOf=id=>SCHEDULE_DISPLAY_CLASSES.find(x=>x.id===id)?.name||id;
+ const monthKey=`${year}-${String(month).padStart(2,'0')}`,today=getTaiwanDateString();
+ dateInput.min=monthKey+'-01';dateInput.max=monthKey+'-'+String(new Date(year,month,0).getDate()).padStart(2,'0');
+ dateInput.value=schedulePoolDate.startsWith(monthKey+'-')?schedulePoolDate:(today.startsWith(monthKey+'-')?today:dateInput.min);
+ function alive(){return $('schedulePoolDate')===dateInput;}
  function clear(message=defaultText){selected=null;root.querySelectorAll('.schedulePicked').forEach(e=>e.classList.remove('schedulePicked'));bar.textContent=message;}
- function choose(el){if(busy)return;const r=records.find(x=>x.id===el.dataset.schedId);if(!r)return;clear();selected={r,slot:Number(el.closest('td').dataset.schedSlot)};el.classList.add('schedulePicked');bar.textContent=`已選 ${r.name}｜${r.date} ${nameOf(r.classId)}，請選擇同日目的格。`;}
- function preview(cell,targetEl){if(busy||!selected)return;const src=selected.r,sourceSlot=selected.slot,day=cell.dataset.schedDay,cls=cell.dataset.schedClass,slot=Number(cell.dataset.schedSlot);
- if(day!==src.date){bar.textContent='只能調整同一天的班級，請重新選擇目的格。';return;}
- const formal=cell.querySelectorAll('[data-sched-id]');if(!targetEl&&formal.length===1)targetEl=formal[0];
- if(!targetEl&&cell.querySelector('.scheduleDbPerson')){bar.textContent='該格有支援或無法辨識的老師，請選其他位置。';return;}
- const dest=targetEl?records.find(x=>x.id===targetEl.dataset.schedId):null;
- if(dest?.id===src.id){clear();return;}
- if(cls===src.classId&&slot===sourceSlot){clear('沒有變更。');return;}
- const expected=records.filter(x=>x.id&&x.date===day&&(x.classId===src.classId||x.classId===cls)).map(x=>({id:x.id,classId:x.classId,position:x.position??null})).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
- bar.replaceChildren();const msg=document.createElement('strong');msg.textContent=`${day}｜${src.name}：${nameOf(src.classId)} → ${nameOf(cls)}（老師 ${slot}）${dest?'；'+dest.name+' → '+nameOf(src.classId)+'（老師 '+sourceSlot+'）':''}`;bar.append(msg);
- const save=document.createElement('button'),cancel=document.createElement('button');save.type=cancel.type='button';save.className='btn btnGreen';cancel.className='btn btnGray';save.textContent='確認儲存';cancel.textContent='取消';bar.append(save,cancel);cancel.onclick=()=>clear();
- save.onclick=async()=>{if(busy||currentStaff?.role!=='admin')return;busy=true;save.disabled=cancel.disabled=true;
- try{const {data,error}=await supabaseClient.rpc('admin_move_aftercare_schedule_v1',{p_date:day,p_source:src.id,p_source_class:src.classId,p_source_slot:sourceSlot,p_destination_class:cls,p_destination_slot:slot,p_target:dest?.id||null,p_expected:expected});if(error)throw error;if(!data?.ok)throw Error('未確認儲存成功');const half=scheduleDbHalf,filled=scheduleDbOnlyFilled;await loadDatabaseScheduleView(year,month);setScheduleDbHalf(half);setScheduleDbOnlyFilled(filled);const status=$('schedEditPreview');if(status)status.textContent='✓ 已儲存 '+day+' 排班。';else alert('已儲存，請重新讀取班表。');}
- catch(e){clear('未儲存：'+(e.message||'請重新讀取班表'));}finally{busy=false;}};
+ function highlight(){root.querySelectorAll('tr[data-db-day]').forEach(tr=>tr.dataset.poolDay=tr.dataset.dbDay===dateInput.value?'1':'0');}
+ async function refreshPool(){
+   const day=dateInput.value; schedulePoolDate=day;highlight();const serial=++seq;available=[];pool.replaceChildren();
+   if(!day||!day.startsWith(monthKey+'-')||day<dateInput.min||day>dateInput.max){poolStatus.textContent='請選擇此月份內的日期。';return;}
+   if(day<today){poolStatus.textContent='過去日期不開放臨時代課。';return;}
+   poolStatus.textContent='正在讀取可代課老師…';
+   try{const {data,error}=await supabaseClient.rpc('admin_substitute_available_staff',{p_date:day,p_class_id:'AC01'});if(!alive()||serial!==seq)return;if(error)throw error;
+    available=Array.isArray(data?.available)?data.available:[];poolStatus.textContent=`${day}｜${available.length} 位可代課`;
+    for(const r of available){const el=document.createElement('button');el.type='button';el.className='schedulePoolTeacher scheduleEditable';el.draggable=true;el.dataset.poolId=r.id;el.style.setProperty('--teacher-color',scheduleTeacherColor(r.id,r.name));el.textContent=r.name;
+     el.onclick=()=>{if(busy)return;if(selected?.kind==='scheduled'){previewSub(selected.r,r);return;}choosePool(r,el);};
+     el.ondragstart=e=>{if(busy){e.preventDefault();return;}choosePool(r,el);e.dataTransfer.setData('text/plain','pool:'+r.id);e.dataTransfer.effectAllowed='move';};
+     el.ondragover=e=>{if(!busy&&selected?.kind==='scheduled'&&selected.r.date===dateInput.value){e.preventDefault();el.classList.add('scheduleDrop');}};
+     el.ondragleave=()=>el.classList.remove('scheduleDrop');el.ondrop=e=>{e.preventDefault();e.stopPropagation();el.classList.remove('scheduleDrop');if(selected?.kind==='scheduled'&&e.dataTransfer.getData('text/plain')===selected.r.id)previewSub(selected.r,r);};
+     el.ondragend=()=>root.querySelectorAll('.scheduleDrop').forEach(x=>x.classList.remove('scheduleDrop'));pool.append(el);
+    }
+   }catch(e){if(alive()&&serial===seq)poolStatus.textContent='讀取失敗：'+(e.message||'請重新選擇日期');}
  }
- root.querySelectorAll('[data-sched-id]').forEach(el=>{el.onclick=e=>{e.stopPropagation();if(!selected||selected.r.id===el.dataset.schedId){choose(el);return;}preview(el.closest('td'),el);};el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();el.click();}if(e.key==='Escape')clear();};el.ondragstart=e=>{if(busy){e.preventDefault();return;}choose(el);e.dataTransfer.setData('text/plain',el.dataset.schedId);e.dataTransfer.effectAllowed='move';};el.ondragend=()=>root.querySelectorAll('.scheduleDrop').forEach(x=>x.classList.remove('scheduleDrop'));});
- root.querySelectorAll('td[data-sched-day]').forEach(cell=>{cell.onclick=()=>preview(cell);cell.ondragover=e=>{if(!busy&&selected?.r.date===cell.dataset.schedDay){e.preventDefault();cell.classList.add('scheduleDrop');}};cell.ondragleave=()=>cell.classList.remove('scheduleDrop');cell.ondrop=e=>{e.preventDefault();cell.classList.remove('scheduleDrop');if(!selected||e.dataTransfer.getData('text/plain')!==selected.r.id)return;preview(cell,e.target.closest('[data-sched-id]'));};});
+ dateInput.onchange=()=>{if(busy)return;clear();refreshPool();};
+ function choosePool(r,el){clear();selected={kind:'pool',r,day:dateInput.value};el.classList.add('schedulePicked');bar.textContent=`已選 ${r.name}｜${dateInput.value}，請選擇同日要替換的正式老師。`;}
+ function choose(el){if(busy)return;const r=records.find(x=>x.id===el.dataset.schedId);if(!r)return;clear();selected={kind:'scheduled',r,slot:Number(el.closest('td').dataset.schedSlot)};el.classList.add('schedulePicked');bar.textContent=`已選 ${r.name}｜${r.date} ${nameOf(r.classId)}，請選擇同日班表位置或右側代課老師。`;}
+ function confirmChange(day,message,action){
+  bar.replaceChildren();const msg=document.createElement('strong');msg.textContent=message;bar.append(msg);
+  const save=document.createElement('button'),cancel=document.createElement('button');save.type=cancel.type='button';save.className='btn btnGreen';cancel.className='btn btnGray';save.textContent='確認儲存';cancel.textContent='取消';bar.append(save,cancel);cancel.onclick=()=>clear();
+  save.onclick=async()=>{if(busy||currentStaff?.role!=='admin'||!alive())return;busy=true;save.disabled=cancel.disabled=dateInput.disabled=true;
+   try{const {data,error}=await action();if(error)throw error;if(!data?.ok)throw Error('未確認儲存成功');schedulePoolDate=day;const half=scheduleDbHalf,filled=scheduleDbOnlyFilled;await loadDatabaseScheduleView(year,month);setScheduleDbHalf(half);setScheduleDbOnlyFilled(filled);const status=$('schedEditPreview');if(status)status.textContent='✓ 已儲存 '+day+' 排班；右側可代課名單已重新查詢。';else alert('已儲存，請重新讀取班表。');}
+   catch(e){if(alive()){clear('未儲存：'+(e.message||'請重新讀取班表'));refreshPool();}}finally{busy=false;dateInput.disabled=false;}
+  };
+ }
+ function previewSub(src,sub){
+  if(busy||!src||!sub)return;const day=dateInput.value;
+  if(src.date!==day||day<today){bar.textContent='請先選擇與原排班相同、且尚未過去的代課日期。';return;}
+  if(!available.some(x=>x.id===sub.id)||!src.staffId||src.staffId===sub.id){bar.textContent='代課名單已變更，請重新選擇。';return;}
+  confirmChange(day,`${day}｜${nameOf(src.classId)}：${src.name} ↔ ${sub.name}。${src.name}解除排班後回到可代課名單。`,()=>supabaseClient.rpc('assign_aftercare_substitute',{p_date:day,p_class_id:src.classId,p_absent_staff_id:src.staffId,p_substitute_staff_id:sub.id,p_note:'拖曳排班調班'}));
+ }
+ function preview(cell,targetEl){if(busy||!selected)return;const day=cell.dataset.schedDay,cls=cell.dataset.schedClass,slot=Number(cell.dataset.schedSlot);
+ const formal=cell.querySelectorAll('[data-sched-id]');if(!targetEl&&formal.length===1)targetEl=formal[0];const dest=targetEl?records.find(x=>x.id===targetEl.dataset.schedId):null;
+ if(selected.kind==='pool'){if(!dest){bar.textContent='請拖到原排班的正式老師姓名上，代課功能不會新增空白班級排班。';return;}previewSub(dest,selected.r);return;}
+ const src=selected.r,sourceSlot=selected.slot;if(day!==src.date){bar.textContent='只能調整同一天的班級，請重新選擇目的格。';return;}
+ if(!targetEl&&cell.querySelector('.scheduleDbPerson')){bar.textContent='該格有支援或無法辨識的老師，請選其他位置。';return;}
+ if(dest?.id===src.id){clear();return;}if(cls===src.classId&&slot===sourceSlot){clear('沒有變更。');return;}
+ const expected=records.filter(x=>x.id&&x.date===day&&(x.classId===src.classId||x.classId===cls)).map(x=>({id:x.id,classId:x.classId,position:x.position??null})).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
+ confirmChange(day,`${day}｜${src.name}：${nameOf(src.classId)} → ${nameOf(cls)}（老師 ${slot}）${dest?'；'+dest.name+' → '+nameOf(src.classId)+'（老師 '+sourceSlot+'）':''}`,()=>supabaseClient.rpc('admin_move_aftercare_schedule_v1',{p_date:day,p_source:src.id,p_source_class:src.classId,p_source_slot:sourceSlot,p_destination_class:cls,p_destination_slot:slot,p_target:dest?.id||null,p_expected:expected}));
+ }
+ root.querySelectorAll('[data-sched-id]').forEach(el=>{el.onclick=e=>{e.stopPropagation();if(!selected||(selected.kind==='scheduled'&&selected.r.id===el.dataset.schedId)){choose(el);return;}preview(el.closest('td'),el);};el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();el.click();}if(e.key==='Escape')clear();};el.ondragstart=e=>{if(busy){e.preventDefault();return;}choose(el);e.dataTransfer.setData('text/plain',el.dataset.schedId);e.dataTransfer.effectAllowed='move';};el.ondragend=()=>root.querySelectorAll('.scheduleDrop').forEach(x=>x.classList.remove('scheduleDrop'));});
+ root.querySelectorAll('td[data-sched-day]').forEach(cell=>{cell.onclick=()=>preview(cell);cell.ondragover=e=>{const day=selected?.kind==='pool'?selected.day:selected?.r.date;if(!busy&&day===cell.dataset.schedDay){e.preventDefault();cell.classList.add('scheduleDrop');}};cell.ondragleave=()=>cell.classList.remove('scheduleDrop');cell.ondrop=e=>{e.preventDefault();cell.classList.remove('scheduleDrop');if(!selected||e.dataTransfer.getData('text/plain')!==(selected.kind==='pool'?'pool:'+selected.r.id:selected.r.id))return;preview(cell,e.target.closest('[data-sched-id]'));};});
+ refreshPool();
 }
 function renderDatabaseScheduleTable(year,month,records){
   const target=$('currentScheduleList');
@@ -7176,10 +7207,11 @@ function renderDatabaseScheduleTable(year,month,records){
         <div class="scheduleSheetToolbarHelp">${lastDay} 個日曆日・其中 ${scheduledDays} 日已有排班・${records.length} 筆老師／支援紀錄；未排班日顯示「—」。</div></div>
       <div class="scheduleDbControls">${buttons}<button id="scheduleDbFilledBtn" type="button" class="scheduleSheetFilter" aria-pressed="false" onclick="setScheduleDbOnlyFilled(!scheduleDbOnlyFilled)">只看有排班日期</button></div>
     </div>
-    ${canEdit?'<div class="scheduleEditBar" id="schedEditPreview" aria-live="polite">點選老師姓名，或拖曳至同日目的格。確認後才會儲存。</div>':''}
-    <div class="scheduleSheetFrame" role="region" tabindex="0" aria-label="目前資料庫六班排班表，可左右及上下捲動">
+    ${canEdit?'<div class="scheduleEditBar" id="schedEditPreview" aria-live="polite">同日班表可直接互換；拖曳或點選班表老師與右側可代課老師，即可替換。</div>':''}
+    <div class="scheduleWorkspace" style="${canEdit?'':'grid-template-columns:minmax(0,1fr)'}"><div class="scheduleSheetFrame" role="region" tabindex="0" aria-label="目前資料庫六班排班表，可左右及上下捲動">
       <table class="scheduleExcelTable"><thead><tr><th class="scheduleDateHeader" rowspan="2" scope="col">日期</th><th class="scheduleWeekHeader" rowspan="2" scope="col">星期</th>${groupHeads}</tr><tr>${slotHeads}</tr></thead><tbody>${dateRows}</tbody></table>
     </div>
+    ${canEdit?'<aside class="schedulePool"><h4>可代課老師</h4><label class="helper" for="schedulePoolDate">選擇代課日期</label><input type="date" id="schedulePoolDate"><div class="schedulePoolStatus" id="schedulePoolStatus" aria-live="polite"></div><div class="helper">與左側同日正式老師拖曳互換，或依序點選兩位老師。</div><div id="schedulePoolList" class="schedulePoolList"></div></aside>':''}</div>
     <div id="scheduleDbFilteredEmpty" class="scheduleSheetEmpty" style="display:none">這個日期範圍沒有符合條件的排班，請切換「整月」。</div>
     <div class="scheduleSheetLegend"><span><i class="scheduleLegendDot" style="background:#eef2f4"></i>教師專屬色</span><span><i class="scheduleLegendDot" style="background:#dfedff"></i>支援老師</span><span><i class="scheduleLegendDot" style="background:#fff0c9"></i>未找到老師資料</span><span>每個班級可顯示多位老師，不會截斷支援人員。</span></div>
     <div class="scheduleDbInfo">資料來源：資料庫中此月份「啟用中」的正式老師及支援人員排班。顯示空白不代表該日需要排班；表格中的老師順序不一定等於 Excel 原始欄位位置。${maxShownDate?`目前有排班的最晚日期：${maxShownDate}。`:''}</div>`;
@@ -8668,45 +8700,6 @@ async function refreshNotificationCenter(){
    rows.append(line);
  }
 }
-
-async function initializeSubstitutionManagement(){
-  const date=$("subDate"),klass=$("subClass");
-  if(!date || !klass || !currentStaff || currentStaff.role!=="admin")return;
-  date.value=getTaiwanDateString();
-  const {data,error}=await supabaseClient.from("aftercare_classes").select("id,name").eq("active",true).order("name");
-  if(error){$("subStatus").textContent="班級讀取失敗："+error.message;return;}
-  klass.innerHTML='<option value="">選擇班級</option>'+(data||[]).map(x=>'<option value="'+escapeHtml(x.id)+'">'+escapeHtml(x.name)+'</option>').join("");
-}
-async function refreshSubstituteChoices(){
-  const date=$("subDate").value,klass=$("subClass").value,absent=$("subAbsent"),teacher=$("subTeacher");
-  absent.innerHTML='<option value="">請先選擇日期與班級</option>';teacher.innerHTML='<option value="">請先選擇日期與班級</option>';
-  $("subSave").disabled=true;
-  if(!date||!klass)return;
-  const previousAbs=absent.value,previousSub=teacher.value;
-  $("subStatus").textContent="正在核對當日課後排班……";
-  const {data,error}=await supabaseClient.rpc("admin_substitute_available_staff",{p_date:date,p_class_id:klass});
-  if(error){$("subStatus").textContent="排班查詢失敗："+error.message;return;}
-  const opts=(arr,label)=>'<option value="">'+label+'</option>'+(arr||[]).map(x=>'<option value="'+escapeHtml(x.id)+'">'+escapeHtml(x.name)+'</option>').join("");
-  absent.innerHTML=opts(data?.absent,"請選擇原排班老師");
-  teacher.innerHTML=opts(data?.available,"請選擇代課老師");
-  if((data?.absent||[]).length===1)absent.value=data.absent[0].id;
-  else if(previousAbs&&(data?.absent||[]).some(x=>x.id===previousAbs))absent.value=previousAbs;
-  if(previousSub&&(data?.available||[]).some(x=>x.id===previousSub))teacher.value=previousSub;
-  $("subStatus").textContent="當日排班 "+(data?.absent||[]).length+" 位；可代課 "+(data?.available||[]).length+" 位。";
-  $("subSave").disabled=!(data?.absent?.length && data?.available?.length);
-}
-async function submitAftercareSubstitution(){
-  const date=$("subDate").value,klass=$("subClass").value,absent=$("subAbsent").value,teacher=$("subTeacher").value,btn=$("subSave");
-  if(!date||!klass||!absent||!teacher){$("subStatus").textContent="請完成日期、班級、原排班老師與代課老師選擇。";return;}
-  if(absent===teacher){$("subStatus").textContent="原排班老師與代課老師不可相同。";return;}
-  if(!confirm("確定調整 "+date+" 的課後班代課？此操作會變更當日接送授權。"))return;
-  btn.disabled=true;$("subStatus").textContent="重新檢查排班衝突並儲存……";
-  const {data,error}=await supabaseClient.rpc("assign_aftercare_substitute",{p_date:date,p_class_id:klass,p_absent_staff_id:absent,p_substitute_staff_id:teacher,p_note:$("subNote").value.trim()||null});
-  if(error){$("subStatus").textContent="儲存失敗："+error.message;btn.disabled=false;return;}
-  $("subStatus").textContent=data?.ok?"✅ 當日代課已安排，固定排班未修改。":"請重新確認代課結果。";
-  await refreshSubstituteChoices();
-}
-
 
 async function checkScheduleReminder(){
  const el=$("scheduleReminder"); if(!el)return; el.style.display="none";
