@@ -1483,7 +1483,20 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
 .adminNavLinks a:first-child{grid-column:1/-1}
 .loginState{padding:8px 10px;margin-top:8px}
 }
-</style></head>
+</style><style>
+/* Monthly schedule: pastel teacher colors, clearer class separators and edit controls. */
+#currentScheduleList .scheduleDbPerson.isFormal{background:var(--teacher-color,#eef2f4);color:#36404a;border:1px solid rgba(55,65,81,.09);padding:6px 5px;font-size:.85rem;border-radius:7px;font-weight:750}
+#currentScheduleList .scheduleEditable{cursor:grab;user-select:none;touch-action:manipulation}
+#currentScheduleList .scheduleEditable:active{cursor:grabbing}
+#currentScheduleList .scheduleEditable:focus-visible,#currentScheduleList .schedulePicked{outline:2px solid #547baf;outline-offset:1px}
+#currentScheduleList td.scheduleDrop{outline:2px dashed #547baf;outline-offset:-3px;background:#edf3fa!important}
+#currentScheduleList .scheduleClassEnd{border-right:2px solid #b8cbd2}
+#currentScheduleList thead tr:first-child th{border-right:2px solid #b8cbd2;background:#e9f0f3}
+#currentScheduleList tr[data-today="1"] .scheduleDateCell,#currentScheduleList tr[data-today="1"] .scheduleWeekCell{background:#e3f1e7!important;color:#2b6542;box-shadow:inset 0 -2px #6b9f7d}
+.scheduleEditBar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;background:#f4f7fa;color:#35516b;border:1px solid #dbe5ee;border-radius:8px;margin:8px 0;font-size:.85rem;text-align:left}
+.scheduleEditBar strong{flex:1 1 250px}.scheduleEditBar .btn{width:auto;margin:0;min-height:36px}
+</style>
+</head>
 <body>
 <div class="app">
 <div class="header">
@@ -4226,7 +4239,7 @@ function setFilter(
 const parentResendInFlight=new Set();
 function parentResendButton(r){
  if(currentStaff?.role!=="admin" || r.request_date<getTaiwanDateString() || !["approved","waitlist","rejected"].includes(r.status) || !["temporary","extended"].includes(r.request_type))return "";
- return `<button type="button" class="btn btnBlue" style="margin-top:12px;width:100%" onclick="resendParentResult('${r.id}',this)">確認／補發家長 LINE 通知</button>`;
+ return `<button type="button" class="btn btnBlue" style="margin-top:12px;width:100%" onclick="resendParentResult('${r.id}',this)">補發家長 LINE 通知</button>`;
 }
 async function resendParentResult(id,btn){
  if(currentStaff?.role!=="admin" || parentResendInFlight.has(id))return;
@@ -4235,19 +4248,9 @@ async function resendParentResult(id,btn){
  const key="parent-resend:"+id+":"+r.status;
  let prior=false;try{prior=!!localStorage.getItem(key);}catch(e){}
  if(prior){alert("此瀏覽器已記錄補發成功，請勿重複發送。");return;}
- if(!confirm("確認查詢並補發尚未發送的家長 LINE 通知？若原通知已發送，系統不會重複推播。此操作不會更改申請或收費。"))return;
+ if(!confirm("確認補發家長 LINE？若家長已收到原通知，可能再次收到。此操作不會更改申請或收費。"))return;
  parentResendInFlight.add(id);btn.disabled=true;
- try{
-  const result=await notifyRequestResult(id);
-  if(result?.ok && result.skipped && result.reason==="already_sent"){
-   btn.textContent="原通知已發送";
-   alert("系統已有這筆申請的通知發送紀錄，本次未重複推播，也未消耗新的通知額度。此紀錄不代表家長已閱讀，亦不代表後續班級異動通知已送出。");
-   return;
-  }
-  if(!result?.ok||result.skipped)throw new Error(result?.reason||result?.error||"通知未送出");
-  try{localStorage.setItem(key,new Date().toISOString());}catch(e){}
-  btn.textContent="LINE 已補發";alert("LINE 已接受補發通知，不代表家長已閱讀。");
- }catch(e){alert("補發未確認成功："+(e.message||String(e)));btn.disabled=false;}finally{parentResendInFlight.delete(id);}
+ try{const result=await notifyRequestResult(id);if(!result?.ok||result.skipped)throw new Error(result?.reason||result?.error||"通知未送出");try{localStorage.setItem(key,new Date().toISOString());}catch(e){}btn.textContent="LINE 已補發";alert("LINE 已接受補發通知，不代表家長已閱讀。");}catch(e){alert("補發未確認成功："+(e.message||String(e)));btn.disabled=false;}finally{parentResendInFlight.delete(id);}
 }
 
 function adminCancelButton(r){
@@ -7084,9 +7087,40 @@ function setScheduleDbOnlyFilled(only){
   filterScheduleDbRows();
 }
 
+function scheduleTeacherColor(id,name){
+ const fixed={'朱信惠':'#F8DFE6','詹凱晴':'#DCECE0','賴瑞美':'#F9E8CC','鍾汶庭':'#DFE9FA','林奕婷':'#EAE0F5','黃美琇':'#F7DECD','陳品融':'#D8EDEB','張笈耘':'#F5E4F0','洪佳暄':'#E8EDCF'};
+ if(fixed[name])return fixed[name];
+ let h=0;for(const c of String(id||name))h=(Math.imul(h,31)+c.charCodeAt(0))>>>0;
+ return `hsl(${h%360} ${45+h%15}% ${85+h%6}%)`;
+}
+function bindScheduleMoveV1(records,year,month){
+ const root=$('currentScheduleList'),bar=$('schedEditPreview');if(!root||!bar)return;
+ let selected=null,busy=false;
+ const defaultText='點選老師姓名，或拖曳至同日目的格。確認後才會儲存。';
+ const nameOf=id=>SCHEDULE_DISPLAY_CLASSES.find(x=>x.id===id)?.name||id;
+ function clear(message=defaultText){selected=null;root.querySelectorAll('.schedulePicked').forEach(e=>e.classList.remove('schedulePicked'));bar.textContent=message;}
+ function choose(el){if(busy)return;const r=records.find(x=>x.id===el.dataset.schedId);if(!r)return;clear();selected={r,slot:Number(el.closest('td').dataset.schedSlot)};el.classList.add('schedulePicked');bar.textContent=`已選 ${r.name}｜${r.date} ${nameOf(r.classId)}，請選擇同日目的格。`;}
+ function preview(cell,targetEl){if(busy||!selected)return;const src=selected.r,sourceSlot=selected.slot,day=cell.dataset.schedDay,cls=cell.dataset.schedClass,slot=Number(cell.dataset.schedSlot);
+ if(day!==src.date){bar.textContent='只能調整同一天的班級，請重新選擇目的格。';return;}
+ const formal=cell.querySelectorAll('[data-sched-id]');if(!targetEl&&formal.length===1)targetEl=formal[0];
+ if(!targetEl&&cell.querySelector('.scheduleDbPerson')){bar.textContent='該格有支援或無法辨識的老師，請選其他位置。';return;}
+ const dest=targetEl?records.find(x=>x.id===targetEl.dataset.schedId):null;
+ if(dest?.id===src.id){clear();return;}
+ if(cls===src.classId&&slot===sourceSlot){clear('沒有變更。');return;}
+ const expected=records.filter(x=>x.id&&x.date===day&&(x.classId===src.classId||x.classId===cls)).map(x=>({id:x.id,classId:x.classId,position:x.position??null})).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
+ bar.replaceChildren();const msg=document.createElement('strong');msg.textContent=`${day}｜${src.name}：${nameOf(src.classId)} → ${nameOf(cls)}（老師 ${slot}）${dest?'；'+dest.name+' → '+nameOf(src.classId)+'（老師 '+sourceSlot+'）':''}`;bar.append(msg);
+ const save=document.createElement('button'),cancel=document.createElement('button');save.type=cancel.type='button';save.className='btn btnGreen';cancel.className='btn btnGray';save.textContent='確認儲存';cancel.textContent='取消';bar.append(save,cancel);cancel.onclick=()=>clear();
+ save.onclick=async()=>{if(busy||currentStaff?.role!=='admin')return;busy=true;save.disabled=cancel.disabled=true;
+ try{const {data,error}=await supabaseClient.rpc('admin_move_aftercare_schedule_v1',{p_date:day,p_source:src.id,p_source_class:src.classId,p_source_slot:sourceSlot,p_destination_class:cls,p_destination_slot:slot,p_target:dest?.id||null,p_expected:expected});if(error)throw error;if(!data?.ok)throw Error('未確認儲存成功');const half=scheduleDbHalf,filled=scheduleDbOnlyFilled;await loadDatabaseScheduleView(year,month);setScheduleDbHalf(half);setScheduleDbOnlyFilled(filled);const status=$('schedEditPreview');if(status)status.textContent='✓ 已儲存 '+day+' 排班。';else alert('已儲存，請重新讀取班表。');}
+ catch(e){clear('未儲存：'+(e.message||'請重新讀取班表'));}finally{busy=false;}};
+ }
+ root.querySelectorAll('[data-sched-id]').forEach(el=>{el.onclick=e=>{e.stopPropagation();if(!selected||selected.r.id===el.dataset.schedId){choose(el);return;}preview(el.closest('td'),el);};el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();el.click();}if(e.key==='Escape')clear();};el.ondragstart=e=>{if(busy){e.preventDefault();return;}choose(el);e.dataTransfer.setData('text/plain',el.dataset.schedId);e.dataTransfer.effectAllowed='move';};el.ondragend=()=>root.querySelectorAll('.scheduleDrop').forEach(x=>x.classList.remove('scheduleDrop'));});
+ root.querySelectorAll('td[data-sched-day]').forEach(cell=>{cell.onclick=()=>preview(cell);cell.ondragover=e=>{if(!busy&&selected?.r.date===cell.dataset.schedDay){e.preventDefault();cell.classList.add('scheduleDrop');}};cell.ondragleave=()=>cell.classList.remove('scheduleDrop');cell.ondrop=e=>{e.preventDefault();cell.classList.remove('scheduleDrop');if(!selected||e.dataTransfer.getData('text/plain')!==selected.r.id)return;preview(cell,e.target.closest('[data-sched-id]'));};});
+}
 function renderDatabaseScheduleTable(year,month,records){
   const target=$('currentScheduleList');
   if(!target)return;
+  const canEdit=currentStaff?.role==="admin";
   const lastDay=new Date(year,month,0).getDate();
   const weekday=['日','一','二','三','四','五','六'];
   const byCell=new Map();
@@ -7110,8 +7144,10 @@ function renderDatabaseScheduleTable(year,month,records){
       if(items.length){hasAssignment=true;maxShownDate=key;}
       // 超過 Excel 欄位數的支援老師，仍全部保留在該班最後一格。
       const slots=Array.from({length:group.slots},()=>[]);
-      items.forEach((person,i)=>slots[Math.min(i,group.slots-1)].push(person));
-      for(const people of slots){
+      const remaining=[];
+      items.forEach(person=>{const pos=Number(person.position);if(person.id&&pos>=1&&pos<=group.slots&&!slots[pos-1].length)slots[pos-1].push(person);else remaining.push(person);});
+      remaining.forEach(person=>{const i=slots.findIndex(x=>!x.length);slots[i<0?group.slots-1:i].push(person);});
+      for(const [slotIndex,people] of slots.entries()){
         let peopleHtml='';
         for(const person of people){
           const kind = person.missing ? 'isMissingStaff' : person.type==='正式老師' ? 'isFormal' : 'isSupport';
@@ -7119,14 +7155,16 @@ function renderDatabaseScheduleTable(year,month,records){
           const fullText = (person.sourceLabel||person.name||'未命名支援')+caption;
           // 支援老師保留 Excel 原始寫法（如「林佳樺17點（國小）」），核對時不必猜備註。
           const visibleName = person.type==='正式老師' ? person.name : (person.sourceLabel||person.name);
-          peopleHtml+=`<span class="scheduleDbPerson ${kind}" title="${escapeHtml(fullText)}">${escapeHtml(visibleName||'未命名支援')}${caption?`<span class="scheduleTeacherMeta">${escapeHtml(caption)}</span>`:''}</span>`;
+          const editable=canEdit&&person.id&&!person.missing;
+          const color=person.id&&!person.missing?`style="--teacher-color:${scheduleTeacherColor(person.staffId,person.name)}"`:'';
+          peopleHtml+=`<span class="scheduleDbPerson ${kind} ${editable?'scheduleEditable':''}" ${color} ${editable?`draggable="true" role="button" tabindex="0" data-sched-id="${escapeHtml(person.id)}"`:''} title="${escapeHtml(fullText)}">${escapeHtml(visibleName||'未命名支援')}${caption?`<span class="scheduleTeacherMeta">${escapeHtml(caption)}</span>`:''}</span>`;
         }
-        cells+=`<td class="scheduleTeacherCell scheduleDbCell ${people.length?'':'isBlank'}">${peopleHtml||'<span class="scheduleDbCalendarEmpty">—</span>'}</td>`;
+        cells+=`<td class="scheduleTeacherCell scheduleDbCell ${slotIndex===group.slots-1?'scheduleClassEnd':''} ${people.length?'':'isBlank'}" data-sched-class="${group.id}" data-sched-slot="${slotIndex+1}" data-sched-day="${key}">${peopleHtml||'<span class="scheduleDbCalendarEmpty">—</span>'}</td>`;
       }
     }
     if(hasAssignment) scheduledDays++;
     const className=(hasAssignment?'':'scheduleDbEmptyDate')+(isWeekend?' scheduleDbWeekend':'');
-    dateRows+=`<tr class="${className}" data-db-day="${key}" data-day-num="${d}" data-has-assignments="${hasAssignment?'1':'0'}"><td class="scheduleDateCell">${String(month).padStart(2,'0')}/${String(d).padStart(2,'0')}</td><td class="scheduleWeekCell">${weekday[new Date(year,month-1,d).getDay()]}</td>${cells}</tr>`;
+    dateRows+=`<tr class="${className}" data-db-day="${key}" data-day-num="${d}" data-today="${key===getTaiwanDateString()?'1':'0'}" data-has-assignments="${hasAssignment?'1':'0'}"><td class="scheduleDateCell">${String(month).padStart(2,'0')}/${String(d).padStart(2,'0')}</td><td class="scheduleWeekCell">${weekday[new Date(year,month-1,d).getDay()]}</td>${cells}</tr>`;
   }
   scheduleDbHalf='all';
   scheduleDbOnlyFilled=false;
@@ -7138,13 +7176,15 @@ function renderDatabaseScheduleTable(year,month,records){
         <div class="scheduleSheetToolbarHelp">${lastDay} 個日曆日・其中 ${scheduledDays} 日已有排班・${records.length} 筆老師／支援紀錄；未排班日顯示「—」。</div></div>
       <div class="scheduleDbControls">${buttons}<button id="scheduleDbFilledBtn" type="button" class="scheduleSheetFilter" aria-pressed="false" onclick="setScheduleDbOnlyFilled(!scheduleDbOnlyFilled)">只看有排班日期</button></div>
     </div>
+    ${canEdit?'<div class="scheduleEditBar" id="schedEditPreview" aria-live="polite">點選老師姓名，或拖曳至同日目的格。確認後才會儲存。</div>':''}
     <div class="scheduleSheetFrame" role="region" tabindex="0" aria-label="目前資料庫六班排班表，可左右及上下捲動">
       <table class="scheduleExcelTable"><thead><tr><th class="scheduleDateHeader" rowspan="2" scope="col">日期</th><th class="scheduleWeekHeader" rowspan="2" scope="col">星期</th>${groupHeads}</tr><tr>${slotHeads}</tr></thead><tbody>${dateRows}</tbody></table>
     </div>
     <div id="scheduleDbFilteredEmpty" class="scheduleSheetEmpty" style="display:none">這個日期範圍沒有符合條件的排班，請切換「整月」。</div>
-    <div class="scheduleSheetLegend"><span><i class="scheduleLegendDot" style="background:#eef2f4"></i>正式老師</span><span><i class="scheduleLegendDot" style="background:#dfedff"></i>支援老師</span><span><i class="scheduleLegendDot" style="background:#fff0c9"></i>未找到老師資料</span><span>每個班級可顯示多位老師，不會截斷支援人員。</span></div>
+    <div class="scheduleSheetLegend"><span><i class="scheduleLegendDot" style="background:#eef2f4"></i>教師專屬色</span><span><i class="scheduleLegendDot" style="background:#dfedff"></i>支援老師</span><span><i class="scheduleLegendDot" style="background:#fff0c9"></i>未找到老師資料</span><span>每個班級可顯示多位老師，不會截斷支援人員。</span></div>
     <div class="scheduleDbInfo">資料來源：資料庫中此月份「啟用中」的正式老師及支援人員排班。顯示空白不代表該日需要排班；表格中的老師順序不一定等於 Excel 原始欄位位置。${maxShownDate?`目前有排班的最晚日期：${maxShownDate}。`:''}</div>`;
   filterScheduleDbRows();
+  if(canEdit)bindScheduleMoveV1(records,year,month);
 }
 
 /*
@@ -7170,7 +7210,7 @@ async function loadDatabaseScheduleView(yearArg,monthArg){
   target.innerHTML='<div class="loading">正在讀取資料庫月班表...</div>';
   const [formalResult,supportResult]=await Promise.all([
     supabaseClient.from('staff_assignments')
-      .select('staff_id,assignment_date,aftercare_class_id,start_time,end_time,active')
+      .select('id,staff_id,assignment_date,aftercare_class_id,start_time,end_time,active,aftercare_notification_position')
       .gte('assignment_date',start).lt('assignment_date',next)
       .not('aftercare_class_id','is',null).eq('active',true)
       .order('assignment_date',{ascending:true}).order('aftercare_class_id',{ascending:true}),
@@ -7188,7 +7228,7 @@ async function loadDatabaseScheduleView(yearArg,monthArg){
   const rows=[];
   (formalResult.data||[]).forEach(row=>{
     const staff=staffList.find(s=>s.id===row.staff_id);
-    rows.push({date:row.assignment_date,classId:row.aftercare_class_id,name:staff?.display_name||'未知老師',type:'正式老師',missing:!staff});
+    rows.push({id:row.id,staffId:row.staff_id,position:row.aftercare_notification_position,date:row.assignment_date,classId:row.aftercare_class_id,name:staff?.display_name||'未知老師',type:'正式老師',missing:!staff});
   });
   (supportResult.data||[]).forEach(row=>{
     rows.push({date:row.assignment_date,classId:row.aftercare_class_id,name:row.support_name||'未命名支援',sourceLabel:row.source_label||'',type:row.support_type||'支援',missing:false});
