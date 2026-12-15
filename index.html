@@ -4014,14 +4014,19 @@ function canCancelLeYeCare(row){
  return current<cutoff;
 }
 function requestCreatedText(value){if(!value)return "";const d=new Date(value);if(Number.isNaN(d.getTime()))return "";return d.getFullYear()+"/"+String(d.getMonth()+1).padStart(2,"0")+"/"+String(d.getDate()).padStart(2,"0")+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");}
+function leaveCancellationCutoff(){
+ const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Taipei",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
+ const get=t=>Number(parts.find(p=>p.type===t).value);
+ return new Date(Date.UTC(get("year"),get("month")-1,get("day")-7)).toISOString().slice(0,10);
+}
 async function cancelLeaveRequest(requestId){
  if(!confirm("確定取消這一天的請假？孩子其他家人看到的申請狀態也會同步更新。"))return;
  const {data,error}=await supabaseClient.rpc("guardian_cancel_leave",{p_request_id:requestId});
- if(error){alert("取消失敗："+error.message);return;}
+ if(error){alert(error.message.includes("PAST_LEAVE_CANNOT_CANCEL")?(document.documentElement.lang==="en"?"Absences more than 7 days ago must be corrected by the preschool.":"超過7天的請假請聯繫園方協助更正。"):"取消失敗："+error.message);return;}
  if(!data?.ok){alert("取消未完成。");return;}
  await loadMyRequests();alert("已取消該日請假。");
 }
-function renderRequestCard(row){const status=requestStatusInfo(row.status),className=requestAftercareName(row.assigned_aftercare_class_code),reason=row.reason?String(row.reason).trim():"",adminNote=row.admin_note?String(row.admin_note).trim():"";const classHtml=(row.status==="approved"&&className)?`<div class="requestClassBox">🏫 今日課後班：${escapeHtml(className)}</div>`:"";const noteHtml=adminNote?`<div class="requestNote">🌼 <b>本園備註</b><br><span data-parent-i18n-raw>${escapeHtml(adminNote)}</span></div>`:"";const cancelInfo=row.status==="cancelled"&&row.cancelled_at?`<div class="requestNote">↩️ 取消時間：${escapeHtml(new Date(row.cancelled_at).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour12:false}))}${row.cancel_reason?`<br>取消原因：${escapeHtml(({pickup_change:"接送時間已調整",leave:"請假",other:"其他"})[row.cancel_reason]||row.cancel_reason)}`:""}${row.cancel_note?`<br>補充：<span data-parent-i18n-raw>${escapeHtml(row.cancel_note)}</span>`:""}</div>`:"";const proxyHtml=row.staff_proxy_by?`<div class="requestNote">👩‍🏫 此筆由園方老師協助登記，托育仍須依園方審核流程安排。</div>`:"";return `<div class="requestCard"><div class="requestCardTop"><div class="requestType">${requestTypeLabel(row.request_type)}</div><div class="requestStatus ${status.className}">${status.icon} ${escapeHtml(status.text)}</div></div><div class="requestCardBody"><div class="requestChild">👶 ${escapeHtml(requestChildName(row.child_id))}</div><div class="requestMetaGrid"><div class="requestMeta"><div class="requestLabel">📅 日期</div><div class="requestValue">${escapeHtml(requestDateText(row.request_date))}</div></div><div class="requestMeta"><div class="requestLabel">⏰ 時段</div><div class="requestValue">${escapeHtml(requestTimeText(row))}</div></div>${reason?`<div class="requestMeta requestMetaFull"><div class="requestLabel">📝 申請內容</div><div class="requestValue"><span data-parent-i18n-raw>${escapeHtml(reason)}</span></div></div>`:""}</div>${classHtml}${noteHtml}${proxyHtml}${cancelInfo}</div>${row.request_type==="leave"&&["submitted","pending","approved"].includes(row.status)&&row.request_date>=today()?`<button class="btn btnGray" type="button" onclick="cancelLeaveRequest(\'${row.id}\')">↩ 取消此日請假</button>`:""}${canCancelLeYeCare(row)?`<button class="btn btnGray" type="button" onclick="cancelCareRequest('${row.id}')">↩ 取消延托／臨托（需在截止時間前）</button>`:""}${row.created_at?`<div class="requestFoot">送出時間：${escapeHtml(requestCreatedText(row.created_at))}</div>`:""}</div>`;}
+function renderRequestCard(row){const status=requestStatusInfo(row.status),className=requestAftercareName(row.assigned_aftercare_class_code),reason=row.reason?String(row.reason).trim():"",adminNote=row.admin_note?String(row.admin_note).trim():"";const classHtml=(row.status==="approved"&&className)?`<div class="requestClassBox">🏫 今日課後班：${escapeHtml(className)}</div>`:"";const noteHtml=adminNote?`<div class="requestNote">🌼 <b>本園備註</b><br><span data-parent-i18n-raw>${escapeHtml(adminNote)}</span></div>`:"";const cancelInfo=row.status==="cancelled"&&row.cancelled_at?`<div class="requestNote">↩️ 取消時間：${escapeHtml(new Date(row.cancelled_at).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour12:false}))}${row.cancel_reason?`<br>取消原因：${escapeHtml(({pickup_change:"接送時間已調整",leave:"請假",other:"其他"})[row.cancel_reason]||row.cancel_reason)}`:""}${row.cancel_note?`<br>補充：<span data-parent-i18n-raw>${escapeHtml(row.cancel_note)}</span>`:""}</div>`:"";const proxyHtml=row.staff_proxy_by?`<div class="requestNote">👩‍🏫 此筆由園方老師協助登記，托育仍須依園方審核流程安排。</div>`:"";return `<div class="requestCard"><div class="requestCardTop"><div class="requestType">${requestTypeLabel(row.request_type)}</div><div class="requestStatus ${status.className}">${status.icon} ${escapeHtml(status.text)}</div></div><div class="requestCardBody"><div class="requestChild">👶 ${escapeHtml(requestChildName(row.child_id))}</div><div class="requestMetaGrid"><div class="requestMeta"><div class="requestLabel">📅 日期</div><div class="requestValue">${escapeHtml(requestDateText(row.request_date))}</div></div><div class="requestMeta"><div class="requestLabel">⏰ 時段</div><div class="requestValue">${escapeHtml(requestTimeText(row))}</div></div>${reason?`<div class="requestMeta requestMetaFull"><div class="requestLabel">📝 申請內容</div><div class="requestValue"><span data-parent-i18n-raw>${escapeHtml(reason)}</span></div></div>`:""}</div>${classHtml}${noteHtml}${proxyHtml}${cancelInfo}</div>${row.request_type==="leave"&&["submitted","pending","approved"].includes(row.status)&&row.request_date>=leaveCancellationCutoff()?`<button class="btn btnGray" type="button" onclick="cancelLeaveRequest(\'${row.id}\')">↩ 取消此日請假</button>`:""}${canCancelLeYeCare(row)?`<button class="btn btnGray" type="button" onclick="cancelCareRequest('${row.id}')">↩ 取消延托／臨托（需在截止時間前）</button>`:""}${row.created_at?`<div class="requestFoot">送出時間：${escapeHtml(requestCreatedText(row.created_at))}</div>`:""}</div>`;}
 async function loadMyRequests(){
 
   const box =
@@ -5035,14 +5040,14 @@ async function leyeRenderAftercareLeaveHistory(){
  const rows=Array.isArray(data)?data:[];
  return rows.filter(r=>children.some(c=>String(c.id)===String(r.child_id))).map(r=>{
   const child=children.find(c=>String(c.id)===String(r.child_id));
-  const canCancel=r.status==='active'&&r.leave_date>=today();
+  const canCancel=r.status==='active'&&r.leave_date>=leaveCancellationCutoff();
   return `<div class="ruleCard"><b>🌙 課後照顧請假｜${escapeHtml(child?.name||'幼兒')}</b><p>${escapeHtml(r.leave_date)}　${escapeHtml(r.original_pickup_time ? String(r.original_pickup_time).slice(0,5) : "—")} → ${escapeHtml(r.adjusted_pickup_time ? String(r.adjusted_pickup_time).slice(0,5) : "—")}</p><p>${r.status==='active'?'已登記':'已取消'}｜正常上課</p>${canCancel?`<button type="button" class="btn" onclick="leyeCancelAftercareLeave('${escapeHtml(r.id)}')">取消此日課後請假</button>`:''}</div>`;
  }).join('');
 }
 async function leyeCancelAftercareLeave(id){
  if(!confirm('確定取消這一天的課後照顧請假？'))return;
  const {data,error}=await supabaseClient.rpc('leye_cancel_aftercare_leave',{p_id:id});
- if(error||!data?.ok){alert('取消失敗：'+(error?.message||'請稍後再試'));return;}
+ if(error||!data?.ok){alert(error?.message?.includes('PAST_DATE_CANNOT_CANCEL')?(document.documentElement.lang==='en'?'Absences more than 7 days ago must be corrected by the preschool.':'超過7天的請假請聯繫園方協助更正。'):'取消失敗：'+(error?.message||'請稍後再試'));return;}
  await loadMyRequests();
 }
 function leyeToggleAftercareLeave(){
