@@ -2027,7 +2027,7 @@ function leyeTeacherActionButton(childId,kind,label,warning=false){
 async function loadLeYeTodayStatus(roster){
   const list=[];
   for(const g of [...(roster?.morning_groups||[]),...(roster?.aftercare_groups||[])]){
-    for(const x of [...(g?.children||[]),...(g?.regular_children||[]),...(g?.temporary_children||[])])if(x?.child_id)list.push(x.child_id);
+    for(const x of [...(g?.children||[]),...(g?.regular_children||[]),...(g?.temporary_children||[]),...(g?.extended_children||[])])if(x?.child_id)list.push(x.child_id);
   }
   const ids=[...new Set(list)];
   if(!ids.length){leyeTodayStatus=new Map();return;}
@@ -2246,7 +2246,7 @@ function rosterChildHtml(
   const isLeave=child?.is_leave===true || todayStatus?.status_code==="leave";
 
   const badges=[];
-  if(todayStatus?.status_text){badges.push(rosterBadgeHtml(todayStatus.status_text,todayStatus.status_code==="leave"?"leave":todayStatus.status_code==="picked_up"?"paid":""));}
+  if(todayStatus?.status_text && (mode!=="extended" || ["picked_up","leave"].includes(todayStatus.status_code))){badges.push(rosterBadgeHtml(todayStatus.status_text,todayStatus.status_code==="leave"?"leave":todayStatus.status_code==="picked_up"?"paid":""));}
 
 
   if(isLeave && todayStatus?.status_code!=="leave"){
@@ -2279,12 +2279,11 @@ function rosterChildHtml(
     );
   }
   else if(!isLeave && !pickedUpForBadge(todayStatus,child) &&
-    child?.is_extended===true
-    || child?.extended_status
+    (mode==="extended" || child?.is_extended===true || child?.extended_status)
   ){
     badges.push(
       rosterBadgeHtml(
-        "延托",
+        mode==="extended" ? (child?.overdue_extension ? "逾時自動延托至 18:00" : "延托至 18:00") : "延托",
         "extended"
       )
     );
@@ -2336,7 +2335,7 @@ function rosterChildHtml(
   }
 
   if(!isLeave &&
-    mode==="temporary"
+    (mode==="temporary" || mode==="extended")
     && child?.fee_status==="collected"
   ){
     badges.push(
@@ -2376,7 +2375,7 @@ function rosterChildHtml(
   let pickupControl="";
   if(!isLeave && /^[0-9a-f-]{36}$/i.test(childKey)){
     if(pickedUp)pickupControl='<span class="leyeCurrentBadge">✓ 已接送</span>';
-    else if(mode==="regular"||mode==="temporary"||isEarly){
+    else if(mode==="regular"||mode==="temporary"||mode==="extended"||isEarly){
       pickupControl+=leyeTeacherActionButton(childKey,"slot","選擇已接送時段");
     }
     if(mode==="morning" && todayStatus?.status_code==="normal" && leyeTaipeiClock()>="16:00"){
@@ -2544,7 +2543,7 @@ function renderTeacherRoster(data,todayScope={}){
     todayGroups.push('<details class="rosterClassDetails" data-roster-key="morning:'+escapeHtmlText(String(group.class_id||''))+'"><summary><span>🏫 '+escapeHtmlText(group.class_name||group.class_id)+'・班級幼兒</span><span class="rosterClassCount">'+Number(group.child_count||0)+' 人</span></summary><div class="rosterClassBody">'+rosterListHtml(group.children,"morning")+'</div></details>');
   }
   for(const group of ownAftercare){
-    todayGroups.push('<details class="rosterClassDetails" data-roster-key="aftercare:'+escapeHtmlText(String(group.aftercare_class_id||''))+'"><summary><span>🌙 '+escapeHtmlText(group.aftercare_class_name||group.aftercare_class_id)+'・今日課後班</span><span class="rosterClassCount">課後 '+Number(group.regular_count||0)+'｜臨托 '+Number(group.temporary_count||0)+'</span></summary><div class="rosterClassBody"><div class="rosterSubTitle">固定課後幼兒</div>'+rosterListHtml(group.regular_children,"regular",true)+(group.aftercare_leave_children?.length?'<div class="rosterSubTitle">課後請假（16:00接回）</div>'+rosterListHtml(group.aftercare_leave_children,"regular",false):'')+'<div class="rosterSubTitle">今日臨托</div>'+rosterListHtml(group.temporary_children,"temporary")+'</div></details>');
+    todayGroups.push('<details class="rosterClassDetails" data-roster-key="aftercare:'+escapeHtmlText(String(group.aftercare_class_id||''))+'"><summary><span>🌙 '+escapeHtmlText(group.aftercare_class_name||group.aftercare_class_id)+'・今日課後班</span><span class="rosterClassCount">課後 '+Number(group.regular_count||0)+'｜臨托 '+Number(group.temporary_count||0)+'｜延托 '+Number(group.extended_count||0)+'</span></summary><div class="rosterClassBody"><div class="rosterSubTitle">固定課後幼兒</div>'+rosterListHtml(group.regular_children,"regular",true)+(group.aftercare_leave_children?.length?'<div class="rosterSubTitle">課後請假（16:00接回）</div>'+rosterListHtml(group.aftercare_leave_children,"regular",false):'')+'<div class="rosterSubTitle">今日臨托</div>'+rosterListHtml(group.temporary_children,"temporary")+'<div class="rosterSubTitle">今日延托 '+Number(group.extended_count||0)+' 人</div>'+rosterListHtml(group.extended_children,"extended",true)+'</div></details>');
   }
   todayBox.innerHTML='<div class="todayClassHeading">🌿 今天的班級幼兒</div>'+(todayGroups.length?todayGroups.join(""):'<div class="rosterEmpty">今天沒有安排需要帶班的課程。</div>');
   todayBox.querySelectorAll('.rosterClassDetails[data-roster-key]').forEach(details=>{
@@ -2586,7 +2585,7 @@ function renderTeacherRoster(data,todayScope={}){
           <summary>
             <span>${escapeHtmlText(group.aftercare_class_name||group.aftercare_class_id)}</span>
             <span class="rosterClassCount">
-              課後 ${Number(group.regular_count||0)}｜臨托 ${Number(group.temporary_count||0)}
+              課後 ${Number(group.regular_count||0)}｜臨托 ${Number(group.temporary_count||0)}｜延托 ${Number(group.extended_count||0)}
             </span>
           </summary>
 
@@ -2604,6 +2603,8 @@ function renderTeacherRoster(data,todayScope={}){
             </div>
 
             ${rosterListHtml(group.temporary_children,"temporary")}
+            <div class="rosterSubTitle"><span>③ 今日延托</span><span>${Number(group.extended_count||0)} 人</span></div>
+            ${rosterListHtml(group.extended_children,"extended",aftercareIds.has(group.aftercare_class_id))}
           </div>
         </details>
       `).join("")
