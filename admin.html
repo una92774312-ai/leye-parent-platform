@@ -1642,14 +1642,15 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
 </div>
 </div>
 <div class="adminSectionLabel">每日收費與接送</div><div class="panel" id="dailyCareFeePanel">
-<div class="panelTitle">💰 今日臨托／延托收費查核</div>
-<div class="helper">行政老師可提前登記已實際收到的臨托／延托費用；課後老師亦可登記，兩端共用收費紀錄，避免重複收費。</div>
+<div class="panelTitle">💰 每日收費查核</div>
+<div class="helper">臨托、延托及逾時接送費統一依日期查詢。請確認實際收款後再登記；行政與課後老師共用紀錄，不重複收費。</div>
 <div class="pickupToolbar">
 <label>日期 <input id="dailyCareFeeDate" type="date"/></label>
 <button class="btn btnBlue" onclick="refreshDailyCareFees()" type="button">↻ 查詢收費</button>
 </div>
 <div aria-live="polite" class="helper" id="dailyCareFeeSummary">請按查詢收費。</div>
 <div id="dailyCareFeeList" style="display:grid;gap:8px;margin-top:12px"></div>
+<div id="dailyCareFeeOtherDates" class="helper" style="display:grid;gap:8px;margin-top:12px"></div>
 </div>
 <div class="panel" id="crossDayCashPanel">
 <div class="panelTitle">💵 跨日帳務管理</div>
@@ -1660,10 +1661,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
 <div id="careReviewList" style="display:grid;gap:8px"></div>
 <h3>待補繳費用</h3><div id="careDebtList" style="display:grid;gap:8px"></div>
 <h3>待領取零錢</h3><div id="careChangeList" style="display:grid;gap:8px"></div>
-<h3>逾時接送待核對收費</h3>
-<p class="helper">獨立於臨托／延托；已實際收款才登記，歷日資料請先核對，與原有欠費停權機制分開。</p>
-<button class="btn btnBlue" type="button" onclick="refreshAdminLateFees()">↻ 更新逾時費</button>
-<p class="helper" id="adminLateFeeSummary" aria-live="polite">正在準備查詢。</p><div id="adminLateFeeList" style="display:grid;gap:8px"></div>
+
 </div>
 <!-- 行政逾時接送管理：只有 admin 可編輯，所有儲存由資料庫 RPC 驗證並稽核 -->
 <div class="panel" id="latePickupAdminPanel">
@@ -2396,7 +2394,7 @@ async function refreshAll(){
     refreshPickupRecords(),
     refreshRequests(),
     refreshLineQuota(),
-    ...(currentStaff.role==="admin" ? [refreshStaffManagement(),loadSchoolClosedAdmin(),initializeSubstitutionManagement(),checkScheduleReminder(),refreshCareCashPending()] : [])
+    ...(currentStaff.role==="admin" ? [refreshStaffManagement(),loadSchoolClosedAdmin(),initializeSubstitutionManagement(),checkScheduleReminder(),refreshDailyCareFees()] : [])
   ]);
   // 請假取消由平台自動同步。
 
@@ -8665,7 +8663,7 @@ async function saveLatePickupAdmin(){
     });
     if(error)throw error;
     alert("已儲存接送更正，修改紀錄已保留。");
-    await Promise.all([loadLatePickupAdmin(),refreshAdminLateFees()]);
+    await Promise.all([loadLatePickupAdmin(),refreshDailyCareFees()]);
     if(typeof refreshPickupRecords==="function")await refreshPickupRecords();
   }catch(e){alert("儲存失敗："+(e.message||String(e)));}
   finally{btn.disabled=false;}
@@ -8681,72 +8679,71 @@ function adminLateFeeButton(row){
       if(error||!data?.ok)throw new Error(error?.message||"收費登記未完成");
       alert("逾時費已登記收款。");
     }catch(e){alert("登記失敗，請重新核對："+e.message);}
-    finally{await Promise.allSettled([loadLatePickupAdmin(),refreshAdminLateFees()]);b.disabled=false;}
+    finally{await Promise.allSettled([loadLatePickupAdmin(),refreshDailyCareFees()]);b.disabled=false;}
   };
   return b;
 }
-let adminLateFeeSeq=0;
-async function refreshAdminLateFees(){
-  if(currentStaff?.role!=="admin")return;
-  const summary=document.getElementById("adminLateFeeSummary"),list=document.getElementById("adminLateFeeList");
-  if(!summary||!list)return;
-  const seq=++adminLateFeeSeq;summary.textContent="正在查詢…";list.replaceChildren();
-  try{
-    const {data,error}=await supabaseClient.rpc("staff_pending_late_pickup_fees");
-    if(seq!==adminLateFeeSeq)return;if(error)throw error;if(!Array.isArray(data))throw new Error("資料格式異常");
-    summary.textContent="待核對 "+data.length+" 筆｜NT$"+data.reduce((sum,r)=>sum+Number(r.fee_amount||0),0);
-    if(!data.length){list.textContent="目前沒有待核對的逾時費。";return;}
-    let month="";
-    for(const r of data){
-      const m=String(r.pickup_date).slice(0,7);
-      if(m!==month){month=m;const label=document.createElement("strong");label.textContent=m;list.append(label);}
-      const row=document.createElement("div");row.className="staffRow";
-      const title=document.createElement("strong");title.textContent=r.pickup_date+"｜"+(r.morning_class||"未分班")+"｜"+pilotChildShortName(r.child_name);
-      const detail=document.createElement("div");detail.className="helper";detail.textContent="原訂 "+lateTime(r.scheduled_pickup_time)+"｜實際 "+lateActualTime(r.actual_pickup_at)+"｜待核對 NT$"+r.fee_amount;
-      row.append(title,detail,adminLateFeeButton(r));list.append(row);
-    }
-  }catch(e){if(seq===adminLateFeeSeq)summary.textContent="逾時費查詢失敗："+e.message;}
-}
+let dailyCareFeeSeq=0;
 async function refreshDailyCareFees(){
-  const date=document.getElementById("dailyCareFeeDate")?.value||getTaiwanDateString();
-  const summary=document.getElementById("dailyCareFeeSummary"),list=document.getElementById("dailyCareFeeList");
-  if(!summary||!list)return;
+  if(currentStaff?.role!=="admin")return;
+  const input=document.getElementById("dailyCareFeeDate");
+  const date=input?.value||getTaiwanDateString();
+  if(input&&!input.value)input.value=date;
+  const summary=document.getElementById("dailyCareFeeSummary"),list=document.getElementById("dailyCareFeeList"),other=document.getElementById("dailyCareFeeOtherDates");
+  if(!summary||!list||!other)return;
+  const seq=++dailyCareFeeSeq;
   void refreshCareCashPending();
-  summary.textContent="正在查詢……";list.replaceChildren();
-  const {data,error}=await supabaseClient.rpc("admin_daily_care_fee_overview",{p_date:date});
-  if(error){summary.textContent="查詢失敗："+error.message;return;}
-  const items=data?.items||[];
-  const approved=items.filter(x=>x.status==="approved");
-  const received=approved.filter(x=>x.fee_status==="collected");
-  const pending=approved.filter(x=>!["collected","refund_required","refunded"].includes(x.fee_status));
-  const refunds=items.filter(x=>x.fee_status==="refund_required");
-  const amount=arr=>arr.reduce((v,x)=>v+Number(x.collected_amount||0),0);
-  summary.textContent="已核准 "+approved.length+" 筆｜已收 "+received.length+" 筆 NT$"+amount(received)+"｜待收 "+pending.length+" 筆｜待退款 "+refunds.length+" 筆｜已退款 "+items.filter(x=>x.fee_status==="refunded").length+" 筆";
-  if(!items.length){list.textContent="本日沒有臨托、延托申請。";return;}
-  for(const x of items){
-    const el=document.createElement("div");el.className="staffRow";
-    const line=document.createElement("div");line.style.fontWeight="bold";
-    line.textContent=(x.morning_class||"未分班")+"｜"+pilotChildShortName(x.child_name)+"｜"+(x.type==="temporary"?"臨托":"延托");
-    const state=document.createElement("div");state.className="helper";
-    const label=x.fee_status==="collected"?"✅ 已收款 NT$"+x.collected_amount:x.fee_status==="refund_required"?"⚠️ 待退款 NT$"+x.collected_amount:x.fee_status==="refunded"?"✓ 已退款 NT$"+x.collected_amount:x.status==="approved"?"⏳ 待收 NT$"+x.expected_amount:"申請狀態："+x.status;
-    state.textContent=label+(x.collected_at?"｜"+new Date(x.collected_at).toLocaleString("zh-TW",{timeZone:"Asia/Taipei"}):"");
-    el.append(line,state);
-    if(x.status==="approved" && !["collected","refund_required","refunded"].includes(x.fee_status)){
-      const btn=document.createElement("button");
-      btn.type="button";btn.className="btn btnGreen";
-      btn.style.marginTop="9px";
-      btn.textContent="✓ 確認已收費 NT$"+Number(x.expected_amount||0);
-      btn.addEventListener("click",()=>adminMarkCareFeeCollected(x,btn,date));
-      el.append(btn);
+  summary.textContent="正在查詢……";list.replaceChildren();other.replaceChildren();
+  try{
+    const {data,error}=await supabaseClient.rpc("admin_daily_care_fee_overview",{p_date:date});
+    if(seq!==dailyCareFeeSeq)return;
+    if(error)throw error;
+    if(!Array.isArray(data?.items)||!Array.isArray(data?.late_items)||!Array.isArray(data?.late_pending_dates))throw new Error("收費資料格式不完整，請確認後台版本。");
+    const items=[...data.items,...data.late_items];
+    const approved=items.filter(x=>["approved","completed"].includes(x.status)&&x.fee_status!=="waived");
+    const received=approved.filter(x=>x.fee_status==="collected");
+    const pending=approved.filter(x=>!["collected","refund_required","refunded","waived"].includes(x.fee_status));
+    const refunds=items.filter(x=>x.fee_status==="refund_required");
+    const sum=(arr,key)=>arr.reduce((v,x)=>v+Number(x[key]||0),0);
+    summary.textContent="應收 "+approved.length+" 筆 NT$"+sum(approved,"expected_amount")+"｜已收 "+received.length+" 筆 NT$"+sum(received,"collected_amount")+"｜待收／待核對 "+pending.length+" 筆 NT$"+sum(pending,"expected_amount")+"｜待退款 "+refunds.length+" 筆｜已退款 "+items.filter(x=>x.fee_status==="refunded").length+" 筆";
+    items.sort((a,b)=>String(a.morning_class||"").localeCompare(String(b.morning_class||""),"zh-TW")||String(a.child_name||"").localeCompare(String(b.child_name||""),"zh-TW")||String(a.type).localeCompare(String(b.type)));
+    if(!items.length)list.textContent="本日沒有臨托、延托或逾時收費紀錄。";
+    for(const x of items){
+      const late=x.type==="late_pickup", eligible=["approved","completed"].includes(x.status);
+      const el=document.createElement("div");el.className="staffRow";
+      const line=document.createElement("div");line.style.fontWeight="bold";
+      const kind=late?(x.auto_overdue?"逾時自動延托":"逾時費"):x.type==="temporary"?(x.auto_overdue?"臨托（逾時轉至18:00）":"臨托"):"延托";
+      line.textContent=(x.morning_class||"未分班")+"｜"+pilotChildShortName(x.child_name)+"｜"+kind;
+      const state=document.createElement("div");state.className="helper";
+      const label=x.fee_status==="collected"?"✅ 已收款 NT$"+x.collected_amount:x.fee_status==="refund_required"?"⚠️ 待退款 NT$"+x.collected_amount:x.fee_status==="refunded"?"✓ 已退款 NT$"+x.collected_amount:x.fee_status==="waived"?"已免收":eligible?(late?"⏳ 待核對 NT$":"⏳ 待收 NT$")+x.expected_amount:"申請狀態："+x.status;
+      state.textContent=label+(x.collected_at?"｜"+new Date(x.collected_at).toLocaleString("zh-TW",{timeZone:"Asia/Taipei"}):"");
+      el.append(line);
+      if(late){const detail=document.createElement("div");detail.className="helper";detail.textContent="原訂 "+lateTime(x.scheduled_pickup_time)+"｜實際 "+lateActualTime(x.actual_pickup_at);el.append(detail);}
+      el.append(state);
+      if(late){
+        if(x.can_collect===true)el.append(adminLateFeeButton(x));
+      }else if(eligible && !["collected","refund_required","refunded","waived"].includes(x.fee_status)){
+        const btn=document.createElement("button");btn.type="button";btn.className="btn btnGreen";btn.style.marginTop="9px";
+        btn.textContent="✓ 確認已收費 NT$"+Number(x.expected_amount||0);
+        btn.addEventListener("click",()=>adminMarkCareFeeCollected(x,btn,date));el.append(btn);
+      }
+      if(!late && x.fee_status==="refund_required"){
+        const btn=document.createElement("button");btn.type="button";btn.className="btn btnOrange";btn.style.marginTop="9px";
+        btn.textContent="確認已退款 NT$"+Number(x.collected_amount||0);
+        btn.onclick=async()=>{if(!confirm("確認已實際退還托育費 NT$"+Number(x.collected_amount||0)+"？若另有待找零，請在待領取零錢區另外確認，不可重複支付。"))return;btn.disabled=true;try{const {data,error}=await supabaseClient.rpc("admin_mark_care_fee_refunded",{p_request_id:x.id});if(error||!data?.ok)throw new Error(error?.message||"退款登記未完成");alert("已確認退款紀錄");}catch(e){alert(e.message);}finally{await refreshDailyCareFees();}};el.append(btn);
+      }
+      list.append(el);
     }
-    if(x.fee_status==="refund_required"){
-      const btn=document.createElement("button");btn.type="button";btn.className="btn btnOrange";btn.style.marginTop="9px";btn.textContent="確認已退款 NT$"+Number(x.collected_amount||0);
-      btn.onclick=async()=>{if(!confirm("確認已實際退還托育費 NT$"+Number(x.collected_amount||0)+"？若另有待找零，請在待領取零錢區另外確認，不可重複支付。"))return;btn.disabled=true;try{const {data,error}=await supabaseClient.rpc("admin_mark_care_fee_refunded",{p_request_id:x.id});if(error||!data?.ok)throw new Error(error?.message||"退款登記未完成");alert("已確認退款紀錄");}catch(e){alert(e.message);}finally{await refreshDailyCareFees();}};el.append(btn);
+    if(data.late_pending_dates.length){
+      const heading=document.createElement("strong");heading.textContent="其他日期尚有待核對費用";other.append(heading);
+      for(const row of data.late_pending_dates){
+        const btn=document.createElement("button");btn.type="button";btn.className="btn btnBlue";
+        btn.textContent=row.pickup_date+"｜"+row.count+" 筆・NT$"+row.amount+"（查看該日）";
+        btn.onclick=()=>{input.value=row.pickup_date;refreshDailyCareFees();};other.append(btn);
+      }
     }
-    list.append(el);
-  }
+  }catch(e){if(seq===dailyCareFeeSeq)summary.textContent="查詢失敗："+(e.message||String(e));}
 }
-
 
 async function adminMarkCareFeeCollected(item,button,date){
   const amount=Number(item.expected_amount||item.amount_due||0);
@@ -8777,7 +8774,6 @@ async function adminConfirmCareFeeUnpaid(item){
 }
 async function refreshCareCashPending(){
   if(currentStaff?.role!=="admin")return;
-  void refreshAdminLateFees();
   const summary=document.getElementById("careCashSummary"),review=document.getElementById("careReviewList"),debt=document.getElementById("careDebtList"),change=document.getElementById("careChangeList");
   if(!summary||!review||!debt||!change)return;
   const seq=++careCashRefreshSequence;
