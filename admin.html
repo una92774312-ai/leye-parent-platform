@@ -1557,7 +1557,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
       開啟教職員平台
     </a>
 </div>
-</div><nav aria-label="行政功能分類" class="adminSectionNav"><h2>📋 行政日常作業</h2><p>快速前往申請、收費及接送管理。</p><div class="adminNavLinks"><a href="#request-management">📝 申請處理</a><a href="#dailyCareFeePanel">💰 今日收費</a><a href="#latePickupAdminPanel">⏰ 逾時接送登記</a><a href="#semesterPickupPointsPanel">📋 本學期記點</a><a href="#fees">📊 每月統計</a></div></nav>
+</div><nav aria-label="行政功能分類" class="adminSectionNav"><h2>📋 行政日常作業</h2><p>快速前往申請、收費及接送管理。</p><div class="adminNavLinks"><a href="#request-management">📝 申請處理</a><a href="#dailyCareFeePanel">💰 今日收費</a><a href="#crossDayCashPanel">💵 跨日帳務</a><a href="#latePickupAdminPanel">⏰ 逾時接送登記</a><a href="#semesterPickupPointsPanel">📋 本學期記點</a><a href="#fees">📊 每月統計</a></div></nav>
 
 <div id="scheduleReminder" class="panel" style="display:none;background:#fff8e1;margin-bottom:12px" aria-live="polite"></div>
 <div class="summaryGrid">
@@ -1650,17 +1650,25 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
 </div>
 <div aria-live="polite" class="helper" id="dailyCareFeeSummary">請按查詢收費。</div>
 <div id="dailyCareFeeList" style="display:grid;gap:8px;margin-top:12px"></div>
-<hr style="border:0;border-top:1px solid #dfe7e9;margin:18px 0">
-<div class="panelTitle">跨日帳務管理</div>
-<button class="btn btnBlue" type="button" onclick="refreshCareCashPending()">↻ 更新待補繳／找零</button>
+</div>
+<div class="panel" id="crossDayCashPanel">
+<div class="panelTitle">💵 跨日帳務管理</div>
+<button class="btn btnBlue" type="button" onclick="refreshCareCashPending()">↻ 更新待核對／待補繳／找零</button>
 <p class="helper" id="careCashSummary" aria-live="polite">請更新帳務清單。</p>
+<h3>待核對收費</h3>
+<p class="helper">歷日已核准或已完成的托育，尚無有效收款或欠費登記。不代表家長未繳費；請核對實際收款後再補登，確認未繳才列入待補繳。</p>
+<div id="careReviewList" style="display:grid;gap:8px"></div>
 <h3>待補繳費用</h3><div id="careDebtList" style="display:grid;gap:8px"></div>
 <h3>待領取零錢</h3><div id="careChangeList" style="display:grid;gap:8px"></div>
+<h3>逾時接送待核對收費</h3>
+<p class="helper">獨立於臨托／延托；已實際收款才登記，歷日資料請先核對，與原有欠費停權機制分開。</p>
+<button class="btn btnBlue" type="button" onclick="refreshAdminLateFees()">↻ 更新逾時費</button>
+<p class="helper" id="adminLateFeeSummary" aria-live="polite">正在準備查詢。</p><div id="adminLateFeeList" style="display:grid;gap:8px"></div>
 </div>
 <!-- 行政逾時接送管理：只有 admin 可編輯，所有儲存由資料庫 RPC 驗證並稽核 -->
 <div class="panel" id="latePickupAdminPanel">
 <div class="panelTitle">⏰ 逾時接送登記與更正</div>
-<div class="helper">只有行政老師可修改；已收費或待退款的紀錄須先核對帳務。修改需填寫原因，系統保留修改紀錄。</div>
+<div class="helper">正常依時接回不需逐筆登記；僅在延遲／逾時、突發狀況或必要更正時操作。接送時間及記點僅行政可修改；逾時收費由負責課後老師或行政登記。已收費紀錄須先核對帳務。修改需填寫原因，系統保留修改紀錄。</div>
 <div class="pickupToolbar">
 <label>日期 <input id="latePickupDate" onchange="loadLatePickupAdmin()" type="date"/></label>
 <button class="btn btnBlue" onclick="loadLatePickupAdmin()" type="button">↻ 查詢接送紀錄</button>
@@ -2277,7 +2285,7 @@ async function validateAdmin(){
     document.body.classList.add("readonlyAdmin");
     const settings=document.getElementById("manageAdminSettingsLink");
     if(settings)settings.remove();
-    for(const id of ["dailyCareFeePanel","latePickupAdminPanel","fees","notificationCenterPanel","staff-management"]){
+    for(const id of ["dailyCareFeePanel","crossDayCashPanel","latePickupAdminPanel","fees","notificationCenterPanel","staff-management"]){
       const element=document.getElementById(id);
       if(element){element.hidden=true;element.style.display="none";}
     }
@@ -2388,7 +2396,7 @@ async function refreshAll(){
     refreshPickupRecords(),
     refreshRequests(),
     refreshLineQuota(),
-    ...(currentStaff.role==="admin" ? [refreshStaffManagement(),loadSchoolClosedAdmin(),initializeSubstitutionManagement(),checkScheduleReminder()] : [])
+    ...(currentStaff.role==="admin" ? [refreshStaffManagement(),loadSchoolClosedAdmin(),initializeSubstitutionManagement(),checkScheduleReminder(),refreshCareCashPending()] : [])
   ]);
   // 請假取消由平台自動同步。
 
@@ -8554,11 +8562,10 @@ function installPanelCollapsers(){
 
     title.appendChild(btn);
 
-    setPanelCollapsed(
-      panel,
-      true,
-      index
-    );
+    setPanelCollapsed(panel,panel.id!=="crossDayCashPanel",index);
+    if(panel.id==="crossDayCashPanel"){
+      document.querySelector('a[href="#crossDayCashPanel"]')?.addEventListener("click",()=>setPanelCollapsed(panel,false,index));
+    }
   });
 }
 
@@ -8611,7 +8618,7 @@ async function loadLatePickupAdmin(){
   if(!summary||!list)return;
   summary.textContent="正在查詢……";list.replaceChildren();
   const [recordResult,childResult]=await Promise.all([
-    supabaseClient.from("pickup_records").select("id,child_id,pickup_date,scheduled_pickup_time,actual_pickup_at,pickup_status,fee_amount,fee_status,fee_collected_at,unexcused_late,correction_reason").eq("pickup_date",date).order("created_at",{ascending:false}),
+    supabaseClient.from("pickup_records").select("id,child_id,pickup_date,scheduled_pickup_time,actual_pickup_at,pickup_status,fee_amount,fee_status,fee_collected_at,fee_collected_amount,unexcused_late,correction_reason").eq("pickup_date",date).order("created_at",{ascending:false}),
     supabaseClient.from("children").select("id,name,morning_class_id,active").eq("active",true).order("morning_class_id").order("name")
   ]);
   if(recordResult.error||childResult.error){summary.textContent="查詢失敗："+(recordResult.error||childResult.error).message;return;}
@@ -8622,8 +8629,8 @@ async function loadLatePickupAdmin(){
   if(latePickupChildren.some(c=>c.id===old))select.value=old;
   const completed=latePickupRows.filter(r=>r.actual_pickup_at);
   const late=completed.filter(r=>["late_pickup","delayed_pickup"].includes(r.pickup_status));
-  summary.textContent=`當日完成 ${completed.length} 筆｜延遲／逾時 ${late.length} 筆｜逾時費用紀錄 NT$${late.reduce((s,r)=>s+Number(r.fee_amount||0),0)}（非收款總額）`;
-  if(!completed.length){list.textContent="當日尚無已完成的接送紀錄。可在下方補登。";return;}
+  summary.textContent=`已登記 ${completed.length} 筆（非實際接走總人數）｜延遲／逾時 ${late.length} 筆｜逾時費用紀錄 NT$${late.reduce((s,r)=>s+Number(r.fee_amount||0),0)}（非收款總額）`;
+  if(!completed.length){list.textContent="當日尚無已登記的接送紀錄；正常接送無須補登，若有異常或必要更正再使用下方功能。";return;}
   const names=new Map(latePickupChildren.map(c=>[c.id,c]));
   for(const r of completed){
     const c=names.get(r.child_id)||{};
@@ -8631,10 +8638,14 @@ async function loadLatePickupAdmin(){
     const header=document.createElement("div");header.style.fontWeight="700";
     header.textContent=(c.morning_class_id||"未分班")+"｜"+(c.name||"幼兒")+"｜"+(["late_pickup","delayed_pickup"].includes(r.pickup_status)?"⚠️ 延遲／逾時":"✅ 正常");
     const info=document.createElement("div");info.className="helper";
-    info.textContent="原訂 "+lateTime(r.scheduled_pickup_time)+"｜實際 "+lateActualTime(r.actual_pickup_at)+"｜費用 NT$"+Number(r.fee_amount||0)+(r.unexcused_late?"｜無故延遲 1 次":"")+(r.fee_collected_at||["collected","refunded","refund_required"].includes(r.fee_status)?"｜帳務已處理，須先核對":"");
+    info.textContent="原訂 "+lateTime(r.scheduled_pickup_time)+"｜實際 "+lateActualTime(r.actual_pickup_at)+"｜費用 NT$"+Number(r.fee_amount||0)+(r.unexcused_late?"｜無故延遲 1 次":"")+(r.fee_status==="paid"?"｜已收費 NT$"+Number(r.fee_collected_amount||r.fee_amount):r.fee_status==="waived"?"｜已免收":Number(r.fee_amount)>0?"｜待核對收費":"");
     const btn=document.createElement("button");btn.type="button";btn.className="btn btnBlue";btn.textContent="編輯";
     btn.addEventListener("click",()=>{select.value=r.child_id;fillLatePickupEditor();document.getElementById("latePickupEditFold").open=true;document.getElementById("latePickupEditFold").scrollIntoView({behavior:"smooth",block:"center"});});
-    div.append(header,info,btn);list.append(div);
+    div.append(header,info,btn);
+    if(["late_pickup","delayed_pickup"].includes(r.pickup_status)&&Number(r.fee_amount)>0&&["none","unpaid"].includes(r.fee_status)&&!r.fee_collected_at&&r.fee_collected_amount==null){
+      div.append(adminLateFeeButton(r));
+    }
+    list.append(div);
   }
 }
 async function saveLatePickupAdmin(){
@@ -8654,12 +8665,48 @@ async function saveLatePickupAdmin(){
     });
     if(error)throw error;
     alert("已儲存接送更正，修改紀錄已保留。");
-    await loadLatePickupAdmin();
+    await Promise.all([loadLatePickupAdmin(),refreshAdminLateFees()]);
     if(typeof refreshPickupRecords==="function")await refreshPickupRecords();
   }catch(e){alert("儲存失敗："+(e.message||String(e)));}
   finally{btn.disabled=false;}
 }
 
+function adminLateFeeButton(row){
+  const b=document.createElement("button");b.type="button";b.className="btn btnGreen";b.style.marginTop="8px";b.textContent="✓ 確認已收費 NT$"+row.fee_amount;
+  b.onclick=async()=>{
+    if(!confirm("確認已實際收到逾時費 NT$"+row.fee_amount+"？若尚未收款請取消；如有找零請當場完成。"))return;
+    b.disabled=true;
+    try{
+      const {data,error}=await supabaseClient.rpc("staff_collect_late_pickup_fee",{p_pickup_id:row.id,p_expected_amount:Number(row.fee_amount)});
+      if(error||!data?.ok)throw new Error(error?.message||"收費登記未完成");
+      alert("逾時費已登記收款。");
+    }catch(e){alert("登記失敗，請重新核對："+e.message);}
+    finally{await Promise.allSettled([loadLatePickupAdmin(),refreshAdminLateFees()]);b.disabled=false;}
+  };
+  return b;
+}
+let adminLateFeeSeq=0;
+async function refreshAdminLateFees(){
+  if(currentStaff?.role!=="admin")return;
+  const summary=document.getElementById("adminLateFeeSummary"),list=document.getElementById("adminLateFeeList");
+  if(!summary||!list)return;
+  const seq=++adminLateFeeSeq;summary.textContent="正在查詢…";list.replaceChildren();
+  try{
+    const {data,error}=await supabaseClient.rpc("staff_pending_late_pickup_fees");
+    if(seq!==adminLateFeeSeq)return;if(error)throw error;if(!Array.isArray(data))throw new Error("資料格式異常");
+    summary.textContent="待核對 "+data.length+" 筆｜NT$"+data.reduce((sum,r)=>sum+Number(r.fee_amount||0),0);
+    if(!data.length){list.textContent="目前沒有待核對的逾時費。";return;}
+    let month="";
+    for(const r of data){
+      const m=String(r.pickup_date).slice(0,7);
+      if(m!==month){month=m;const label=document.createElement("strong");label.textContent=m;list.append(label);}
+      const row=document.createElement("div");row.className="staffRow";
+      const title=document.createElement("strong");title.textContent=r.pickup_date+"｜"+(r.morning_class||"未分班")+"｜"+pilotChildShortName(r.child_name);
+      const detail=document.createElement("div");detail.className="helper";detail.textContent="原訂 "+lateTime(r.scheduled_pickup_time)+"｜實際 "+lateActualTime(r.actual_pickup_at)+"｜待核對 NT$"+r.fee_amount;
+      row.append(title,detail,adminLateFeeButton(r));list.append(row);
+    }
+  }catch(e){if(seq===adminLateFeeSeq)summary.textContent="逾時費查詢失敗："+e.message;}
+}
 async function refreshDailyCareFees(){
   const date=document.getElementById("dailyCareFeeDate")?.value||getTaiwanDateString();
   const summary=document.getElementById("dailyCareFeeSummary"),list=document.getElementById("dailyCareFeeList");
@@ -8717,16 +8764,61 @@ async function adminMarkCareFeeCollected(item,button,date){
   }catch(e){alert("收費登記失敗："+e.message);}
   finally{button.disabled=false;await refreshDailyCareFees();}
 }
+let careCashRefreshSequence=0;
+async function adminConfirmCareFeeUnpaid(item){
+  if(!item.id||!Number(item.amount_due)||item.action_block_reason)return;
+  if(!confirm("已向收費老師核對，確定家長尚未繳交 NT$"+item.amount_due+"？確認後將列入待補繳，並依原有規則暫停相關申請。若只是未登記，請取消。"))return;
+  try{
+    const {data,error}=await supabaseClient.rpc("record_care_cash",{p_request_id:item.id,p_unpaid:true,p_cash:null});
+    if(error||!data?.ok)throw new Error(error?.message||"未確認儲存成功");
+    alert("已確認未繳費，轉入待補繳。");
+  }catch(e){alert("欠費登記失敗："+e.message);}
+  finally{await refreshDailyCareFees();}
+}
 async function refreshCareCashPending(){
-  const summary=document.getElementById("careCashSummary"),debt=document.getElementById("careDebtList"),change=document.getElementById("careChangeList");
-  if(!summary||!debt||!change)return;
-  summary.textContent="正在查詢…";debt.replaceChildren();change.replaceChildren();
+  if(currentStaff?.role!=="admin")return;
+  void refreshAdminLateFees();
+  const summary=document.getElementById("careCashSummary"),review=document.getElementById("careReviewList"),debt=document.getElementById("careDebtList"),change=document.getElementById("careChangeList");
+  if(!summary||!review||!debt||!change)return;
+  const seq=++careCashRefreshSequence;
+  summary.textContent="正在查詢…";review.replaceChildren();debt.replaceChildren();change.replaceChildren();
   try{
     const {data,error}=await supabaseClient.rpc("admin_care_cash_pending");
+    if(seq!==careCashRefreshSequence)return;
     if(error)throw error;
-    const rows=Array.isArray(data)?data:[];
-    const ds=rows.filter(x=>x.kind==="debt"),cs=rows.filter(x=>x.kind==="change");
-    summary.textContent="待補繳 "+ds.length+" 筆 NT$"+ds.reduce((n,x)=>n+Number(x.amount_due),0)+"｜待找零 "+cs.length+" 筆 NT$"+cs.reduce((n,x)=>n+Number(x.change_due),0);
+    if(!Array.isArray(data))throw new Error("帳務資料格式異常");
+    const rows=data;
+    const rs=rows.filter(x=>x.kind==="review").sort((a,b)=>String(b.request_date).localeCompare(String(a.request_date))),ds=rows.filter(x=>x.kind==="debt"),cs=rows.filter(x=>x.kind==="change");
+    summary.textContent="待核對 "+rs.length+" 筆 NT$"+rs.reduce((n,x)=>n+Number(x.amount_due||0),0)+"（非欠費）｜待補繳 "+ds.length+" 筆 NT$"+ds.reduce((n,x)=>n+Number(x.amount_due),0)+"｜待找零 "+cs.length+" 筆 NT$"+cs.reduce((n,x)=>n+Number(x.change_due),0);
+    if(!rs.length)review.textContent="目前沒有待核對紀錄。";
+    let month="";
+    for(const x of rs){
+      const m=String(x.request_date).slice(0,7);
+      if(m!==month){
+        month=m;
+        const group=rs.filter(r=>String(r.request_date).slice(0,7)===m);
+        const title=document.createElement("strong");
+        title.textContent=m+"｜"+group.length+" 筆，待核對 NT$"+group.reduce((n,r)=>n+Number(r.amount_due||0),0);
+        review.append(title);
+      }
+      const el=document.createElement("div");el.className="staffRow";
+      const head=document.createElement("strong");head.textContent=(x.morning_class||"未分班")+"｜"+pilotChildShortName(x.child_name)+"｜"+x.request_date;
+      const detail=document.createElement("div");detail.className="helper";
+      detail.textContent=(x.request_type==="temporary"?"臨托":"延托")+"｜應收 "+(x.amount_due==null?"待確認":"NT$"+x.amount_due)+"｜"+(x.fee_status==="voided"?"收款紀錄已作廢"+(x.fee_void_reason?"："+x.fee_void_reason:""):"尚未登記收款");
+      el.append(head,detail);
+      if(x.action_block_reason||!Number(x.amount_due)){
+        const warn=document.createElement("div");warn.className="helper";warn.textContent="請先核對："+(x.action_block_reason||"應收金額不明");el.append(warn);
+      }else{
+        const actions=document.createElement("div");actions.style.cssText="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px";
+        const paid=document.createElement("button");paid.type="button";paid.className="btn btnGreen";paid.textContent="補登已收費";
+        const unpaid=document.createElement("button");unpaid.type="button";unpaid.className="btn btnOrange";unpaid.textContent="確認未繳費";
+        const run=async fn=>{paid.disabled=true;unpaid.disabled=true;try{await fn();}finally{paid.disabled=false;unpaid.disabled=false;}};
+        paid.onclick=()=>run(()=>adminMarkCareFeeCollected(x,paid,x.request_date));
+        unpaid.onclick=()=>run(()=>adminConfirmCareFeeUnpaid(x));
+        actions.append(paid,unpaid);el.append(actions);
+      }
+      review.append(el);
+    }
     for(const [items,target] of [[ds,debt],[cs,change]]){
       if(!items.length)target.textContent="目前沒有待處理紀錄。";
       for(const x of items){
@@ -8738,7 +8830,7 @@ async function refreshCareCashPending(){
         el.append(head,detail,btn);target.append(el);
       }
     }
-  }catch(e){summary.textContent="帳務查詢失敗："+e.message;}
+  }catch(e){if(seq===careCashRefreshSequence)summary.textContent="帳務查詢失敗："+e.message;}
 }
 
 
