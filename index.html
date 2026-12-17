@@ -2479,6 +2479,7 @@ html[lang="en"] .todayPickupTimeSub{white-space:normal}
 
   </div>
 
+  <div class="helper" style="color:#a05b23;font-weight:600">當日15:30後提出臨托需求，列為逾時接送並記點一次；原定16:00放學且無課後的幼兒，16:10仍未接回亦列為逾時接送。<br>Same-day temporary care requested after 15:30 counts as late pickup (one point). Children scheduled for 16:00 pickup without aftercare count as late if not collected by 16:10.</div>
   <details class="simpleDetails"><summary>了解申請與審核流程</summary><p>送出申請 → 園方確認安排 → LINE 通知審核結果及核准的課後班級。請勿重複送出。</p></details>
 
   <button
@@ -6054,7 +6055,7 @@ async function submitTemporary(){
   if(!reason){alert('請填寫臨時托育申請原因。');return;}
   if(reason.length>200){alert('申請原因最多200字。');return;}
   const total=dates.length*list.length*(endTime==='18:00'?100:50);
-  if(!confirm(`確認送出臨時托育申請？\n\n幼兒：${childrenText(list)}\n日期：${dates.join('、')}\n時段：16:00－${endTime}\n預估費用：NT$ ${total}（依實際核准日期計費）\n原因：${reason}\n每日獨立審核，送出不代表核准。`))return;
+  if(!confirm(`確認送出臨時托育申請？\n\n幼兒：${childrenText(list)}\n日期：${dates.join('、')}\n時段：16:00－${endTime}\n預估費用：NT$ ${total}（依實際核准日期計費）\n原因：${reason}\n每日獨立審核，送出不代表核准。\n當日15:30後申請臨托，列為逾時接送並記點一次。`))return;
   const btn=$('temporarySubmitBtn');
   temporarySubmitting=true;
   btn.disabled=true;btn.textContent='送出中...';
