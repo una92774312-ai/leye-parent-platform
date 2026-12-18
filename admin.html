@@ -1557,7 +1557,32 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
       開啟教職員平台
     </a>
 </div>
-</div><nav aria-label="行政功能分類" class="adminSectionNav"><h2>📋 行政日常作業</h2><p>快速前往申請、收費及接送管理。</p><div class="adminNavLinks"><a href="#request-management">📝 申請處理</a><a href="#dailyCareFeePanel">💰 今日收費</a><a href="#crossDayCashPanel">💵 跨日帳務</a><a href="#latePickupAdminPanel">⏰ 逾時接送登記</a><a href="#semesterPickupPointsPanel">📋 本學期記點</a><a href="#fees">📊 每月統計</a></div></nav>
+</div><nav aria-label="行政功能分類" class="adminSectionNav"><h2>📋 行政日常作業</h2><p>快速前往申請、收費及接送管理。</p><div class="adminNavLinks"><a id="portalAnnNav" hidden href="#portalAnnouncementAdmin">📢 家長公告</a><a href="#request-management">📝 申請處理</a><a href="#dailyCareFeePanel">💰 今日收費</a><a href="#crossDayCashPanel">💵 跨日帳務</a><a href="#latePickupAdminPanel">⏰ 逾時接送登記</a><a href="#semesterPickupPointsPanel">📋 本學期記點</a><a href="#fees">📊 每月統計</a></div></nav>
+
+<style>
+#portalAnnouncementAdmin{margin:14px 0;padding:16px;border:1px solid #d7e3d5;border-radius:14px;background:#fffefa}
+#portalAnnouncementAdmin[hidden],#portalAnnNav[hidden],#portalAnnForm[hidden],#portalAnnClasses[hidden],#portalAnnDraft[hidden]{display:none!important}
+#portalAnnouncementAdmin h2{font-size:1.15rem;margin:0 0 8px;color:#456146}
+#portalAnnouncementAdmin label{display:block;font-weight:650;margin:10px 0 5px}
+#portalAnnouncementAdmin input[type=text],#portalAnnouncementAdmin textarea{width:100%;box-sizing:border-box;border:1px solid #d9dfd5;border-radius:9px;padding:9px;background:white;font:inherit;color:inherit}
+#portalAnnouncementAdmin textarea{resize:vertical;min-height:100px}
+#portalAnnClasses{display:flex;flex-wrap:wrap;gap:6px 12px}#portalAnnClasses label{display:inline-flex;align-items:center;gap:4px;font-weight:500;margin:4px}
+.portalAnnAdminRow{border:1px solid #e1e7dc;background:#f9fbf7;border-radius:11px;margin:9px 0;padding:12px}.portalAnnAdminTitle{font-weight:800;overflow-wrap:anywhere}.portalAnnAdminMeta{font-size:.8rem;color:#687760;margin:5px 0;line-height:1.6}.portalAnnAdminActions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.portalAnnAdminActions button{font-size:.82rem}.portalAnnProgress{width:100%;height:9px;accent-color:#78956e}
+</style>
+<section id="portalAnnouncementAdmin" hidden aria-labelledby="portalAnnAdminTitle">
+<h2 id="portalAnnAdminTitle">📢 家長公告管理</h2><p class="helper">只顯示在家長平台，不發 LINE 推播。閱讀率以目前有效綁定家長帳號為準。</p>
+<div class="portalAnnAdminActions"><button type="button" class="btn btnGreen" id="portalAnnNew">＋ 新增公告</button><button type="button" class="btn btnBlue" id="portalAnnRefresh">↻ 更新清單</button></div>
+<div id="portalAnnAdminStatus" class="helper" role="status"></div>
+<form id="portalAnnForm" hidden>
+<label for="portalAnnTitle">公告標題</label><input id="portalAnnTitle" type="text" required maxlength="100">
+<label for="portalAnnBody">公告內容</label><textarea id="portalAnnBody" required maxlength="5000" rows="6"></textarea>
+<details><summary>英文版（選填）</summary><label for="portalAnnTitleEn">English title</label><input id="portalAnnTitleEn" type="text" maxlength="100"><label for="portalAnnBodyEn">English content</label><textarea id="portalAnnBodyEn" maxlength="5000" rows="4"></textarea></details>
+<label>公告對象</label><label style="font-weight:500"><input id="portalAnnAll" type="checkbox" checked> 全園家長</label><div id="portalAnnClasses" hidden></div>
+<label style="font-weight:500"><input id="portalAnnAck" type="checkbox" checked> 請家長確認閱讀（未讀的新版公告首次進入平台時彈出）</label>
+<p class="helper" id="portalAnnEditHelp"></p>
+<div class="portalAnnAdminActions"><button class="btn btnBlue" id="portalAnnTemplate" type="button">使用12月公告範本</button><button class="btn btnBlue" id="portalAnnDraft" type="button">存為草稿</button><button class="btn btnGreen" type="submit" id="portalAnnPublish">發布公告</button><button class="btn" type="button" id="portalAnnCancel">取消編輯</button></div>
+</form>
+<div id="portalAnnAdminList"></div></section>
 
 <div id="scheduleReminder" class="panel" style="display:none;background:#fff8e1;margin-bottom:12px" aria-live="polite"></div>
 <div class="summaryGrid">
@@ -2251,6 +2276,85 @@ const $ =
 ==================================================
 */
 
+/* Announcements only use the portal RPCs; no LINE messaging calls. */
+let portalAnnRows=[],portalAnnClasses=[],portalAnnEditing=null,portalAnnBusy=false,portalAnnLoading=false;
+function portalAnnMsg(text){$("portalAnnAdminStatus").textContent=text;}
+function portalAnnClassSelection(ids){
+ const box=$("portalAnnClasses");box.replaceChildren();
+ const selected=new Set(ids);
+ for(const c of portalAnnClasses){const label=document.createElement("label"),input=document.createElement("input");input.type="checkbox";input.value=c.id;input.checked=selected.has(c.id);label.append(input,document.createTextNode(c.name));box.append(label);}
+ box.hidden=$("portalAnnAll").checked;
+}
+function portalAnnRenderAdmin(){
+ const list=$("portalAnnAdminList");list.replaceChildren();
+ if(!portalAnnRows.length){list.textContent="尚無公告，點選新增公告開始。";return;}
+ for(const row of portalAnnRows){
+  const card=document.createElement("div");card.className="portalAnnAdminRow";
+  const h=document.createElement("div");h.className="portalAnnAdminTitle";h.textContent=row.title;
+  const meta=document.createElement("div");meta.className="portalAnnAdminMeta";
+  const audience=row.class_ids?.length?row.class_ids.map(id=>portalAnnClasses.find(c=>c.id===id)?.name||id).join("、"):"全園";
+  const status={draft:"草稿",published:"已發布",archived:"已下架"}[row.status]||row.status;
+  meta.textContent=status+" ・ "+audience+" ・ 版本 "+row.version+" ・ "+new Date(row.updated_at).toLocaleString("zh-TW",{timeZone:"Asia/Taipei"});
+  card.append(h,meta);
+  if(row.status!=="draft"){const n=Number(row.eligible_count||0),k=Number(row.read_count||0);const stat=document.createElement("div");stat.className="portalAnnAdminMeta";stat.textContent="已確認 "+k+" ／ "+n+" 位家長｜尚未確認 "+Math.max(0,n-k)+" 位"+(row.status==="archived"?"（下架前版本）":"");const progress=document.createElement("progress");progress.className="portalAnnProgress";progress.max=Math.max(n,1);progress.value=k;progress.setAttribute("aria-label",stat.textContent);card.append(stat,progress);}
+  const actions=document.createElement("div");actions.className="portalAnnAdminActions";
+  const edit=document.createElement("button");edit.type="button";edit.className="btn btnBlue";edit.textContent=row.status==="archived"?"重新發布／編輯":"編輯";edit.onclick=()=>portalAnnEdit(row);actions.append(edit);
+  if(row.status==="published"){const stop=document.createElement("button");stop.type="button";stop.className="btn";stop.textContent="下架";stop.onclick=()=>{if(confirm("下架「"+row.title+"」？家長將不再看到這則公告。"))void portalAnnSave(row,"archived");};actions.append(stop);}
+  card.append(actions);list.append(card);
+ }
+}
+async function loadPortalAdminAnnouncements(){
+ const allowed=currentStaff?.role==="admin";$("portalAnnouncementAdmin").hidden=!allowed;$("portalAnnNav").hidden=!allowed;
+ if(!allowed)return;if(portalAnnLoading)return;portalAnnLoading=true;
+ try{const {data,error}=await supabaseClient.rpc("portal_admin_announcements");if(error)throw error;
+ if(currentStaff?.role!=="admin")return;
+ portalAnnRows=data?.announcements||[];portalAnnClasses=data?.classes||[];portalAnnRenderAdmin();portalAnnMsg("已更新公告清單。");
+ }catch(e){portalAnnMsg("公告清單讀取失敗："+(e.message||"請重新整理"));}
+ finally{portalAnnLoading=false;}
+}
+function portalAnnEdit(row=null){
+ if(portalAnnBusy||currentStaff?.role!=="admin")return;
+ portalAnnEditing=row;$("portalAnnForm").hidden=false;
+ $("portalAnnTitle").value=row?.title||"";$("portalAnnBody").value=row?.body||"";
+ $("portalAnnTitleEn").value=row?.title_en||"";$("portalAnnBodyEn").value=row?.body_en||"";
+ $("portalAnnAll").checked=!row?.class_ids?.length;portalAnnClassSelection(row?.class_ids||[]);
+ $("portalAnnAck").checked=row?.require_ack??true;
+ $("portalAnnDraft").hidden=!!row&&row.status!=="draft";
+ $("portalAnnPublish").textContent=row?.status==="published"?"儲存並更新公告":row?.status==="archived"?"重新發布公告":"發布公告";
+ $("portalAnnEditHelp").textContent=row?.status==="published"?"修改內容或對象後，將產生新版公告，家長需重新確認。":"儲存草稿不會顯示給家長；發布後家長開啟平台才會看到。";
+ $("portalAnnForm").scrollIntoView({block:"nearest",behavior:"smooth"});$("portalAnnTitle").focus();
+}
+function portalAnnFormData(){
+ const title=$("portalAnnTitle").value.trim(),body=$("portalAnnBody").value.trim();
+ if(!title||!body)throw Error("請填寫標題與內容。");
+ const cls=$("portalAnnAll").checked?[]:[...$("portalAnnClasses").querySelectorAll("input:checked")].map(x=>x.value);
+ if(!$("portalAnnAll").checked&&!cls.length)throw Error("請至少選擇一個班級，或選擇全園。");
+ return {id:portalAnnEditing?.id||null,version:portalAnnEditing?.version||null,title,body,title_en:$("portalAnnTitleEn").value.trim(),body_en:$("portalAnnBodyEn").value.trim(),class_ids:cls,require_ack:$("portalAnnAck").checked};
+}
+async function portalAnnSave(row,status){
+ if(portalAnnBusy||currentStaff?.role!=="admin")return;
+ portalAnnBusy=true;for(const id of ["portalAnnPublish","portalAnnDraft","portalAnnNew","portalAnnCancel"])$(id).disabled=true;
+ try{const {data,error}=await supabaseClient.rpc("portal_admin_save_announcement",{p_id:row.id||null,p_expected_version:row.version||null,p_title:row.title,p_body:row.body,p_title_en:row.title_en||null,p_body_en:row.body_en||null,p_class_ids:row.class_ids||[],p_require_ack:row.require_ack,p_status:status});
+ if(error||!data?.ok)throw error||Error("無法確認儲存");
+ $("portalAnnForm").hidden=true;portalAnnEditing=null;await loadPortalAdminAnnouncements();
+ portalAnnMsg(status==="published"?"公告已發布。未發送 LINE 推播。":status==="archived"?"公告已下架。":"草稿已儲存，家長尚不可見。");
+ }catch(e){portalAnnMsg(e.message==="STALE_VERSION"?"其他行政已更新這則公告，請重新整理並核對後再操作。":"儲存未確認："+(e.message||e)+"；請先更新公告清單再重試。");}
+ finally{portalAnnBusy=false;for(const id of ["portalAnnPublish","portalAnnDraft","portalAnnNew","portalAnnCancel"])$(id).disabled=false;}
+}
+$("portalAnnNew").onclick=()=>portalAnnEdit();
+$("portalAnnRefresh").onclick=()=>void loadPortalAdminAnnouncements();
+$("portalAnnAll").onchange=()=>{$("portalAnnClasses").hidden=$("portalAnnAll").checked;};
+$("portalAnnCancel").onclick=()=>{$("portalAnnForm").hidden=true;portalAnnEditing=null;};
+$("portalAnnTemplate").onclick=()=>{
+ if(($("portalAnnTitle").value||$("portalAnnBody").value)&&!confirm("以12月範本替換目前內容？"))return;
+ $("portalAnnTitle").value="接送平台更新公告｜12月";
+ $("portalAnnBody").value="親愛的家長您好：\n\n・正常接送無須操作系統。\n・當日提早接送、臨托與課後請假請於15:00前申請；逾時請直接電話聯繫班級導師。\n・17:00接送梯次，若預計晚到請於16:30前通知老師。\n・每位幼兒每日最多記1點，其他規則請依平台操作提示。\n\n感謝您的理解與配合。";
+ $("portalAnnTitleEn").value="December pickup platform update";
+ $("portalAnnBodyEn").value="Dear parents,\n\n• No action is needed for regular pickup.\n• Same-day early pickup, temporary care and aftercare leave requests close at 15:00. Please call the class teacher after the deadline.\n• For 17:00 pickup, notify the teacher before 16:30 if you expect to be late.\n• Each child can receive at most one late pickup point per day. Follow the on-screen instructions for other rules.\n\nThank you for your cooperation.";
+};
+$("portalAnnDraft").onclick=()=>{try{void portalAnnSave(portalAnnFormData(),"draft");}catch(e){portalAnnMsg(e.message);}};
+$("portalAnnForm").onsubmit=e=>{e.preventDefault();try{const row=portalAnnFormData();if(confirm("確認發布「"+row.title+"」？家長下次開啟平台時即可看到，不會發送 LINE。"))void portalAnnSave(row,"published");}catch(e){portalAnnMsg(e.message);}};
+
 async function validateAdmin(){
 
   if(
@@ -2329,6 +2433,7 @@ async function validateAdmin(){
   $("scheduleEntryButton").hidden=!canManageSchedules;
   $("scheduleEntryButton").style.display=canManageSchedules?"inline-block":"none";
   $("scheduleEntryStatus").textContent=canManageSchedules?"已確認行政管理權限，可直接開啟月排班及換班。":"目前登入身分為行政查看，沒有排班修改權限。請使用行政管理帳號登入。";
+  void loadPortalAdminAnnouncements();
   await refreshAll();
 
   if(

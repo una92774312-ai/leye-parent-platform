@@ -1709,6 +1709,20 @@ html[lang="en"] .todayPickupTimeSub{white-space:normal}
 
 
 
+<style>
+#leyeAnnouncementBanner{margin:10px 14px;background:#faf6ec;border:1px solid #e9deca;border-radius:14px;color:#485844;padding:10px 13px}
+#leyeAnnouncementBanner[hidden]{display:none!important}
+#leyeAnnouncementBanner button{width:100%;border:0;background:transparent;color:inherit;text-align:left;display:flex;align-items:center;gap:10px;padding:0;cursor:pointer}
+#leyeAnnouncementBanner strong,#leyeAnnouncementBanner small{display:block}#leyeAnnouncementBanner small{font-size:.79rem;color:#747a6d;overflow-wrap:anywhere}
+#leyeAnnouncementsDialog{border:0;border-radius:20px;width:min(92vw,510px);max-height:82dvh;overflow:auto;padding:20px;color:#40513d;background:#fffefa;box-shadow:0 10px 50px #263b2540}
+#leyeAnnouncementsDialog::backdrop{background:#243a2b65}
+.leyeAnnHead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}.leyeAnnHead h2{margin:0;font-size:1.2rem}
+.leyeAnnClose{border:1px solid #d7ded3;border-radius:10px;background:white;padding:8px 12px;color:#53654e;cursor:pointer}
+.leyeAnnItem{padding:14px 0;border-top:1px solid #e8e5dc}.leyeAnnItem h3{font-size:1rem;margin:6px 0;color:#3d543c;overflow-wrap:anywhere}.leyeAnnMeta{font-size:.76rem;color:#73776a}.leyeAnnCopy{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.75;font-size:.93rem;margin:9px 0}.leyeAnnAck{border:0;background:#78956e;color:white;padding:10px 14px;border-radius:10px;cursor:pointer;width:100%;font-weight:700}.leyeAnnAck:disabled{opacity:.6}.leyeAnnError{font-size:.82rem;color:#a74b38;line-height:1.5}
+</style>
+<section id="leyeAnnouncementBanner" hidden data-parent-i18n-raw aria-label="園方公告"><button id="leyeAnnouncementOpen" type="button"><span aria-hidden="true">📢</span><span style="flex:1;min-width:0"><strong id="leyeAnnouncementLabel">園方公告</strong><small id="leyeAnnouncementSummary">查看最新公告及歷史公告</small></span><span aria-hidden="true">›</span></button></section>
+<dialog id="leyeAnnouncementsDialog" data-parent-i18n-raw aria-labelledby="leyeAnnTitle"><div class="leyeAnnHead"><h2 id="leyeAnnTitle">園方公告</h2><button class="leyeAnnClose" id="leyeAnnClose" type="button">稍後閱讀</button></div><div id="leyeAnnError" class="leyeAnnError" role="status"></div><div id="leyeAnnList"></div></dialog>
+
 <!-- 今日接送安排：以已授權幼兒的園方排班/固定托育計畫為準 -->
 <section id="todayPickupPanel" class="todayPickupPanel hidden" aria-label="今日接送時間">
   <div class="todayPickupHead">
@@ -4356,7 +4370,7 @@ function refreshLateNotice(){
       <button type="button" class="btn btnPrimary" onclick="showPage('temporary')">前往臨時托育申請</button>`;
   }else if(original === "17:00"){
     html += `<div class="ruleLine">可通報時間：17:00～17:05。超過17:05請聯繫當班課後老師，由園方安排後續照顧。</div>
-      <button type="button" class="btn btnPrimary" onclick="showPage('extended')">前往延長托育申請</button>`;
+      <div id="leyeLateDeadlineHint" data-parent-i18n-raw style="padding:9px;border-radius:8px;background:#fff3dc;color:#815317;margin:8px 0"></div><button type="button" class="btn btnPrimary" onclick="showPage('extended')">前往延長托育申請</button>`;
   }else{
     html += `<div class="ruleLine">18:00起可通報晚到。實際接回超過18:05，不論是否提前通知，皆依園方規定記逾時接送1點。</div>
       <div class="ruleLine">逾時照顧費用依園方核定標準辦理。</div>`;
@@ -4396,6 +4410,7 @@ function refreshLateNotice(){
 
   $("lateRuleInfo").innerHTML =
     html;
+  leyeLateDeadlineHint();
 
   if(
     !rule.noticeDeadline
@@ -6874,6 +6889,7 @@ async function loginSupabaseWithLine(){
 
 
   await loadGuardianAndChildren();
+  void leyeAnnLoad(true);
 
   await loadSchoolClosedDates();
 
@@ -7224,12 +7240,76 @@ async function main(){
       .forEach(id => $(id)?.classList.add("hidden"));
     $("bindingPanel")?.classList.add("hidden");
     setPortalNavigationVisible(false);
+    void leyeAnnLoad(false);
     showLineLoginRecovery(true);
 
   }
 
 }
 
+
+/* In-platform notices: no LINE API calls. */
+let leyeAnnRows=[],leyeAnnOwner=null,leyeAnnLoading=false,leyeAnnSeenAuto=new Set(),leyeAnnError="";
+const leyeAnnT=(zh,en)=>document.documentElement.lang==="en"?en:zh;
+function leyeAnnTitle(a){return leyeAnnT(a.title,a.title_en||a.title);}
+function leyeAnnBody(a){return leyeAnnT(a.body,a.body_en||a.body);}
+function leyeAnnRender(){
+ const banner=$("leyeAnnouncementBanner"),dialog=$("leyeAnnouncementsDialog");
+ banner.hidden=!(supabaseUser&&currentGuardianId&&children.length);
+ if(banner.hidden){if(dialog.open)dialog.close();return;}
+ $("leyeAnnouncementLabel").textContent=leyeAnnT("園方公告","School announcements");
+ $("leyeAnnTitle").textContent=leyeAnnT("園方公告","School announcements");
+ $("leyeAnnClose").textContent=leyeAnnT("稍後閱讀／關閉","Read later / Close");
+ const unread=leyeAnnRows.filter(a=>!a.read_at);
+ $("leyeAnnouncementSummary").textContent=leyeAnnError?leyeAnnT("公告讀取失敗，點此重試","Could not load announcements. Tap to retry."):leyeAnnLoading?leyeAnnT("讀取公告中…","Loading…"):leyeAnnRows.length?((unread.length?leyeAnnT(unread.length+" 則尚未確認｜",unread.length+" unread · "):"")+leyeAnnTitle(leyeAnnRows[0])):leyeAnnT("目前沒有公告","No announcements");
+ $("leyeAnnError").textContent=leyeAnnError;
+ const list=$("leyeAnnList");list.replaceChildren();
+ if(leyeAnnLoading&&!leyeAnnRows.length){list.textContent=leyeAnnT("讀取中…","Loading…");return;}
+ if(!leyeAnnRows.length){list.textContent=leyeAnnT("目前沒有公告","No announcements");return;}
+ for(const a of leyeAnnRows){
+  const item=document.createElement("article");item.className="leyeAnnItem";
+  const meta=document.createElement("div");meta.className="leyeAnnMeta";meta.textContent=new Intl.DateTimeFormat("zh-TW",{timeZone:"Asia/Taipei",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(a.published_at))+" · "+(a.read_at?leyeAnnT("已確認閱讀","Acknowledged"):a.require_ack?leyeAnnT("請確認閱讀","Acknowledgement requested"):leyeAnnT("一般公告","General notice"));
+  const h=document.createElement("h3");h.textContent=leyeAnnTitle(a);const body=document.createElement("p");body.className="leyeAnnCopy";body.textContent=leyeAnnBody(a);item.append(meta,h,body);
+  if(!a.read_at){const button=document.createElement("button");button.type="button";button.className="leyeAnnAck";button.textContent=leyeAnnT("我已閱讀","I have read this");button.onclick=()=>leyeAnnAck(a,button);item.append(button);}
+  list.append(item);
+ }
+}
+async function leyeAnnAck(a,button){
+ if(button.disabled||leyeAnnOwner!==currentGuardianId)return;button.disabled=true;leyeAnnError="";
+ try{const {data,error}=await supabaseClient.rpc("portal_parent_announcement_ack",{p_id:a.id,p_version:a.version});
+ if(error||!data?.ok)throw error||new Error("未能確認");
+ if(leyeAnnOwner!==currentGuardianId)return;
+ a.read_at=data.read_at;leyeAnnRender();
+ }catch(e){leyeAnnError=leyeAnnT("未能確認閱讀，公告可能已更新。請重新開啟公告後再試。","Could not confirm. The announcement may have changed. Reopen and try again.");leyeAnnRender();}
+ finally{button.disabled=false;}
+}
+async function leyeAnnLoad(auto=false){
+ if(!supabaseUser||!currentGuardianId||!children.length){leyeAnnRows=[];leyeAnnOwner=null;leyeAnnRender();return;}
+ if(leyeAnnLoading)return;
+ const owner=currentGuardianId;
+ if(leyeAnnOwner!==owner){leyeAnnRows=[];leyeAnnSeenAuto.clear();leyeAnnOwner=owner;}
+ leyeAnnLoading=true;leyeAnnError="";leyeAnnRender();
+ try{
+  const {data,error}=await supabaseClient.rpc("portal_parent_announcements");
+  if(error)throw error;
+  if(owner!==currentGuardianId)return;
+  leyeAnnRows=Array.isArray(data)?data:[];
+  const dialog=$("leyeAnnouncementsDialog"),pending=leyeAnnRows.filter(a=>a.require_ack&&!a.read_at&&!leyeAnnSeenAuto.has(a.id+"|"+a.version));
+  if(auto&&pending.length&&!document.hidden&&!dialog.open){pending.forEach(a=>leyeAnnSeenAuto.add(a.id+"|"+a.version));dialog.showModal();}
+ }catch(e){if(owner===currentGuardianId){leyeAnnError=leyeAnnT("公告暫時無法讀取，接送功能不受影響。","Announcements temporarily unavailable. Pickup services are unaffected.");}}
+ finally{leyeAnnLoading=false;leyeAnnRender();}
+}
+$("leyeAnnouncementOpen").addEventListener("click",()=>{const dialog=$("leyeAnnouncementsDialog");if(!dialog.open)dialog.showModal();void leyeAnnLoad(false);});
+$("leyeAnnClose").addEventListener("click",()=>$("leyeAnnouncementsDialog").close());
+$("parentLanguage")?.addEventListener("change",()=>setTimeout(leyeAnnRender,0));
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&supabaseUser&&currentGuardianId)void leyeAnnLoad(true);});
+function leyeLateDeadlineHint(){
+ const node=$("leyeLateDeadlineHint");if(!node)return;
+ const late=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Taipei",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date())>="16:30";
+ const next=late?leyeAnnT("已超過16:30通知期限；若未提前通知且實際超過17:05接回，記1點。","The 16:30 deadline has passed. Pickup after 17:05 without timely notice incurs one point."):leyeAnnT("請於16:30前完成晚到通知。若預計超過17:05，請聯繫當班課後老師。","Notify before 16:30. If you expect pickup after 17:05, contact the aftercare teacher.");
+ if(node.textContent!==next)node.textContent=next;
+}
+setInterval(leyeLateDeadlineHint,1000);
 
 main();
 
