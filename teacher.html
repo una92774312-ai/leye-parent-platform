@@ -1384,7 +1384,7 @@
 <div id="leyeDialogTimeWrap"><label for="leyeDialogTime">時間或時段</label><select id="leyeDialogTime"></select></div>
 <div id="leyeDialogDateWrap"><label for="leyeDialogDate">開始日期（老師代辦可選未來 30 天）</label><input id="leyeDialogDate" type="date" onchange="updateLeYeCallTimeField()"/></div>
 <div id="leyeCallTimeWrap" style="display:none"><label for="leyeParentCallTime">家長實際來電／提出需求時間（必填）</label><input id="leyeParentCallTime" type="time" step="60"/><p id="leyeCallTimeHint" style="font-size:12px;color:#647367">請填實際提出需求的時間，不是老師儲存時間。</p></div>
-<div id="leyeAftercareLeaveInfo" style="display:none;font-size:13px;color:#425c4b">正常上課不受影響；課後請假日改為16:00接回。適用原定17:00或18:00接送的孩子。</div><div id="leyeDialogLongLeaveWrap" style="display:none"><label for="leyeDialogLeaveMode">請假方式</label><select id="leyeDialogLeaveMode" onchange="updateLeYeLongLeaveMode()"><option value="single">單日請假</option><option value="multi">連續多日請假</option></select><div id="leyeDialogLeaveEndWrap" style="display:none"><label for="leyeDialogLeaveEnd">請假結束日期</label><input id="leyeDialogLeaveEnd" type="date"/><p style="font-size:12px;color:#647367">最多連續31天；逐日登記，遇到休園日請依園方規則確認。</p></div></div>
+<div id="leyeAftercareLeaveInfo" style="display:none;font-size:13px;color:#425c4b">正常上課不受影響；課後請假日改為16:00接回。適用原定17:00或18:00接送的孩子。</div><div id="leyeDialogLongLeaveWrap" style="display:none"><label for="leyeDialogLeaveMode">請假方式</label><select id="leyeDialogLeaveMode" onchange="updateLeYeLongLeaveMode()"><option value="single">單日請假</option><option value="multi">連續多日請假</option></select><div id="leyeDialogLeaveEndWrap" style="display:none"><label for="leyeDialogLeaveEnd">請假結束日期</label><input id="leyeDialogLeaveEnd" type="date"/><p style="font-size:12px;color:#647367">最多連續31天；逐日登記，遇到休園日請依本園規則確認。</p></div></div>
 <label for="leyeDialogReason">原因／備註（如家長口頭告知）</label>
 <textarea id="leyeDialogReason" maxlength="250" placeholder="請簡短填寫原因或家長確認情況" rows="2"></textarea>
 <div aria-live="polite" id="leyeDialogError" style="color:#a93529;font-size:13px"></div>
@@ -2075,7 +2075,7 @@ function updateLeYeActionFields(){
  const now=leyeTaipeiClock();
  if(type==="phone_late_notice"){timeWrap.style.display="none";dateWrap.style.display="none";document.getElementById("leyeDialogDate").value=leyeTaipeiDay();updateLeYeCallTimeField();document.getElementById("leyeDialogHint").textContent="僅原訂17:00接回。登記實際電話通知時間，避免誤記點；16:30起不算提前通知。";}
  else if(type==="overdue"){timeWrap.style.display="none";dateWrap.style.display="none";document.getElementById("leyeDialogDate").value=leyeTaipeiDay();document.getElementById("leyeDialogHint").textContent="原訂16:00且無臨托的幼兒，16:10起確認尚未接回即可登記；15:30後當日臨托送出即記點。原訂17:00：16:30前無晚到通知且17:05仍未接回才登記。原訂18:00：超過18:05仍未接回，原照顧班負責。同一幼兒每日最多1點。";}
- else if(leyeDialogAction==="proxy")document.getElementById("leyeDialogHint").textContent="紀錄操作老師，托育申請仍須依園方規定審核。";
+ else if(leyeDialogAction==="proxy")document.getElementById("leyeDialogHint").textContent="紀錄操作老師，托育申請仍須依本園規定審核。";
  if(type==="slot"){
    timeWrap.style.display="";
  }else if(type==="early"){
@@ -2103,7 +2103,7 @@ async function openLeYeTeacherAction(childId,action){
   updateLeYeLongLeaveMode();
   document.getElementById("leyeDialogTypeWrap").style.display=action==="proxy"?"":"none";
   document.getElementById("leyeDialogTitle").textContent=action==="slot"?"選擇已接送時段":action==="proxy"?"老師代家長登記":"16:00 未接回安排";
-  document.getElementById("leyeDialogHint").textContent=action==="slot"?"時段開始前5分鐘即可選擇；請確認幼兒實際離園後再儲存。時段供接送核對；跨17:05或18:05時須確認實際接回分鐘。符合逾時規定將記點，但不自動產生或修改費用。":action==="proxy"?"紀錄操作老師，托育申請仍須依園方規定審核。":"先暫列17:00；確認後可改為18:00。未經確認不視為托育核准。";
+  document.getElementById("leyeDialogHint").textContent=action==="slot"?"時段開始前5分鐘即可選擇；請確認幼兒實際離園後再儲存。時段供接送核對；跨17:05或18:05時須確認實際接回分鐘。符合逾時規定將記點，但不自動產生或修改費用。":action==="proxy"?"紀錄操作老師，托育申請仍須依本園規定審核。":"先暫列17:00；確認後可改為18:00。未經確認不視為托育核准。";
   if(directOverdue)document.getElementById("leyeDialogType").value="overdue";
   updateLeYeActionFields();
   if(action==="slot"){
@@ -2201,7 +2201,7 @@ async function saveLeYeTeacherAction(){
       if(!data?.ok)throw Error(data?.error||"未能確認逾時登記");
       if(data.notification==="already_counted"){document.getElementById("leyeTeacherDialog").close();alert("今日已記1點，不重複計點或通知；原課後老師繼續照顧。");await loadTeacherRoster();return;}
       const sent=["sent","already_sent"].includes(data.notification);
-      const txt="已登記逾時（同日1點）\n目前照顧："+data.destination+"\n"+(data.fee==null?"費用依實際臨托及園方核算":"目前應收：NT$ "+data.fee)+"\n"+(sent?"家長 LINE 已通知":data.notification==="test_suppressed"?"測試幼兒：未發送 LINE":"家長 LINE 尚未送出，請由原登記老師重新選擇逾時接送重試（不重複記點）。");
+      const txt="已登記逾時（同日1點）\n目前照顧："+data.destination+"\n"+(data.fee==null?"費用依實際臨托及本園核算":"目前應收：NT$ "+data.fee)+"\n"+(sent?"家長 LINE 已通知":data.notification==="test_suppressed"?"測試幼兒：未發送 LINE":"家長 LINE 尚未送出，請由原登記老師重新選擇逾時接送重試（不重複記點）。");
       if(sent||data.notification==="test_suppressed"){document.getElementById("leyeTeacherDialog").close(); alert(txt);}
       else {errorBox.textContent=txt;alert(txt);}
       await loadTeacherRoster();
