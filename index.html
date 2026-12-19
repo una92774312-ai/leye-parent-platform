@@ -1720,8 +1720,8 @@ html[lang="en"] .todayPickupTimeSub{white-space:normal}
 .leyeAnnClose{border:1px solid #d7ded3;border-radius:10px;background:white;padding:8px 12px;color:#53654e;cursor:pointer}
 .leyeAnnItem{padding:14px 0;border-top:1px solid #e8e5dc}.leyeAnnItem h3{font-size:1rem;margin:6px 0;color:#3d543c;overflow-wrap:anywhere}.leyeAnnMeta{font-size:.76rem;color:#73776a}.leyeAnnCopy{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.75;font-size:.93rem;margin:9px 0}.leyeAnnAck{border:0;background:#78956e;color:white;padding:10px 14px;border-radius:10px;cursor:pointer;width:100%;font-weight:700}.leyeAnnAck:disabled{opacity:.6}.leyeAnnError{font-size:.82rem;color:#a74b38;line-height:1.5}
 </style>
-<section id="leyeAnnouncementBanner" hidden data-parent-i18n-raw aria-label="園方公告"><button id="leyeAnnouncementOpen" type="button"><span aria-hidden="true">📢</span><span style="flex:1;min-width:0"><strong id="leyeAnnouncementLabel">園方公告</strong><small id="leyeAnnouncementSummary">查看最新公告及歷史公告</small></span><span aria-hidden="true">›</span></button></section>
-<dialog id="leyeAnnouncementsDialog" data-parent-i18n-raw aria-labelledby="leyeAnnTitle"><div class="leyeAnnHead"><h2 id="leyeAnnTitle">園方公告</h2><button class="leyeAnnClose" id="leyeAnnClose" type="button">稍後閱讀</button></div><div id="leyeAnnError" class="leyeAnnError" role="status"></div><div id="leyeAnnList"></div></dialog>
+<section id="leyeAnnouncementBanner" hidden data-parent-i18n-raw aria-label="本園公告"><button id="leyeAnnouncementOpen" type="button"><span aria-hidden="true">📢</span><span style="flex:1;min-width:0"><strong id="leyeAnnouncementLabel">本園公告</strong><small id="leyeAnnouncementSummary">查看最新公告及歷史公告</small></span><span aria-hidden="true">›</span></button></section>
+<dialog id="leyeAnnouncementsDialog" data-parent-i18n-raw aria-labelledby="leyeAnnTitle"><div class="leyeAnnHead"><h2 id="leyeAnnTitle">本園公告</h2><button class="leyeAnnClose" id="leyeAnnClose" type="button">稍後閱讀</button></div><div id="leyeAnnError" class="leyeAnnError" role="status"></div><div id="leyeAnnList"></div></dialog>
 
 <!-- 今日接送安排：以已授權幼兒的園方排班/固定托育計畫為準 -->
 <section id="todayPickupPanel" class="todayPickupPanel hidden" aria-label="今日接送時間">
@@ -7257,8 +7257,8 @@ function leyeAnnRender(){
  const banner=$("leyeAnnouncementBanner"),dialog=$("leyeAnnouncementsDialog");
  banner.hidden=!(supabaseUser&&currentGuardianId&&children.length);
  if(banner.hidden){if(dialog.open)dialog.close();return;}
- $("leyeAnnouncementLabel").textContent=leyeAnnT("園方公告","School announcements");
- $("leyeAnnTitle").textContent=leyeAnnT("園方公告","School announcements");
+ $("leyeAnnouncementLabel").textContent=leyeAnnT("本園公告","School announcements");
+ $("leyeAnnTitle").textContent=leyeAnnT("本園公告","School announcements");
  $("leyeAnnClose").textContent=leyeAnnT("稍後閱讀／關閉","Read later / Close");
  const unread=leyeAnnRows.filter(a=>!a.read_at);
  $("leyeAnnouncementSummary").textContent=leyeAnnError?leyeAnnT("公告讀取失敗，點此重試","Could not load announcements. Tap to retry."):leyeAnnLoading?leyeAnnT("讀取公告中…","Loading…"):leyeAnnRows.length?((unread.length?leyeAnnT(unread.length+" 則尚未確認｜",unread.length+" unread · "):"")+leyeAnnTitle(leyeAnnRows[0])):leyeAnnT("目前沒有公告","No announcements");
