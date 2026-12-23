@@ -2497,7 +2497,7 @@ async function refreshLineQuota(){
  try{
  const {data,error}=await supabaseClient.rpc("admin_teacher_line_routes");if(error)throw error;
  routeRows.replaceChildren();
- const groups=[["teacher","教師 A｜原帳號"],["teacher_b","教師 B｜綿羊、蜜蜂、袋鼠、企鵝"],["teacher_c","教師 C｜專任課後、行政"]];
+ const groups=[["teacher","教師 A｜櫻桃、蘋果、白兔、企鵝、其餘行政"],["teacher_b","教師 B｜蝴蝶、綿羊、蜜蜂、袋鼠"],["teacher_c","教師 C｜專任課後、行政"]];
  for(const [key,label] of groups){
  const list=(Array.isArray(data)?data:[]).filter(x=>x.target_channel===key);
  const box=document.createElement("div");box.style.cssText="margin:12px 0;padding:8px;border:1px solid #dce6d9;border-radius:8px";
