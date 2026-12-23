@@ -1530,7 +1530,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
 </div>
 </div>
 <section class="panel" id="lineQuotaPanel" hidden style="display:none;margin:10px 0 16px;border:1px solid #dce6d9">
-<div class="panelTitle">LINE 本月通知額度</div><div id="lineQuotaRows" aria-live="polite" class="helper">尚未讀取</div><button class="btn btnGray" type="button" onclick="refreshLineQuota()">↻ 更新額度紀錄</button><p class="helper">160則預警；180則高用量提醒。資料為後台最近一次查詢紀錄，非即時用量。</p></section>
+<div class="panelTitle">LINE 本月通知額度</div><div id="lineQuotaRows" aria-live="polite" class="helper">尚未讀取</div><button class="btn btnGray" type="button" onclick="refreshLineQuota()">↻ 更新額度紀錄</button><p class="helper">各帳號獨立額度：160則預警、180則高用量提醒。資料為後台最近一次查詢紀錄，非即時用量。</p><details><summary>教師 LINE 分組與好友驗證</summary><div id="lineRouteRows" aria-live="polite" class="helper">尚未讀取</div></details></section>
 <section class="panel" hidden="" id="notificationCenterPanel" style="display:none;margin:10px 0 16px;border:1px solid #dce6d9">
 <div class="panelTitle">🔔 通知紀錄</div>
 <p class="helper">顯示近 14 日教師／行政通知發送紀錄；「已送出」代表 LINE API 接受，不代表收件人已閱讀。家長通知尚未納入這份集中日誌。</p>
@@ -1626,6 +1626,18 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
     尚未載入
   </div>
 <div class="errorBox" id="errorBox"></div>
+<section id="careQuotaFallbackPanel" hidden style="margin:12px 0;padding:13px;border:1px solid #e9b96e;border-radius:12px;background:#fff8e8" aria-labelledby="careQuotaFallbackTitle">
+ <strong id="careQuotaFallbackTitle">⚠️ 教師通知未發送｜需人工交接</strong>
+ <p class="helper" id="careQuotaFallbackStatus" role="status"></p>
+ <div id="careQuotaFallbackRows" style="display:grid;gap:9px"></div>
+ <button type="button" class="btn btnGray" style="margin-top:8px" onclick="refreshCareQuotaFallback()">更新通知狀態</button>
+</section>
+<dialog id="careQuotaFallbackDialog" style="width:min(92vw,560px);max-height:85dvh;box-sizing:border-box;border:1px solid #e9b96e;border-radius:16px;padding:16px;color:#263238;background:#fff;overflow:auto">
+ <strong style="font-size:1.12rem;color:#9b4a18">⚠️ 臨托已核准，教師通知未發送</strong>
+ <p class="helper">教師 LINE 額度受到保留限制，請行政老師協助人工轉傳。複製不代表已傳送。</p>
+ <div id="careQuotaFallbackDialogRows" style="display:grid;gap:10px"></div>
+ <button type="button" class="btn btnGray" style="width:100%;margin-top:12px" onclick="$('careQuotaFallbackDialog').close()">關閉</button>
+</dialog>
 <div class="tabs">
 <button class="tab active" id="tabAll" onclick="setFilter('all')">
       全部
@@ -2471,15 +2483,30 @@ async function refreshLineQuota(){
  if(!panel||!rows)return;
  const allowed=currentStaff?.role==="admin";panel.hidden=!allowed;panel.style.display=allowed?"":"none";rows.replaceChildren();if(!allowed)return;
  rows.textContent="讀取中…";
- try{const {data,error}=await supabaseClient.rpc("admin_line_quota_overview");if(error)throw error;
+ try{const {data,error}=await supabaseClient.rpc("admin_multi_line_quota_overview");if(error)throw error;
  rows.replaceChildren();for(const x of (Array.isArray(data)?data:[])){
  const row=document.createElement("div");row.style.margin="8px 0";
  const label=document.createElement("strong");const levels={normal:"正常",warning:"預警",critical:"警戒",exhausted:"已達上限",unknown:"尚無紀錄"};
- label.textContent=(x.channel==="teacher"?"教師端":"家長端")+"｜"+(x.usage??"—")+" / "+(x.quota??"—")+" 則｜"+(levels[x.level]||"未知");
+ label.textContent=(({teacher:"教師 A｜原班導師",teacher_b:"教師 B｜原班導師",teacher_c:"教師 C｜課後暨行政",parent:"家長端"})[x.channel]||x.channel)+"｜"+(x.usage??"—")+" / "+(x.quota??"—")+" 則｜"+(levels[x.level]||"未知");
  label.style.color=x.level==="critical"||x.level==="exhausted"?"#a62929":x.level==="warning"?"#956000":"";row.append(label);
  if(x.quota>0&&x.usage!=null){const bar=document.createElement("progress");bar.max=x.quota;bar.value=Math.min(x.usage,x.quota);bar.style.cssText="display:block;width:100%;margin:4px 0";row.append(bar);}
  const time=document.createElement("div");time.textContent=x.checked_at?"紀錄時間："+new Date(x.checked_at).toLocaleString("zh-TW",{timeZone:"Asia/Taipei"}):"尚未取得本月用量";row.append(time);rows.append(row);}
  }catch(e){rows.textContent="額度紀錄讀取失敗，請稍後重試。";console.warn(e);}
+ const routeRows=document.getElementById("lineRouteRows");if(!routeRows)return;
+ routeRows.textContent="讀取分組中…";
+ try{
+ const {data,error}=await supabaseClient.rpc("admin_teacher_line_routes");if(error)throw error;
+ routeRows.replaceChildren();
+ const groups=[["teacher","教師 A｜原帳號"],["teacher_b","教師 B｜綿羊、蜜蜂、袋鼠、企鵝"],["teacher_c","教師 C｜專任課後、行政"]];
+ for(const [key,label] of groups){
+ const list=(Array.isArray(data)?data:[]).filter(x=>x.target_channel===key);
+ const box=document.createElement("div");box.style.cssText="margin:12px 0;padding:8px;border:1px solid #dce6d9;border-radius:8px";
+ const h=document.createElement("strong");h.textContent=label+"｜"+list.length+" 人";box.append(h);
+ for(const x of list){const row=document.createElement("div");row.style.margin="5px 0";
+ const status=!x.bound?"尚未綁定教師身分":key==="teacher"?"沿用原帳號":x.active_channel===key?(x.friend_verified?"新帳號使用中":"好友狀態失效，需處理"):x.friend_verified?"好友已驗證，尚未切換":"等待加入新帳號";
+ row.textContent=x.name+"｜"+status;box.append(row);}
+ routeRows.append(box);}
+ }catch(e){routeRows.textContent="分組讀取失敗，請稍後重試。";console.warn(e);}
 }
 
 async function refreshAll(){
@@ -4061,6 +4088,7 @@ async function completePickupRecord(
 
   renderAdminCancelledCare();
   renderRequests();
+  void refreshCareQuotaFallback();
 
 
   $("lastUpdated").textContent =
@@ -5257,6 +5285,118 @@ async function notifyRequestResult(
 ==================================================
 */
 
+// 2026-12-23: 只讀取既有行政限定通知 RPC；不追加 LINE 通知。
+function careQuotaFallbackItems(requestRows, childMap, logRows, today){
+ const active=new Map((requestRows||[]).filter(r=>r.request_type==="temporary"&&r.status==="approved"&&r.request_date===today).map(r=>[String(r.id),r]));
+ const grouped=new Map();
+ for(const log of logRows||[]){
+  const r=active.get(String(log.source_id));
+  if(!r||log.source_type!=="request"||log.notification_type!=="temporary")continue;
+  const code=r.assigned_aftercare_class_code;
+  if(!code||log.event_key!==[r.id,"approved",code,"-"].join("|"))continue;
+  const key=String(r.id)+"|"+String(log.recipient_name||"");
+  // 若同一收件人的現行通知已成功，不再提示人工轉傳。
+  const old=grouped.get(key);
+  if(!old||log.status==="sent"||(old.log.status!=="sent"&&Date.parse(log.created_at)>Date.parse(old.log.created_at)))grouped.set(key,{r,log});
+ }
+ const result=new Map();
+ for(const {r,log} of grouped.values()){
+  if(log.status!=="skipped"||log.error_detail!=="quota_reserved_platform_only")continue;
+  const child=childMap[r.child_id],dest=AFTERCARE_CLASSES[r.assigned_aftercare_class_code]?.name;
+  const morning=CLASS_MAP[child?.morning_class_id]||"";
+  const name=pilotChildShortName(child?.name);
+  const start=String(r.requested_start_time||"").slice(0,5),end=String(r.requested_end_time||"").slice(0,5);
+  if(!name||!morning||!dest||!/^\d{2}:\d{2}$/.test(start)||!/^\d{2}:\d{2}$/.test(end))continue;
+  if(!result.has(r.id))result.set(r.id,{id:r.id, morning, text:name+"臨托至"+dest+start+"-"+end+"（申請已通過）",recipients:[]});
+  const recipient=String(log.recipient_name||"").trim();
+  if(recipient&&!result.get(r.id).recipients.includes(recipient))result.get(r.id).recipients.push(recipient);
+ }
+ return [...result.values()];
+}
+function renderCareQuotaFallbackCards(container,items){
+ container.replaceChildren();
+ for(const item of items){
+  const row=document.createElement("div");row.className="staffRow";
+  const head=document.createElement("strong");
+  head.textContent=item.morning+"｜臨托已核准，請人工交接";
+  row.append(head);
+  const names=[...new Set(item.recipients.map(n=>String(n||"").trim()).filter(Boolean))];
+  if(!names.length){
+   const tip=document.createElement("p");tip.className="helper";
+   tip.textContent="原通知對象姓名未取得，請先更新通知紀錄確認收件人，勿任意轉傳。";
+   row.append(tip);container.append(row);continue;
+  }
+  for(const name of names){
+   const self=name===currentStaff?.display_name;
+   const label=name.endsWith("老師")?name:name+"老師";
+   const card=document.createElement("div");
+   card.style.cssText="margin-top:9px;padding:10px;border:1px solid #e9b96e;border-radius:9px;background:#fffdf7";
+   const target=document.createElement("strong");
+   target.style.cssText="display:block;color:#9b4a18;font-size:1rem;line-height:1.5";
+   target.textContent=self?"原通知對象："+label+"（你本人）":"請行政老師協助傳給："+label;
+   const reason=document.createElement("div");reason.className="helper";
+   reason.textContent=self?"系統原本要通知你；請確認是否需要口頭交接。":"此老師原本應收到 LINE 通知，因額度保留未發送。";
+   const field=document.createElement("textarea");field.readOnly=true;field.rows=3;
+   field.value=label+"您好，"+item.text;field.setAttribute("aria-label","傳給"+label+"的臨托通知");
+   const button=document.createElement("button");button.type="button";button.className="btn btnGreen";
+   button.textContent="複製給"+label+"的通知";button.style.marginTop="6px";
+   const status=document.createElement("div");status.className="helper";status.setAttribute("role","status");
+   button.onclick=async()=>{
+    try{await navigator.clipboard.writeText(field.value);status.textContent=self?"已複製，請核對交接需求。":"已複製，請直接傳給"+label+"。";}
+    catch(e){field.focus();field.select();field.setSelectionRange(0,field.value.length);status.textContent="此瀏覽器無法自動複製，請長按文字框手動複製。";}
+   };
+   card.append(target,reason,field,button,status);row.append(card);
+  }
+  container.append(row);
+ }
+}
+let careQuotaFallbackSeq=0;
+async function readCareQuotaFallback(){
+ if(currentStaff?.role!=="admin")return [];
+ const {data,error}=await supabaseClient.rpc("admin_notification_center",{p_limit:100});
+ if(error||!Array.isArray(data?.items))throw new Error("無法確認教師通知紀錄");
+ if(currentStaff?.role!=="admin")return [];
+ return careQuotaFallbackItems(requests,childrenMap,data.items,getTaiwanDateString());
+}
+async function refreshCareQuotaFallback(){
+ const panel=$("careQuotaFallbackPanel");if(!panel)return;
+ const seq=++careQuotaFallbackSeq;
+ if(currentStaff?.role!=="admin"){panel.hidden=true;$("careQuotaFallbackRows").replaceChildren();return;}
+ try{
+  const items=await readCareQuotaFallback();
+  if(seq!==careQuotaFallbackSeq||currentStaff?.role!=="admin")return;
+  panel.hidden=!items.length;
+  $("careQuotaFallbackStatus").textContent="以下 "+items.length+" 筆今日臨托因 LINE 額度保留未通知教師；請人工轉傳。";
+  renderCareQuotaFallbackCards($("careQuotaFallbackRows"),items);
+ }catch(e){
+  if(seq!==careQuotaFallbackSeq||currentStaff?.role!=="admin")return;
+  panel.hidden=false;$("careQuotaFallbackStatus").textContent="教師通知狀態暫時無法確認，請更新紀錄。";
+  $("careQuotaFallbackRows").replaceChildren();
+ }
+}
+// 觸發器非同步發送；核准後以有限次只讀查核等待實際通知紀錄。
+async function checkNewCareQuotaFallback(requestIds){
+ if(currentStaff?.role!=="admin")return;
+ const ids=new Set(requestIds.map(String));
+ if(!requests.some(r=>ids.has(String(r.id))&&r.request_type==="temporary"&&r.status==="approved"&&r.request_date===getTaiwanDateString()))return;
+ let matched=[];
+ for(const delay of [0,600,1200,1800,2800]){
+  if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
+  if(currentStaff?.role!=="admin")return;
+  try{
+   const items=await readCareQuotaFallback();
+   matched=items.filter(x=>ids.has(String(x.id)));
+   // 不在第一位老師的紀錄出現時中止：同一臨托可能有班導及課後老師。
+  }catch(e){/* 未知不視為額度攔截，留待手動查核 */}
+ }
+ if(matched.length&&currentStaff?.role==="admin"){
+  renderCareQuotaFallbackCards($("careQuotaFallbackDialogRows"),matched);
+  const dlg=$("careQuotaFallbackDialog");
+  if(!dlg.open){if(typeof dlg.showModal==="function")dlg.showModal();else dlg.setAttribute("open","");}
+ }
+ await refreshCareQuotaFallback();
+}
+
 async function finishRequestUpdate(
   requestId,
   statusLabel
@@ -5439,6 +5579,7 @@ async function approveCareRequest(
     requestId,
     "已核准"
   );
+  void checkNewCareQuotaFallback([requestId]);
 
 }
 
@@ -9470,6 +9611,7 @@ async function submitFamilyBatchReview(){
    $("familyBatchRows").innerHTML='<div class="helper">本批處理已結束。請重新讀取清單再操作，避免重複審核。</div>';
    syncFamilyBatchSelection();
    $("familyBatchResult").textContent=output.join("\n")+"\n（LINE 接受通知不等於家長已閱讀。）";
+   if(mode==="review")void checkNewCareQuotaFallback(ids);
  }
 }
 
