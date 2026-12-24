@@ -1028,6 +1028,8 @@
       text-align:center;
     }
 
+    .rosterBadge.pickupPersonChange{background:#fff0d6;color:#875207;overflow-wrap:anywhere;max-width:100%}
+
     .rosterBadge.leave{
       background:#ffe5e5;
       color:#a32929;
@@ -2316,14 +2318,20 @@ function rosterChildHtml(
   const suppressCareBadge=isPriority || pickedUpForBadge(todayStatus,child);
 
   const badges=[];
+  const pickupMarker="｜🔔 接送人異動：";
+  const statusText=String(todayStatus?.status_text||"");
+  const markerAt=statusText.indexOf(pickupMarker);
+  const ordinaryStatusText=markerAt<0?statusText:statusText.slice(0,markerAt);
+  const changedPickupPerson=markerAt<0?"":statusText.slice(markerAt+pickupMarker.length);
   if(isEarly){
-    badges.push(rosterBadgeHtml(todayStatus.status_text||"今日早退","leave"));
+    badges.push(rosterBadgeHtml(ordinaryStatusText||"今日早退","leave"));
   }else if(isAftercareLeave && !pickedUpForBadge(todayStatus,child)){
     badges.push(rosterBadgeHtml("課後請假（16:00接回）","leave"));
   }else if(todayStatus?.status_text && (mode!=="extended" || ["picked_up","leave"].includes(todayStatus.status_code))){
-    if(!isLeave || todayStatus.status_code==="leave")badges.push(rosterBadgeHtml(todayStatus.status_text,todayStatus.status_code==="leave"?"leave":todayStatus.status_code==="picked_up"?"paid":""));
+    if(!isLeave || todayStatus.status_code==="leave")badges.push(rosterBadgeHtml(ordinaryStatusText,todayStatus.status_code==="leave"?"leave":todayStatus.status_code==="picked_up"?"paid":""));
   }
-
+  if(changedPickupPerson && !isLeave && !pickedUpForBadge(todayStatus,child))
+    badges.push(rosterBadgeHtml("🔔 接送人異動："+changedPickupPerson,"pickupPersonChange"));
 
   if(isLeave && todayStatus?.status_code!=="leave"){
     badges.push(
@@ -2463,7 +2471,7 @@ function rosterChildHtml(
       pickupControl+=leyeTeacherActionButton(childKey,"late18","調整17:00／18:00",true);
       pickupControl+=leyeTeacherActionButton(childKey,"slot","選擇已接送時段");
     }
-    const alreadyPoint=String(todayStatus?.status_text||"").includes("逾時已記點");
+    const alreadyPoint=ordinaryStatusText.includes("逾時已記點");
     const original1600=String(todayStatus?.original_pickup_time||"").slice(0,5)==="16:00";
     if(mode==="morning" && !pickedUp && !isLeave && original1600 && !isAftercareLeave){
       if(alreadyPoint){
@@ -3487,7 +3495,7 @@ function makeStudentItem(
     const slotState=leyeTodayChildStatus(item?.child_id);
     badge.textContent = slotState?.status_code==="picked_up"
       ? "已接送"
-      : requestTypeLabel(pickupType);
+      : item?.pickup_person_changed===true ? "接送人異動" : requestTypeLabel(pickupType);
   }
 
   top.appendChild(left);
@@ -3566,17 +3574,14 @@ function makeStudentItem(
       rows.push(`${expectedLabel}：${formatClock(item.expected_arrival_time)}`);
     }
 
-    if(item?.pickup_person){
-      rows.push(
-        `接送者：已登記（請依現場接送規定核對）`
-      );
+    if(item?.pickup_person_changed===true && item?.pickup_person){
+      rows.push("🔔 接送人異動："+String(item.pickup_person).replace(/[\u0000-\u001f\u007f-\u009f]/g," ").trim().slice(0,50));
+      rows.push("請依現場接送規定核對。");
+    }else if(item?.pickup_person){
+      rows.push("接送者：已登記（請依現場接送規定核對）");
     }
-
-    if(item?.notice_reason){
-      rows.push(
-        `原因：${item.notice_reason}`
-      );
-    }
+    const baseReason=item?.pickup_person_changed===true?item?.notice_reason_original:item?.notice_reason;
+    if(baseReason)rows.push(`原因：${baseReason}`);
 
     if(item?.actual_pickup_at){
       rows.push(
