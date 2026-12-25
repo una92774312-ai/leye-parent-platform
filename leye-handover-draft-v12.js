@@ -424,6 +424,23 @@ return {matrixToRows,preview}
 (function(root){'use strict';
 const by=id=>document.getElementById(id),host=()=>by('leyeHandoverMount');
 let panel=null,generation=0,busy=false;
+// Verified official PDF snapshot. Term administration dates and actual classes are distinct.
+// Do not guess dates for future/unpublished years or alter vacation service dates.
+const officialTerms=Object.freeze({
+ '115-1':Object.freeze({start:'2026-08-31',end:'2027-01-20'}),
+ '115-2':Object.freeze({start:'2027-02-11',end:'2027-06-30'})
+});
+function applyOfficial(){
+ const stat=by('leyeHandoverStatus'), selected=by('leyeHandoverOfficialTerm').value;
+ if(busy){stat.textContent='正在載入參考名冊，請稍候。';return}
+ if(panel?.controller.state().dirty){stat.textContent='請先儲存或放棄未存異動，再帶入官方日期。';return}
+ if(!Object.hasOwn(officialTerms,selected)){stat.textContent='請選擇已核對的官方學期；其他年度可手動填寫。';return}
+ const period=officialTerms[selected];
+ by('leyeHandoverStart').value=period.start;
+ by('leyeHandoverEnd').value=period.end;
+ stat.textContent='已帶入 '+period.start+' ～ '+period.end+'；可依園所調整後，再按「載入園務參考名冊」。現有草稿、寒暑假服務日及正式營運皆未變更。';
+}
+
 function clear(){generation++;busy=false;panel?.invalidate();panel=null;host()?.replaceChildren();if(by('leyeHandoverLoad'))by('leyeHandoverLoad').disabled=false}
 function hide(){clear();by('leyeHandoverPanel').hidden=true;by('leyeHandoverLink').hidden=true}
 function show(){clear();by('leyeHandoverPanel').hidden=false;by('leyeHandoverLink').hidden=false;if(location.hash==='#leyeHandoverPanel')by('leyeHandoverPanel').open=true}
@@ -447,5 +464,6 @@ async function open(){
 }
 root.LeyeHandoverMount={show,hide};
 by('leyeHandoverLoad').addEventListener('click',open);
+by('leyeHandoverApplyOfficial').addEventListener('click',applyOfficial);
 if(supabaseClient.auth?.onAuthStateChange)supabaseClient.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT'){hide();by('leyeHandoverStatus').textContent='已登出。'}if(event==='SIGNED_IN'&&panel){hide();by('leyeHandoverStatus').textContent='登入狀態已變更，請重新驗證。'}});
 })(globalThis);
