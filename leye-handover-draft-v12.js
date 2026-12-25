@@ -1,0 +1,451 @@
+// Draft only, no publishing. Independent of vacation panel.
+// Pure candidate preflight. Never writes, authenticates, or publishes.
+(function(root,f){const x=f();if(typeof module==='object'&&module.exports)module.exports=x;else root.LeyeRegistryPlanner=x})(globalThis,function(){
+'use strict';
+const day=86400000, own=(o,k)=>Object.prototype.hasOwnProperty.call(o||{},k);
+const str=v=>typeof v==='string'?v.trim():'', obj=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
+const date=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
+const tick=d=>Date.parse(d+'T00:00:00Z'), iso=n=>new Date(n).toISOString().slice(0,10), wd=d=>(new Date(tick(d)).getUTCDay()+6)%7+1;
+const mins=v=>typeof v==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(v)?Number(v.slice(0,2))*60+Number(v.slice(3)):NaN;
+const key=(...x)=>JSON.stringify(x), clone=v=>JSON.parse(JSON.stringify(v)), goodId=v=>typeof v==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(v);
+const types=['morning','aftercare'], modes=['regular','vacation'];
+const duty=['morning','aftercare','vacation_day','vacation_aftercare'];
+const norm=v=>str(v).normalize('NFKC').toLocaleLowerCase('zh-TW');
+const kinds=(c)=>c.kind==='morning'?['幼幼','混齡']:['toddler','mixed'];
+function blank(start,end){return {schema:1,start,end,classes:[],people:[],shifts:[],exceptions:[],rotations:[],rotationExceptions:[],closed:[]}}
+function inspect(plan,source){
+ const issues=[],warnings=[],tasks=[],shifts=[],rotations=[],history=[];
+ const err=(code,label)=>{if(issues.length<500)issues.push({code,label})},warn=(code,label)=>{if(warnings.length<500)warnings.push({code,label})},task=(code,label)=>tasks.push({code,label});
+ const result=(classes=[],people=[])=>({issues,warnings,tasks,classes,people,shifts,rotations,history,readyForReview:issues.length===0,canPublish:false});
+ if(!obj(plan)||plan.schema!==1||!obj(source)||!date(plan.start)||!date(plan.end)||plan.end<plan.start||tick(plan.end)-tick(plan.start)>365*day||
+ !['classes','people','shifts','exceptions','rotations','rotationExceptions','closed'].every(k=>Array.isArray(plan[k])&&plan[k].length<=500)||
+ !['classes','people','occupied','rotationEligible'].every(k=>Array.isArray(source[k]))){err('INVALID_INPUT','日期、草稿或來源名冊格式錯誤；單次最多366日');return result()}
+ const items=['classes','people','shifts','exceptions','rotations','rotationExceptions'];
+ if(!items.every(k=>plan[k].every(obj))||!['classes','people','occupied','rotationEligible'].every(k=>source[k].every(obj))){err('INVALID_ROW','草稿或來源有不完整項目');return result()}
+ const roomMap=new Map(), personMap=new Map();
+ for(const c of source.classes){if(!goodId(c.id)||!types.includes(c.kind)||roomMap.has(key(c.kind,c.id))||!str(c.name)||typeof c.active!=='boolean'){err('BAD_SOURCE_CLASS','班級原始資料有錯');continue}roomMap.set(key(c.kind,c.id),clone(c))}
+ for(const p of source.people){if(!goodId(p.id)||personMap.has(p.id)||!str(p.name)||!['staff','external'].includes(p.kind)||typeof p.active!=='boolean'){err('BAD_SOURCE_PERSON','人員原始資料有錯');continue}personMap.set(p.id,clone(p))}
+ const changed=new Set(), disabled=[];
+ for(const c of plan.classes){
+  const k=key(c.kind,c.id), old=roomMap.get(k), label=str(c.name)||old?.name||c.id;
+  if(!types.includes(c.kind)||!goodId(c.id)||changed.has(k)||!['add','edit','retire','merge'].includes(c.action)||!str(c.reason)||str(c.reason).length>500){err('INVALID_CLASS_CHANGE','班級異動需唯一識別、操作類型與原因');continue}changed.add(k);
+  if(c.action==='add'&&(old||!c.id.startsWith('new-'))||c.action!=='add'&&(!old||!old.active)){err('CLASS_STATE',label+'：新增代碼或現有班級狀態不正確');continue}
+  if(['retire','merge'].includes(c.action)){roomMap.set(k,{...old,active:false});disabled.push(c);history.push({kind:c.kind,id:c.id,before:clone(old),after:clone(roomMap.get(k)),effective:plan.start});continue;}
+  const next={...old,...clone(c),active:true,name:str(c.name)};delete next.reason;delete next.action;
+  if(!next.name||next.name.length>60||!kinds(next).includes(next.type)||!/^\d{0,8}$/.test(next.extension||'')){err('CLASS_FIELDS',label+'：名稱、類型、分機不正確');continue;}
+  if(old&&old.type!==next.type){err('CLASS_TYPE_IMMUTABLE',label+'：種類變更必須新增班級後搬遷');continue;}
+  if(c.kind==='aftercare'){
+   if(next.type==='mixed'&&!['17:00','18:00'].includes(next.endTime)||next.type==='toddler'&&next.endTime!==null||![1,2].includes(next.slots)||!Number.isInteger(next.order)||next.order<0||!Array.isArray(next.aliases)||next.aliases.some(a=>!str(a)||str(a).length>60)||next.aliases.length>12||!goodId(next.route)){err('CARE_FIELDS',label+'：接回時段、欄位、排序、別名或延托目的班不正確');continue;}
+   if(old&&old.endTime!==next.endTime){err('CARE_TIME_IMMUTABLE',label+'：接回時段變更須建立新班');continue;}
+   if(old&&old.name!==next.name&&!next.aliases.some(a=>norm(a)===norm(old.name)))next.aliases.push(old.name);
+   next.aliases=[...new Map(next.aliases.map(a=>[norm(a),str(a)])).values()];
+   if(next.aliases.length>12)err('ALIAS_LIMIT',label+'：含原班名的別名數超過12');
+   if(old&&next.slots<old.slots){
+    const dep=source.dependencies?.[k];if(source.date!==plan.start||!dep||dep.verified!==true||!Number.isSafeInteger(dep.slot2)||dep.slot2<0)err('SLOT_DEP_UNKNOWN',label+'：尚未核對第二欄排班');
+    else if(dep.slot2>0)err('SLOT_DEP',label+'：第二欄仍有 '+dep.slot2+' 筆現行／未來排班');
+    task('SLOT_REDUCTION',label+'：縮減正式教師欄位，需核對普通與假期排班');
+   }
+  }
+  roomMap.set(k,next);history.push({kind:c.kind,id:c.id,before:old?clone(old):null,after:clone(next),effective:plan.start});
+ }
+ const rooms=[...roomMap.values()], nameIndex=new Map();
+ for(const c of rooms.filter(x=>x.active)){
+  for(const a of [c.name,...(c.kind==='aftercare'&&Array.isArray(c.aliases)?c.aliases:[])]){
+   if(!str(a))continue;const k=key(c.kind,norm(a));if(nameIndex.has(k)&&nameIndex.get(k)!==c.id)err('CLASS_ALIAS_CONFLICT',c.name+'：班名／Excel別名重複（'+a+'）');else nameIndex.set(k,c.id);
+  }
+  if(c.kind==='aftercare'){
+   const target=roomMap.get(key('aftercare',c.route));
+   if(!target?.active||target.type!==c.type||c.type==='mixed'&&target.endTime!=='18:00')err('ROUTE_INVALID',c.name+'：延托目的班未啟用、類型不同或非18點班');
+  }
+ }
+ for(const c of disabled){
+  const old=source.classes.find(x=>x.kind===c.kind&&x.id===c.id), dep=source.dependencies?.[key(c.kind,c.id)];
+  if(c.action==='merge'){const target=roomMap.get(key(c.kind,c.target));if(!target?.active||target.id===c.id||target.type!==old.type||(c.kind==='aftercare'&&target.endTime!==old.endTime))err('MERGE_TARGET',old.name+'：合併目的班須為不同且同類型／時段的啟用班');}
+  if(source.date!==plan.start||!dep||dep.verified!==true||!obj(dep.counts)||!Object.keys(dep.counts).length||Object.values(dep.counts).some(n=>!Number.isSafeInteger(n)||n<0))err('DEPS_UNKNOWN',old.name+'：未取得指定生效日的完整依賴檢查');
+  else for(const [type,n] of Object.entries(dep.counts))if(n>0){err('LIVE_DEPENDENCY',old.name+'：'+type+' 尚有 '+n+' 筆');task('MIGRATE_DEP',old.name+'：處理 '+type+'，保留歷史後重新檢查')}
+  task('RETIRE_CLASS',old.name+'：'+(c.action==='merge'?'先搬遷至指定班級再停用':'停用前清除現行及未來依賴')+'；不刪歷史、不重用原代碼');
+ }
+ const personChanged=new Set();
+ for(const p of plan.people){
+  const old=personMap.get(p.id);
+  if(!goodId(p.id)||personChanged.has(p.id)||!['add','edit','retire'].includes(p.action)||!str(p.reason)||str(p.reason).length>500){err('PERSON_CHANGE','支援異動格式或原因錯誤');continue}personChanged.add(p.id);
+  if(p.action==='add'){
+   if(old||!p.id.startsWith('ext-')||!str(p.name)||str(p.name).length>60){err('EXTERNAL_NEW','外部支援須使用新獨立識別碼及姓名');continue;}
+   personMap.set(p.id,{id:p.id,name:str(p.name),kind:'external',active:true,login:false});task('EXTERNAL_ADD',p.name+'：僅建立排班識別，不產生帳號／資料權限');
+  }else if(!old||old.kind!=='external'||!old.active){err('EXTERNAL_ONLY','教師身分異動請使用人員生命週期，這裡僅管理外部支援');}
+  else if(p.action==='edit'){if(!str(p.name)||str(p.name).length>60){err('EXTERNAL_NAME','外部支援姓名錯誤');continue}personMap.set(p.id,{...old,name:str(p.name)});}
+  else {personMap.set(p.id,{...old,active:false});const n=source.externalDependencies?.[p.id];if(source.date!==plan.start||!Number.isSafeInteger(n)||n<0)err('EXTERNAL_DEPS_UNKNOWN',old.name+'：尚未核對未來既有支援班表');else if(n>0)err('EXTERNAL_DEPS',old.name+'：仍有 '+n+' 筆未來支援排班，須先撤換');task('EXTERNAL_RETIRE',old.name+'：停止未來排班、保留原紀錄');}
+ }
+ // Explicit dates; weekends may be deliberately chosen, closures never scheduled.
+ const closed=new Set();
+ for(const d of plan.closed){if(!date(d)||d<plan.start||d>plan.end||closed.has(d))err('CLOSED_DATE','停止服務日期錯誤或重複');else closed.add(d)}
+ const dates=[];for(let t=tick(plan.start);t<=tick(plan.end);t+=day)dates.push(iso(t));
+ const dayset=new Set(dates);
+ if(source.modeVerified===true)for(const d of dates)if(source.modeByDate?.[d]==='closed')closed.add(d);
+ if(source.modeVerified!==true||!obj(source.modeByDate)||dates.some(d=>!['regular','vacation','closed'].includes(source.modeByDate[d])))err('MODE_CALENDAR_UNVERIFIED','尚未核對逐日一般學期／寒暑假／休園模式');
+ const dayRange=r=>date(r.from)&&date(r.to)&&r.from>=plan.start&&r.to<=plan.end&&r.from<=r.to;
+ const validDays=v=>Array.isArray(v)&&v.length>0&&v.every(d=>Number.isInteger(d)&&d>=1&&d<=7)&&new Set(v).size===v.length;
+ const activePerson=id=>personMap.get(id)?.active===true;
+ const scheduled=new Map();
+ function checkShift(r,d){
+  const room=roomMap.get(key(r.kind,r.classId)), p=personMap.get(r.personId), start=mins(r.start),end=mins(r.end), label=d+' '+(p?.name||r.personId);
+  if(!room?.active||!p?.active||!duty.includes(r.duty)||closed.has(d)){err('SHIFT_TARGET',label+'：班級、人員、服務模式或休園日不合格');return false;}
+  const isCare=['aftercare','vacation_aftercare'].includes(r.duty);
+  const expectedMode=r.duty.startsWith('vacation_')?'vacation':'regular';
+  if(source.modeByDate?.[d]!==expectedMode){err('SHIFT_MODE',label+'：日期服務模式與班表區段不一致');return false;}
+  const morningBounds=r.duty==='morning'?[mins(source.regularMorning?.start),mins(source.regularMorning?.end)]:[480,960];
+  if(r.duty==='morning'&&(!morningBounds.every(Number.isFinite)||morningBounds[0]>=morningBounds[1])){err('SERVICE_WINDOW_UNKNOWN',label+'：一般學期上午支援時段須先由行政核對服務時間');return false;}
+  if(r.duty==='morning'&&r.kind!=='morning'||r.duty==='aftercare'&&r.kind!=='aftercare'||r.duty==='vacation_day'&&r.kind!=='morning'||r.duty==='vacation_aftercare'&&r.kind!=='aftercare'){err('SHIFT_KIND',label+'：班級種類與工作區段不相容');return false;}
+  if(!Number.isFinite(start)||!Number.isFinite(end)||start>=end||(isCare&&(start<960||end>1080))||(!isCare&&(start<morningBounds[0]||end>morningBounds[1]))||(isCare&&room.endTime&&end>mins(room.endTime))){err('SHIFT_TIME',label+'：支援時段須符合已核對的一般服務時段或假期08–16／16–17或18');return false;}
+  if(!['support','formal'].includes(r.position)||r.position==='formal'&&(p.kind!=='staff'||!isCare||!Number.isInteger(r.slot)||r.slot<1||r.slot>room.slots)||r.position==='support'&&r.slot!==null){err('SHIFT_SLOT',label+'：支援不可借用正式教師欄位');return false;}
+  if(r.position==='formal'&&!['admin','class_teacher','aftercare_teacher'].includes(p.role)){err('SHIFT_ROLE',label+'：職務無法安排正式課後班');return false;}
+  if(shifts.length>=12000){if(!issues.some(x=>x.code==='SHIFT_LIMIT'))err('SHIFT_LIMIT','班表展開超過12,000筆，請縮短規劃期間或分組。');return false;}const row={...r,date:d,fromMin:start,toMin:end};shifts.push(row);return true;
+ }
+ for(const r of plan.shifts){
+  if(!goodId(r.id)||scheduled.has(r.id)||!dayRange(r)||!validDays(r.days)||!obj(r)||!str(r.reason)||str(r.reason).length>500){err('SHIFT_RULE','重複班表識別碼、日期、星期或原因錯誤');continue;}scheduled.set(r.id,r);
+  // Validate even if recurrence hits no service days.
+  const applicable=dates.filter(d=>d>=r.from&&d<=r.to&&r.days.includes(wd(d))&&!closed.has(d));if(!applicable.length)err('SHIFT_EMPTY',r.id+'：指定期間沒有服務日');
+ }
+ const ex=new Map();
+ for(const e of plan.exceptions){const r=scheduled.get(e.ruleId),k=key(e.ruleId,e.date);
+  if(!r||!dayset.has(e.date)||e.date<r.from||e.date>r.to||!r.days.includes(wd(e.date))||closed.has(e.date)||ex.has(k)||!['cancel','replace'].includes(e.action)||!str(e.reason)||str(e.reason).length>500||e.action==='replace'&&!activePerson(e.personId)){err('SHIFT_EXCEPTION','單日取消／代班錯誤、重複或原班表不存在');continue}ex.set(k,e);
+ }
+ for(const r of scheduled.values())for(const d of dates){
+  if(d<r.from||d>r.to||!r.days.includes(wd(d))||closed.has(d))continue;
+  const e=ex.get(key(r.id,d));if(e?.action==='cancel')continue;checkShift(e?.action==='replace'?{...r,personId:e.personId}:r,d);
+ }
+ // Existing occupied shifts supplied by server must be complete, never guessed from names.
+ if(source.date!==plan.start||source.end!==plan.end||source.scheduleVerified!==true)err('SCHEDULE_UNVERIFIED','尚未取得同一期間的既有排班、支援及假期班表檢查');
+ const checks=[...shifts];
+ for(const r of source.occupied){if(!dayset.has(r.date))continue;if(closed.has(r.date))err('CLOSED_EXISTING_SHIFT',r.date+'：休園日仍有既有排班，須另處理');const a=mins(r.start),b=mins(r.end);if(!activePerson(r.personId)||!roomMap.get(key(r.kind,r.classId))?.active||!Number.isFinite(a)||!Number.isFinite(b)||a>=b||!duty.includes(r.duty)||!['formal','support'].includes(r.position)||r.position==='formal'&&(!Number.isInteger(r.slot)||r.slot<1||r.slot>(roomMap.get(key(r.kind,r.classId))?.slots||0))){err('SOURCE_SHIFT_UNKNOWN','既有區段有未辨識人員、班級或時段／欄位，需先核對');continue;}checks.push({...r,fromMin:a,toMin:b,existing:true});}
+ const byPerson=new Map(),bySlot=new Map();
+ function conflicts(map,k,r,code,label){const all=map.get(k)||[];for(const x of all)if(r.fromMin<x.toMin&&x.fromMin<r.toMin&&!(x.existing&&r.existing))err(code,r.date+' '+label);all.push(r);map.set(k,all);}
+ for(const r of checks){conflicts(byPerson,key(r.date,r.personId),r,'PERSON_OVERLAP',(personMap.get(r.personId)?.name||r.personId)+' 同時有重疊排班');if(r.position==='formal')conflicts(bySlot,key(r.date,r.kind,r.classId,r.slot),r,'SLOT_OVERLAP',(roomMap.get(key(r.kind,r.classId))?.name||r.classId)+' 正式欄位 '+r.slot+' 重複');}
+ // Rotation is notification duty, not a new permission or physical shift.
+ const eligible=new Set(source.rotationEligible.map(r=>key(r.classId,r.personId)));
+ const rotRules=new Map(),rotEx=new Map(),rotDates=new Set(),rotPeople=new Set();
+ for(const r of plan.rotations){
+  if(!goodId(r.id)||rotRules.has(r.id)||!dayRange(r)||!date(r.anchor)||wd(r.anchor)!==1||r.anchor>r.from||!validDays(r.days)||!Array.isArray(r.cycle)||!r.cycle.length||new Set(r.cycle).size!==r.cycle.length||!roomMap.get(key('morning',r.classId))?.active||!str(r.reason)||str(r.reason).length>500||r.cycle.some(p=>!activePerson(p)||personMap.get(p)?.kind!=='staff'||personMap.get(p)?.role!=='class_teacher'||!eligible.has(key(r.classId,p)))){err('ROTATION_RULE','輪值須由已核對該班導師依固定順序、日期及週一作為起算日');continue;}rotRules.set(r.id,r);
+ }
+ for(const e of plan.rotationExceptions){
+  const r=rotRules.get(e.ruleId),k=key(e.ruleId,e.date);
+  if(!r||!dayset.has(e.date)||e.date<r.from||e.date>r.to||!r.days.includes(wd(e.date))||closed.has(e.date)||rotEx.has(k)||!activePerson(e.personId)||personMap.get(e.personId)?.role!=='class_teacher'||!eligible.has(key(r.classId,e.personId))||!str(e.reason)||str(e.reason).length>500){err('ROTATION_EXCEPTION','輪值臨時代班必須是該班已核對在職教師');continue;}rotEx.set(k,e);
+ }
+ for(const r of rotRules.values())for(const d of dates){if(d<r.from||d>r.to||!r.days.includes(wd(d))||closed.has(d))continue;if(source.modeByDate?.[d]!=='regular'){err('ROTATION_MODE',d+'：班導輪值僅適用一般學期，假期需專用班表');continue;}const p=rotEx.get(key(r.id,d))?.personId||r.cycle[Math.floor((tick(d)-tick(r.anchor))/(7*day))%r.cycle.length];const k=key(d,r.classId),pk=key(d,p);
+  if(rotDates.has(k))err('ROTATION_DUP',d+'：同班輪值有兩個責任人');
+  if(rotPeople.has(pk))err('ROTATION_MULTI_CLASS',d+'：同一人輪值多班，須人工確認安排');
+  if(rotations.length>=12000){if(!issues.some(x=>x.code==='ROTATION_LIMIT'))err('ROTATION_LIMIT','輪值展開超過12,000筆，請縮短期間；');continue;}rotDates.add(k);rotPeople.add(pk);rotations.push({date:d,classId:r.classId,personId:p,ruleId:r.id});
+ }
+ if(plan.rotations.length&&source.rotationVerified!==true)err('ROTATION_UNVERIFIED','尚未核對現行每週輪值與日期代班');
+ if(source.vacationVerified!==true||typeof source.vacationOverlap!=='boolean')err('VACATION_UNVERIFIED','尚未核對 Dot 已發布假期服務日期／班表；不可直接生效');
+ if(source.vacationOverlap===true)err('VACATION_OVERLAP','異動期間碰到已發布寒暑假基準，需要透過共同營運異動重新驗證');
+ if(!plan.classes.length&&!plan.people.length&&!plan.shifts.length&&!plan.rotations.length)warn('EMPTY_DRAFT','目前沒有規劃異動');
+ return result(rooms,[...personMap.values()]);
+}
+return {blank,inspect,key};
+});
+
+// Candidate panel: mount in admin settings only after a trusted source adapter is provided.
+// No direct network, credentials, publication or LINE implementation in this file.
+(function(root){'use strict';
+const C=root.LeyeRegistryPlanner;
+function mount(container,{source,plan,api=null,testOnly=false,embedded=false,onChange=null}){
+ if(!C||!container||!source||!plan)throw Error('REGISTRY_PANEL_CONFIG');
+ let model=JSON.parse(JSON.stringify(plan)),result=null,dirty=false,busy=false,record=null,editing=null;
+ const h=(tag,text)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el;};
+ const button=(label,fn)=>{const b=h('button',label);b.type='button';b.onclick=fn;return b;};
+ const section=(title)=>{const x=h('section');x.append(h('h3',title));container.append(x);return x;};
+ const status=h('p',testOnly?'虛構資料測試・不連正式平台':'草稿模式・尚未開放正式生效');status.setAttribute('role','status');
+ container.replaceChildren(h('h2','班級與支援輪值規劃'),status);
+ const period=section('生效期間'), fields=new Map();
+ function field(parent,id,label,type='text',value='',options=[]){
+  const w=h('label',label), el=h(type==='select'?'select':type==='textarea'?'textarea':'input');
+  if(type!=='select'&&type!=='textarea')el.type=type;
+  if(type==='select')for(const [v,t] of options){const op=h('option',t);op.value=v;el.append(op);}
+  el.setAttribute('aria-label',label);el.value=value??'';w.append(el);parent.append(w);fields.set(id,el);return el;
+ }
+ const start=field(period,'start','開始日期','date',model.start),end=field(period,'end','結束日期','date',model.end);
+ const editor=section('新增或修改草稿項目'), type=field(editor,'type','異動種類','select','classes',[['classes','一般班級／課後班'],['people','外部支援人員'],['shifts','固定／分時支援及正式課後排班'],['exceptions','單日取消或代班'],['rotations','每週班導輪值'],['rotationExceptions','單日輪值代班'],['closed','停止服務日']]);
+ const dynamic=h('div');editor.append(dynamic);
+ const list=section('本次草稿'),out=section('生效前檢查'), store=section('草稿保存');
+ if(embedded){store.hidden=true;start.disabled=true;end.disabled=true}
+ const details=h('div');list.append(details);
+ const report=h('div');out.append(report);
+ const loadId=field(store,'loadId','已儲存草稿','select','',[['','請先更新草稿清單']]);
+ function chooseDraft(row){let o=[...loadId.children].find(x=>x.value===row.id);if(!o){o=h('option',row.plan?.start+' ～ '+row.plan?.end+'｜R'+row.revision);o.value=row.id;loadId.append(o);}loadId.value=row.id;}
+ const cancelReason=field(store,'cancelReason','取消原因','text','');
+ const text=id=>String(fields.get(id)?.value??'').trim();
+ const val=(id,v)=>{if(fields.has(id))fields.get(id).value=v??''};
+ const addChoice=(items)=>[['','請選擇'],...items];
+ const inspect=()=>C.inspect(model,source);
+ const fresh=()=>{dirty=true;report.replaceChildren(h('p','草稿已修改，請重新執行預檢。'));renderList();if(embedded&&typeof onChange==='function')onChange(JSON.parse(JSON.stringify(model)));};
+ const readDate=()=>{model.start=start.value;model.end=end.value;fresh();};
+ start.onchange=readDate;end.onchange=readDate;
+ const activeRooms=()=>inspect().classes.filter(c=>c.active);
+ const activePeople=()=>inspect().people.filter(p=>p.active);
+ const id=prefix=>prefix+(root.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10));
+ function optionsRooms(kind){return addChoice(activeRooms().filter(c=>c.kind===kind).map(c=>[c.id,c.name+'｜'+c.id]));}
+ function optionsPeople(){return addChoice(activePeople().map(p=>[p.id,p.name+'｜'+(p.kind==='external'?'外部支援':'在職教師')+'｜'+p.id]));}
+ function days(el){return String(el).split(',').filter(x=>x.trim()).map(Number)}
+ const names={classes:'班級異動',people:'外部支援',shifts:'排班規則',exceptions:'單日班表代班',rotations:'每週輪值',rotationExceptions:'單日輪值代班',closed:'停止服務日'};
+ function form(prefill=null){
+  dynamic.replaceChildren();const k=type.value;const f=(a,b,c,d,e)=>field(dynamic,a,b,c,d,e);
+  const v=(k,d='')=>prefill?.[k]??d;
+  if(k==='classes'){
+   const kind=f('kind','班級類別','select',v('kind','morning'),[['morning','一般班級'],['aftercare','課後班']]);
+   const action=f('action','操作','select',v('action','add'),[['add','新增'],['edit','修改'],['retire','停用'],['merge','合併（待搬遷）']]);
+   const controls=h('div');dynamic.append(controls);
+   function classFields(fill){
+    controls.replaceChildren();const g=(a,b,c,d,e)=>field(controls,a,b,c,d,e);
+    const ck=kind.value,act=action.value,existing=source.classes.filter(c=>c.kind===ck&&c.active);
+    let target=null;
+    if(act!=='add')target=g('classId','原班級','select',fill?.id||'',addChoice(existing.map(c=>[c.id,c.name+'｜'+c.id])));
+    const old=fill||existing.find(c=>c.id===target?.value)||null;
+    if(act==='merge')g('target','遷入班級','select',old?.target||'',optionsRooms(ck));
+    if(act==='add'||act==='edit'){
+     g('name','班名','text',old?.name||'');g('classType','班級種類','select',old?.type||(ck==='morning'?'混齡':'mixed'),ck==='morning'?[['混齡','混齡'],['幼幼','幼幼']]:[['mixed','混齡'],['toddler','幼幼']]);g('extension','分機','text',old?.extension||'');
+     if(ck==='morning')g('english','英文班名','text',old?.english||'');
+     else {g('endTime','接回時間','select',old?.endTime||'18:00',[['17:00','17:00'],['18:00','18:00'],['','幼幼依安排']]);g('slots','正式教師欄數','select',String(old?.slots||2),[['1','1'],['2','2']]);g('order','顯示排序','number',old?.order??10);g('aliases','Excel別名（逗號分隔）','text',(old?.aliases||[]).join(','));g('route','延托目的班','select',old?.route===old?.id&&old?.id?'SELF':old?.route||'', [['SELF','本班'],...optionsRooms('aftercare')]);}
+    }
+    if(target)target.onchange=()=>{const row=existing.find(c=>c.id===target.value);classFields(row||null)};
+   }
+   classFields(prefill);kind.onchange=()=>classFields(null);action.onchange=()=>classFields(null);
+  }else if(k==='people'){
+   const a=f('action','操作','select',v('action','add'),[['add','新增外部支援'],['edit','改名'],['retire','停止支援']]);const g=h('div');dynamic.append(g);
+   function refresh(p){g.replaceChildren();if(a.value!=='add')field(g,'personId','原支援人員','select',p?.id||'',addChoice(source.people.filter(p=>p.kind==='external'&&p.active).map(p=>[p.id,p.name+'｜'+p.id])));if(a.value!=='retire')field(g,'name','人員姓名','text',p?.name||'');}
+   refresh(prefill);a.onchange=()=>refresh(null); 
+  }else if(k==='shifts'){
+   const d=f('duty','服務區段','select',v('duty','morning'),[['morning','一般學期上午支援'],['aftercare','一般學期課後'],['vacation_day','寒暑假托育 08–16'],['vacation_aftercare','寒暑假課後']]); 
+   const cls=f('classId','班級','select',v('classId'),optionsRooms(['aftercare','vacation_aftercare'].includes(d.value)?'aftercare':'morning'));
+   d.onchange=()=>{cls.replaceChildren();for(const [a,b] of optionsRooms(['aftercare','vacation_aftercare'].includes(d.value)?'aftercare':'morning')){const o=h('option',b);o.value=a;cls.append(o)}val('timeStart',d.value.includes('aftercare')?'16:00':'08:00');val('timeEnd',d.value.includes('aftercare')?'18:00':'16:00')};
+   f('personId','排班人員','select',v('personId'),optionsPeople());f('position','欄位','select',v('position','support'),[['support','支援'],['formal','正式課後教師']]);f('slot','正式欄位（支援不使用）','select',String(v('slot',1)),[['1','第1欄'],['2','第2欄']]);
+   f('from','起日','date',v('from',model.start));f('to','迄日','date',v('to',model.end));f('days','星期（1一、2二…7日，以逗號分隔）','text',(v('days',[1,2,3,4,5])).join(','));f('timeStart','開始','time',v('start','08:00'));f('timeEnd','結束','time',v('end','16:00'));
+  }else if(k==='exceptions'||k==='rotationExceptions'){
+   f('ruleId','原規則','select',v('ruleId'),addChoice(model[k==='exceptions'?'shifts':'rotations'].map(r=>[r.id,r.id+'｜'+r.classId])));f('date','異動日期','date',v('date',model.start));
+   if(k==='exceptions')f('action','操作','select',v('action','replace'),[['replace','指定代班'],['cancel','取消該日']]);
+   f('personId','代班人員（取消不用選）','select',v('personId'),optionsPeople());
+  }else if(k==='rotations'){
+   f('classId','班級','select',v('classId'),optionsRooms('morning'));f('from','起日','date',v('from',model.start));f('to','迄日','date',v('to',model.end));f('anchor','輪值起算週一','date',v('anchor',model.start));f('days','星期（1–7，逗號分隔）','text',(v('days',[1,2,3,4,5])).join(','));
+   const info=h('p','依序選擇導師（最多8位；未使用欄位留空；必須為該班已核對導師）');dynamic.append(info);
+   for(let n=0;n<8;n++)f('cycle'+n,'第'+(n+1)+'位','select',prefill?.cycle?.[n]||'',optionsPeople());
+  }else f('date','停止服務日','date',typeof prefill==='string'?prefill:model.start);
+  if(k!=='closed')f('reason','異動原因','textarea',v('reason'));
+  dynamic.append(button(editing?'更新此項目':'加入草稿',add));
+ }
+ function add(){
+  const k=type.value,old=editing?.k===k?model[k][editing.i]:null,r={reason:text('reason')};let x;
+  if(k==='classes'){
+   r.kind=text('kind');r.action=text('action');r.id=r.action==='add'?(old?.id||id('new-')):text('classId');
+   if(r.action==='merge')r.target=text('target');
+   if(['add','edit'].includes(r.action)){
+    Object.assign(r,{name:text('name'),type:text('classType'),extension:text('extension')});if(r.kind==='morning')r.english=text('english');else Object.assign(r,{endTime:text('endTime')||null,slots:Number(text('slots')),order:Number(text('order')),aliases:text('aliases').split(',').map(x=>x.trim()).filter(Boolean),route:text('route')==='SELF'?r.id:text('route')});
+   }x=r;
+  }else if(k==='people'){Object.assign(r,{action:text('action'),id:text('action')==='add'?(old?.id||id('ext-')):text('personId')});if(r.action!=='retire')r.name=text('name');x=r;}
+  else if(k==='shifts'){const d=text('duty');x={...r,id:old?.id||id('shift-'),duty:d,kind:d.includes('aftercare')?'aftercare':'morning',classId:text('classId'),personId:text('personId'),position:text('position'),slot:text('position')==='formal'?Number(text('slot')):null,from:text('from'),to:text('to'),days:days(text('days')),start:text('timeStart'),end:text('timeEnd')};}
+  else if(k==='rotations')x={...r,id:old?.id||id('rot-'),classId:text('classId'),from:text('from'),to:text('to'),anchor:text('anchor'),days:days(text('days')),cycle:Array.from({length:8},(_,i)=>text('cycle'+i)).filter(Boolean)};
+  else if(k==='exceptions')x={...r,ruleId:text('ruleId'),date:text('date'),action:text('action'),...(text('action')==='replace'?{personId:text('personId')}:{})};
+  else if(k==='rotationExceptions')x={...r,ruleId:text('ruleId'),date:text('date'),personId:text('personId')};
+  else x=text('date');
+  if(k!=='closed'&&!r.reason){status.textContent='請填寫異動原因';return;}
+  if(old!==null&&editing)model[k][editing.i]=x;else model[k].push(x);editing=null;fresh();form();status.textContent='已加入草稿，尚未生效';
+ }
+ function renderList(){details.replaceChildren();for(const [k,n] of Object.entries(names))for(let i=0;i<model[k].length;i++){
+  const x=model[k][i],row=h('article');row.append(h('strong',n+'｜'+(typeof x==='string'?x:x.name||x.classId||x.ruleId||x.id)),h('p',typeof x==='string'?'':[(x.action||x.duty||''),x.from&&x.to?x.from+' ～ '+x.to:x.date||'',x.reason||''].filter(Boolean).join(' · ')),button('編輯',()=>{editing={k,i};type.value=k;form(x)}),button('從草稿移除',()=>{model[k].splice(i,1);editing=null;fresh();form()}));details.append(row);}
+  if(!details.children.length)details.append(h('p','尚無異動項目'));
+ }
+ type.onchange=()=>{editing=null;form()};
+ function preview(){result=inspect();report.replaceChildren(h('p',result.readyForReview?'草稿預檢無已知阻擋；仍不可正式發布':'仍有 '+result.issues.length+' 項必須處理'),h('p','班級 '+result.classes.filter(x=>x.active).length+'｜展開排班 '+result.shifts.length+'｜輪值 '+result.rotations.length));
+  for(const item of [...result.issues,...result.warnings,...result.tasks])report.append(h('p',item.label));
+  const table=h('table'),head=h('tr');for(const x of ['日期','班級','人員','時段'])head.append(h('th',x));table.append(head);
+  for(const s of result.shifts.slice(0,100)){const tr=h('tr');for(const x of [s.date,result.classes.find(c=>c.id===s.classId&&c.kind===s.kind)?.name||s.classId,result.people.find(p=>p.id===s.personId)?.name||s.personId,s.start+'–'+s.end])tr.append(h('td',x));table.append(tr)}
+  if(result.shifts.length)report.append(table);if(result.shifts.length>100)report.append(h('p','預覽前100筆，其餘已納入檢查。'));return result;
+ }
+ out.insertBefore(button('執行預檢',preview),report);
+ async function run(fn){if(busy)return;busy=true;try{await fn()}catch(e){status.textContent='操作未完成：'+(e?.message==='DRAFT_CHANGED_RELOAD'?'草稿被其他行政更新，請重新載入':e?.message||'無法連線')}finally{busy=false;}}
+ store.append(button('更新草稿清單',()=>run(async()=>{if(!api?.list)throw Error('尚未串接行政草稿清單');const rows=await api.list();if(!Array.isArray(rows))throw Error('草稿清單格式錯誤');const current=record?.id||'';loadId.replaceChildren();const blank=h('option','請選擇草稿');blank.value='';loadId.append(blank);for(const r of rows){const o=h('option',r.start+' ～ '+r.end+'｜R'+r.revision+'｜'+(r.status==='cancelled'?'已取消':'草稿'));o.value=r.id;loadId.append(o);}loadId.value=current;status.textContent='已更新草稿清單';})),button('儲存草稿',()=>run(async()=>{if(!api)throw Error('尚未串接行政草稿資料庫');if(record?.status==='cancelled')throw Error('草稿已取消，請另建新草稿');const row=await api.save(record?.id||root.crypto.randomUUID(),record?.revision||0,JSON.parse(JSON.stringify(model)));record=row;dirty=false;chooseDraft(row);status.textContent='已儲存草稿 R'+row.revision+'，尚未生效';})),button('載入草稿',()=>run(async()=>{if(!api)throw Error('尚未串接行政草稿資料庫');if(dirty)throw Error('請先儲存或使用「放棄未存變更」');if(!loadId.value)throw Error('請選擇已儲存草稿');const row=await api.get(loadId.value);record=row;model=JSON.parse(JSON.stringify(row.plan));start.value=model.start;end.value=model.end;editing=null;renderList();form();report.replaceChildren(h('p','請重新預檢'));status.textContent='已載入 '+row.status+' 草稿 R'+row.revision;})),button('放棄未存變更',()=>{model=JSON.parse(JSON.stringify(record?.plan||plan));dirty=false;start.value=model.start;end.value=model.end;editing=null;renderList();form();report.replaceChildren(h('p','請重新預檢'));status.textContent='已還原本次未存變更';}),button('另建新草稿',()=>{if(dirty){status.textContent='請先儲存或放棄變更';return;}record=null;loadId.value='';model=C.blank(start.value,end.value);renderList();form();report.replaceChildren(h('p','請重新預檢'));}),button('取消已儲存草稿',()=>run(async()=>{if(!api||!record||dirty||!cancelReason.value.trim())throw Error('請先儲存／載入並填寫取消原因');record={...record,...await api.cancel(record.id,record.revision,cancelReason.value.trim())};status.textContent='已取消草稿；歷史版本保留';})));
+ renderList();form();
+ return {preview,getPlan:()=>JSON.parse(JSON.stringify(model))};
+}
+root.LeyeRegistryPanel={mount};
+})(globalThis);
+
+(function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.LeyeHandoverDraftWorkspace=api})(globalThis,function(){
+'use strict';
+const clone=x=>JSON.parse(JSON.stringify(x)),fail=x=>{throw Error(x)},isDate=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s+'T00:00:00Z').toISOString().slice(0,10)===s;
+const validPeriod=(s,e)=>isDate(s)&&isDate(e)&&s<=e&&(Date.parse(e)-Date.parse(s))/86400000<=365;
+const uuid=()=>globalThis.crypto.randomUUID();
+function blank(title,start,end){if(!validPeriod(start,end)||typeof title!=='string'||!title.trim()||title.length>120)fail('INVALID_PERIOD');
+return {term:{schema:1,title:title.trim(),start,end,children:{},staff:{},newChildren:[],newStaff:[]},registry:{schema:1,start,end,classes:[],people:[],shifts:[],exceptions:[],rotations:[],rotationExceptions:[],closed:[]},guardianSetup:{}}}
+function createRPC(client,{enabled=false}={}){
+ async function call(name,args={}){if(!enabled)fail('DRAFT_ACCESS_CLOSED');const {data,error}=await client.rpc('leye_handover_draft_'+name,args);if(error){const code=['DRAFT_CHANGED_RELOAD','DRAFT_PERIOD_OVERLAP','DRAFT_CANCELLED','DRAFT_ACCESS_CLOSED','ADMIN_ONLY','INVALID_DRAFT','DRAFT_NOT_FOUND'].find(x=>(error.message||'').includes(x));fail(code||'REQUEST_FAILED')}if(data==null)fail('REQUEST_FAILED');return data}
+ return {list:()=>call('list'),get:id=>call('get',{p_id:id}),save:(id,revision,bundle)=>call('save',{p_id:id,p_revision:revision,p_bundle:bundle}),cancel:(id,revision,reason)=>call('cancel',{p_id:id,p_revision:revision,p_reason:reason}),review:(id,revision)=>call('review',{p_id:id,p_revision:revision})};
+}
+function controller(api,{makeId=uuid}={}){
+ let record=null,dirty=false,review=null,busy=false,epoch=0;
+ const state=()=>({record:record&&clone(record),dirty,review:review&&clone(review),busy});
+ function mutate(f){if(busy)fail('BUSY');if(!record||record.status!=='draft')fail('DRAFT_NOT_EDITABLE');const b=clone(record.bundle);f(b);record.bundle=b;dirty=true;review=null;epoch++}
+ function newDraft(title,start,end){if(busy||dirty)fail('UNSAVED_CHANGES');record={id:makeId(),revision:0,status:'draft',bundle:blank(title,start,end),canPublish:false};dirty=true;review=null;epoch++;return state()}
+ async function operation(f){if(busy)fail('BUSY');busy=true;const ticket=++epoch;try{return await f(ticket)}finally{busy=false}}
+ function ensure(ticket){if(ticket!==epoch)fail('SESSION_OR_SELECTION_CHANGED')}
+ function validateReply(r,id,rev,status){if(!r||r.id!==id||r.revision!==rev||r.status!==status||r.canPublish!==false)fail('UNSAFE_RESPONSE')}
+ async function load(id){if(dirty)fail('UNSAVED_CHANGES');return operation(async(ticket)=>{const r=await api.get(id);ensure(ticket);if(!r||r.id!==id||!Number.isSafeInteger(r.revision)||r.revision<1||!['draft','cancelled'].includes(r.status)||r.canPublish!==false||!r.bundle?.term||!r.bundle?.registry)fail('INVALID_RESPONSE');record=clone(r);dirty=false;review=null;return state()})}
+ async function save(){if(!record||record.status!=='draft')fail('DRAFT_NOT_EDITABLE');return operation(async(ticket)=>{const r=record;const v=await api.save(r.id,r.revision,clone(r.bundle));ensure(ticket);validateReply(v,r.id,r.revision+1,'draft');record={...r,revision:v.revision};dirty=false;review=null;return state()})}
+ async function cancel(reason){if(!record||record.revision<1||record.status!=='draft'||dirty)fail('SAVE_OR_DISCARD_FIRST');if(typeof reason!=='string'||!reason.trim()||reason.length>500)fail('INVALID_CANCEL');return operation(async(ticket)=>{const r=record;const v=await api.cancel(r.id,r.revision,reason.trim());ensure(ticket);validateReply(v,r.id,r.revision+1,'cancelled');record={...r,revision:v.revision,status:'cancelled'};review=null;return state()})}
+ async function check(){if(!record||record.revision<1||dirty||record.status!=='draft')fail('SAVE_OR_DISCARD_FIRST');return operation(async(ticket)=>{const v=await api.review(record.id,record.revision);ensure(ticket);if(!v||v.id!==record.id||v.revision!==record.revision||v.complete!==false||v.canPublish!==false||typeof v.sourceChanged!=='boolean'||!Array.isArray(v.unknowns))fail('UNSAFE_RESPONSE');review=clone(v);return state()})}
+ function discard(){if(busy)fail('BUSY');record=null;dirty=false;review=null;epoch++}
+ function invalidate(){record=null;dirty=false;review=null;epoch++}
+ function period(title,start,end){if(!validPeriod(start,end)||!title.trim()||title.length>120)fail('INVALID_PERIOD');mutate(b=>{b.term.title=title.trim();b.term.start=b.registry.start=start;b.term.end=b.registry.end=end})}
+ function setChild(id,r){if(!/^[\da-f-]{36}$/i.test(id)||!['keep','transfer','graduate','exit'].includes(r.action))fail('INVALID_CHILD');mutate(b=>{b.term.children[id]=clone(r)})}
+ function setStaff(id,r){if(!/^[\da-f-]{36}$/i.test(id)||!['keep','edit','leave'].includes(r.action))fail('INVALID_STAFF');mutate(b=>{b.term.staff[id]=clone(r)})}
+ function newChild(r,guardians=['parent']){const id='new-child-'+makeId();mutate(b=>{b.term.newChildren.push({...clone(r),draftId:id});b.guardianSetup[id]=clone(guardians)});return id}
+ function newStaff(r){const id='new-staff-'+makeId();mutate(b=>b.term.newStaff.push({...clone(r),draftId:id}));return id}
+ function setRegistry(registry){if(registry?.start!==record?.bundle.term.start||registry?.end!==record?.bundle.term.end)fail('MISMATCH_PERIOD');mutate(b=>{b.registry=clone(registry)})}
+ function importChildren(rows){if(!Array.isArray(rows)||!rows.length||rows.length>2000)fail('INVALID_IMPORT');mutate(b=>{for(const r of rows){if(r.kind==='existing'){if(Object.hasOwn(b.term.children,r.id)||!['keep','transfer','graduate','exit'].includes(r.shape.action))fail('IMPORT_CONFLICT');b.term.children[r.id]=clone(r.shape)}else if(r.kind==='new'){if(b.term.newChildren.some(x=>x.code===r.shape.code))fail('IMPORT_CONFLICT');const id='new-child-'+makeId();b.term.newChildren.push({...clone(r.shape),draftId:id});b.guardianSetup[id]=['parent']}else fail('INVALID_IMPORT')}})}
+ function remove(type,id){mutate(b=>{if(['children','staff'].includes(type))delete b.term[type][id];else if(['newChildren','newStaff'].includes(type)){b.term[type]=b.term[type].filter(x=>x.draftId!==id);if(type==='newChildren')delete b.guardianSetup[id]}else fail('INVALID_TYPE')})}
+ return {state,newDraft,load,save,cancel,check,discard,invalidate,period,setChild,setStaff,newChild,newStaff,setRegistry,importChildren,remove,list:()=>api.list()};
+}
+return {blank,createRPC,controller,validPeriod};
+});
+
+(function(root){'use strict';
+const messages={ADMIN_ONLY:'僅有效的在職行政可以操作',DRAFT_ACCESS_CLOSED:'行政草稿尚未開放',DRAFT_CHANGED_RELOAD:'另一位行政已更新，請放棄本機變更後重新載入',DRAFT_PERIOD_OVERLAP:'期間與其他未取消草稿重疊',UNSAVED_CHANGES:'請先儲存或放棄未存變更',SAVE_OR_DISCARD_FIRST:'請先儲存或放棄未存變更',INVALID_PERIOD:'請確認名稱及日期',DRAFT_NOT_EDITABLE:'此草稿不能編輯',REQUEST_FAILED:'操作失敗，請重新載入',REFERENCE_PERIOD_MISMATCH:'草稿期間與參考資料不同，請先放棄本機變更並重新選擇日期'};
+function mount(container,{api,refs,registrySource,practice=false,referencePeriod=null}){
+ const d=container.ownerDocument||document,C=root.LeyeHandoverDraftWorkspace.controller(api),h=(t,txt)=>{let e=d.createElement(t);if(txt!=null)e.textContent=txt;return e};
+ const b=(txt,fn)=>{const e=h('button',txt);e.type='button';e.onclick=fn;return e};
+ const stat=h('p',practice?'虛構資料練習，不會寫入正式平台':'草稿作業，尚未正式生效');stat.setAttribute('role','status');
+ const list=h('select'),editor=h('section'),meta=h('div'),summary=h('div'),report=h('div'),registryHost=h('div');
+ const top=h('div');container.replaceChildren(h('h2','新學期園務草稿'),stat,top,meta,editor,registryHost,summary,report);
+ function field(parent,label,type='text',options=[],value=''){let l=h('label',label),e=h(type==='select'?'select':'input');if(type!=='select')e.type=type;else for(const [v,t] of options){let o=h('option',t);o.value=v;e.append(o)}e.setAttribute('aria-label',label);e.value=value??'';l.append(e);parent.append(l);return e}
+ const title=field(top,'學期名稱'),start=field(top,'起日','date'),end=field(top,'迄日','date');
+ if(referencePeriod){start.value=referencePeriod.start;end.value=referencePeriod.end;start.disabled=true;end.disabled=true}
+ const checkPeriod=(a,b)=>{if(referencePeriod&&(a!==referencePeriod.start||b!==referencePeriod.end))throw Error('REFERENCE_PERIOD_MISMATCH')};
+ const err=e=>{stat.textContent=messages[e.message]||'操作未完成，請確認資料或重新載入'};
+ const run=async(fn)=>{try{await fn()}catch(e){err(e)}};
+ const roles=[['class_teacher','班級導師'],['aftercare_teacher','課後／支援'],['admin_viewer','行政查看'],['admin','行政管理（待獨立核對）']];
+ function opts(k){const rows=(refs[k]||[]).filter(x=>x.active!==false).map(x=>[x.id,x.name||x.display_name||x.id]);if(k==='classes'||k==='care'){const current=C.state().record?.bundle.registry.classes||[];for(const x of current)if(x.action==='add'&&x.kind===(k==='classes'?'morning':'aftercare'))rows.push([x.id,x.name+'（草稿新班）'])}return [['','請選擇'],...rows]}
+ function show(){
+  const state=C.state(),r=state.record;
+  meta.replaceChildren();editor.replaceChildren();summary.replaceChildren();registryHost.replaceChildren();report.replaceChildren();
+  if(!r)return;title.value=r.bundle.term.title;start.value=r.bundle.term.start;end.value=r.bundle.term.end;
+  meta.append(h('p','R'+r.revision+'｜'+(r.status==='cancelled'?'已取消':state.dirty?'未儲存':'已儲存')+'｜不可正式生效'));
+  if(r.status!=='draft')return;
+  const section=h('div');editor.append(h('h3','學生與教師名冊'),section);
+  const type=field(section,'異動項目','select',[['children','現有幼兒'],['staff','現有教師'],['newChildren','新生'],['newStaff','新進教師']],'children'),form=h('div');section.append(form);
+  function draw(){
+   form.replaceChildren();const k=type.value,existing=k==='children'||k==='staff',kid=k==='children'||k==='newChildren',term=C.state().record.bundle.term;
+   const who=existing?field(form,kid?'幼兒':'教師','select',opts(k)):field(form,kid?'新生姓名':'新進教師姓名');
+   const action=existing?field(form,'異動','select',kid?[['keep','留班'],['transfer','轉班'],['graduate','畢業'],['exit','轉出']]:[['keep','留任'],['edit','調職／調班'],['leave','離職']]):null;
+   const code=k==='newChildren'?field(form,'校內識別碼'):null,seat=kid?field(form,'座號','number'):null,role=kid?null:field(form,'職務','select',roles,roles[0][0]);
+   const room=field(form,'一般班級','select',opts('classes')),care=field(form,'固定課後','select',[['','無課後'],...opts('care').slice(1)]),pickup=kid?field(form,'個別接回','select',[['','16:00／無課後'],['17:00','17:00'],['18:00','18:00']]):null;
+   function fill(){if(!existing)return;const old=term[k][who.value],base=(refs[k]||[]).find(x=>x.id===who.value);if(!base)return;
+    if(action)action.value=old?.action||'keep';if(base.careAmbiguous||base.assignmentAmbiguous)stat.textContent='既有分班或課後資料不唯一，請核對後明確選擇。';room.value=old?.classId??base.morning_class_id??'';care.value=old?.careId??base.careId??'';if(seat)seat.value=old?.seat??base.seat_no??'';if(role)role.value=old?.role??base.role??'';if(pickup)pickup.value=old?.pickup??base.pickup??''}
+   who.onchange=fill;fill();
+   form.append(b('加入／更新草稿',()=>{try{
+    if(!who.value.trim())throw Error('INVALID_PERSON');
+    const a=action?.value,common={classId:room.value,careId:care.value},krow=kid?{...common,seat:seat.value?Number(seat.value):null,pickup:pickup.value}:{...common,role:role.value};
+    if(k==='children')C.setChild(who.value,['graduate','exit'].includes(a)?{action:a}:{...krow,action:a});
+    else if(k==='staff')C.setStaff(who.value,a==='leave'?{action:a}:{...krow,action:a});
+    else if(k==='newChildren')C.newChild({...krow,name:who.value.trim(),code:code.value.trim()});
+    else C.newStaff({...krow,display_name:who.value.trim()});stat.textContent='已加入草稿，請儲存';show();
+   }catch(e){err(e)}}));
+  }
+  type.onchange=draw;draw();
+  const rosterImport=h('details');rosterImport.append(h('summary','批次匯入新學期幼兒名冊（Excel）'));
+  const importOut=h('div'),file=h('input');file.type='file';file.accept='.xlsx,.xls';file.setAttribute('aria-label','新學期 Excel 幼兒名冊');
+  let pending=null,ticket=0;
+  const apply=b('確認加入名冊草稿',()=>{try{if(!pending||pending.basis!==JSON.stringify(C.state().record.bundle))throw Error('IMPORT_STALE');C.importChildren(pending.rows);show();stat.textContent='名冊已批次加入草稿，未修改正式名冊。'}catch(e){err(e)}});apply.disabled=true;
+  file.onchange=async()=>{pending=null;apply.disabled=true;const t=++ticket;try{if(!file.files?.[0]||file.files[0].size>2*1024*1024||typeof XLSX==='undefined')throw Error('請選擇2MB以內Excel');const basis=JSON.stringify(C.state().record.bundle),book=XLSX.read(await file.files[0].arrayBuffer(),{type:'array'});if(t!==ticket||basis!==JSON.stringify(C.state().record.bundle))throw Error('草稿已變更，請重新匯入');const sheets=book.SheetNames.filter(n=>n!=='填寫說明');if(sheets.length!==1)throw Error('請使用單一名冊工作表');const rows=root.LeyeHandoverRoster.preview(root.LeyeHandoverRoster.matrixToRows(XLSX.utils.sheet_to_json(book.Sheets[sheets[0]],{header:1,raw:false,defval:''})),refs,C.state().record.bundle);pending={basis,rows};importOut.replaceChildren(h('p','預覽 '+rows.length+' 筆；未列入的幼兒維持原狀，沒有自動畢業或退園。'),...rows.slice(0,40).map(r=>h('p',r.name+'｜'+(r.kind==='new'?'新增':r.shape.action))));apply.disabled=false}catch(e){importOut.textContent=e.message}};
+  const template=b('下載新學期 Excel 範本',()=>{if(typeof XLSX==='undefined'){stat.textContent='Excel 元件尚未載入';return}const book=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet([['幼兒姓名','校內識別碼','異動','一般班級','座號','課後班級','接回時間']]);XLSX.utils.book_append_sheet(book,ws,'幼兒名冊');XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet([['填寫說明'],['異動：留班、轉班、升班、畢業、轉出、新生、轉入。'],['請依校內識別碼比對既有名冊；未列出幼兒不會被停用。'],['接回時間：16:00（無課後）、17:00 或18:00。']]),'填寫說明');XLSX.writeFile(book,'新學期幼兒名冊範本.xlsx')});
+  rosterImport.append(template,file,importOut,apply);editor.append(rosterImport);
+
+  function renderSummary(){summary.replaceChildren(h('h3','本次草稿名冊異動'));
+   for(const k of ['children','staff','newChildren','newStaff']){const t=C.state().record.bundle.term;
+    const rows=Array.isArray(t[k])?t[k].map(x=>[x.draftId,x]):Object.entries(t[k]);for(const [id,x] of rows){const ref=(refs[k]||[]).find(z=>z.id===id);summary.append(h('p',(ref?.name||ref?.display_name||x.name||x.display_name||id)+'｜'+(x.action||'新增')),b('移除此項',()=>{C.remove(k,id);renderSummary()}))}}
+  }renderSummary();
+  if(registrySource&&root.LeyeRegistryPanel){
+   // Embedded registry editor modifies only this unified draft; does not issue a separate RPC.
+   root.LeyeRegistryPanel.mount(registryHost,{source:registrySource,plan:r.bundle.registry,embedded:true,testOnly:practice,onChange:plan=>{try{C.setRegistry(plan);stat.textContent='班級或排班草稿已修改，請儲存';renderSummary()}catch(e){err(e)}}});
+  }else registryHost.append(h('p','班級、支援及排班權威來源尚未接入；不能當作已核對。'));
+  if(state.review){report.append(h('h3',state.review.sourceChanged?'營運來源已變動，需重新核對':'來源指紋未變，仍不可正式生效'),h('p','待核對項目：'+state.review.unknowns.length))}
+ }
+ top.append(b('另建草稿',()=>run(async()=>{checkPeriod(start.value,end.value);C.newDraft(title.value,start.value,end.value);show()})),b('更新學期名稱／日期',()=>run(async()=>{checkPeriod(start.value,end.value);C.period(title.value,start.value,end.value);show()})),b('更新草稿清單',()=>run(async()=>{list.replaceChildren(h('option','選擇已存草稿'));for(const r of await C.list()){let o=h('option',r.title+'｜R'+r.revision+'｜'+r.status);o.value=r.id;if(referencePeriod&&(r.start!==referencePeriod.start||r.end!==referencePeriod.end))o.disabled=true;list.append(o)}})),list,b('載入',()=>run(async()=>{await C.load(list.value);try{let t=C.state().record.bundle.term;checkPeriod(t.start,t.end)}catch(e){C.invalidate();show();throw e}show()})),b('儲存草稿',()=>run(async()=>{await C.save();show();stat.textContent='草稿已儲存，尚未正式生效'})),b('核對營運來源',()=>run(async()=>{await C.check();show()})),b('放棄本機未存變更',()=>{if(confirm('放棄尚未儲存的變更？')){C.discard();show()}}));
+ const reason=field(top,'取消原因');top.append(b('取消已存草稿',()=>run(async()=>{if(confirm('取消後歷史保留，不能再編輯，確定？')){await C.cancel(reason.value);show()}})));
+ return {invalidate:()=>{C.invalidate();show()},controller:C};
+}
+root.LeyeHandoverDraftPanel={mount};
+})(globalThis);
+
+(function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.LeyeHandoverReference=api})(globalThis,function(){
+'use strict';
+const fail=m=>{throw Error(m)},isArray=Array.isArray,cl=x=>JSON.parse(JSON.stringify(x));
+function project(data,start,end){
+ if(!data||data.version!==1||data.start!==start||data.end!==end||data.complete!==false||data.canPublish!==false||!/^([0-9a-f]{64})$/.test(data.sourceDigest||'')||!['children','staff','classes','care','rotationEligible','unknowns'].every(k=>isArray(data[k])))fail('UNSAFE_REFERENCE');
+ for(const key of ['children','staff','classes','care']){const rows=data[key];if(rows.some(x=>!x||typeof x.id!=='string'||typeof x.active!=='boolean')||new Set(rows.map(x=>x.id)).size!==rows.length)fail('INVALID_REFERENCE');}
+ const refs={children:data.children.map(x=>({id:x.id,name:x.name,active:x.active,school_code:x.school_code,seat_no:x.seat_no,morning_class_id:x.morning_class_id,careId:x.careId,pickup:x.pickup,careAmbiguous:x.careAmbiguous===true})),staff:data.staff.map(x=>({id:x.id,display_name:x.display_name,active:x.active,role:x.role,morning_class_id:x.morning_class_id,careId:x.careId,assignmentAmbiguous:x.assignmentAmbiguous===true})),classes:data.classes.map(x=>({id:x.id,name:x.name,active:x.active})),care:data.care.map(x=>({id:x.id,name:x.name,active:x.active}))};
+ // Do not manufacture dynamic route, staffing slot or dependency information from old constants.
+ const registrySource={date:start,end,classes:[...data.classes.map(x=>({id:x.id,name:x.name,kind:'morning',type:x.type,active:x.active})),...data.care.map(x=>({id:x.id,name:x.name,kind:'aftercare',type:x.type,active:x.active,endTime:x.endTime??null,route:null,slots:null,order:null,aliases:[]}))],people:refs.staff.map(x=>({id:x.id,name:x.display_name,kind:'staff',role:x.role,active:x.active})),occupied:[],rotationEligible:cl(data.rotationEligible),modeByDate:{},modeVerified:false,scheduleVerified:false,rotationVerified:false,vacationVerified:false,vacationOverlap:false,dependencies:{},externalDependencies:{}};
+ return {refs,registrySource,start,end,sourceDigest:data.sourceDigest,unknowns:cl(data.unknowns),complete:false,canPublish:false};
+}
+async function load(client,start,end){const {data,error}=await client.rpc('leye_handover_draft_reference',{p_start:start,p_end:end});if(error)fail(error.message?.includes('DRAFT_ACCESS_CLOSED')?'DRAFT_ACCESS_CLOSED':error.message?.includes('ADMIN_ONLY')?'ADMIN_ONLY':'REFERENCE_FAILED');return project(data,start,end)}
+return {project,load}
+});
+
+(function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.LeyeHandoverRoster=api})(globalThis,function(){
+'use strict';
+const str=x=>String(x??'').trim(),fail=m=>{throw Error(m)},clone=x=>JSON.parse(JSON.stringify(x));
+function matrixToRows(a){
+ const head=(a[0]||[]).map(str),required=['幼兒姓名','校內識別碼','異動','一般班級','座號','課後班級','接回時間'];
+ if(required.some(v=>!head.includes(v))||new Set(head).size!==head.length)fail('請使用新學期名冊範本，保留七個欄位');
+ if(a.length>2001)fail('單次最多2000列');
+ return a.slice(1).filter(r=>r.some(v=>str(v))).map(r=>Object.fromEntries(head.map((k,i)=>[k,r[i]??''])));
+}
+function preview(rows,refs,bundle){
+ let out=[],seenCodes=new Set(),seenChild=new Set();
+ const sourceRooms=[...refs.classes.filter(x=>x.active),...bundle.registry.classes.filter(x=>x.action==='add'&&x.kind==='morning').map(x=>({id:x.id,name:x.name}))],sourceCare=[...refs.care.filter(x=>x.active),...bundle.registry.classes.filter(x=>x.action==='add'&&x.kind==='aftercare').map(x=>({id:x.id,name:x.name}))];
+ const group=(source,v)=>{if(!v)return '';const ms=source.filter(x=>x.id===v||x.name===v);if(ms.length!==1)fail('班級找不到或不唯一：'+v);return ms[0].id};
+ for(const [i,r] of rows.entries()){try{
+ const name=str(r.幼兒姓名),code=str(r.校內識別碼),action=({'留班':'keep','轉班':'transfer','升班':'transfer','畢業':'graduate','轉出':'exit','新生':'new','轉入':'new'})[str(r.異動)];
+ if(!name||!code||!action||seenCodes.has(code))fail('姓名、識別碼、異動必填且識別碼不可重複');seenCodes.add(code);
+ const hits=refs.children.filter(x=>str(x.school_code)===code);if(hits.length>1)fail('識別碼不唯一');
+ let p=hits[0];if(action==='new'&&p)fail('已存在園務名冊，不可當新生重複建立');if(action!=='new'&&(!p||p.name!==name||seenChild.has(p.id)))fail('既有幼兒識別碼及姓名不符或重複');if(p)seenChild.add(p.id);
+ if(p&&Object.hasOwn(bundle.term.children,p.id))fail('草稿已有此幼兒異動，請先移除或手動核對');
+ if(action==='new'&&bundle.term.newChildren.some(x=>x.code===code))fail('草稿已有同識別碼新生');
+ if(['graduate','exit'].includes(action)){out.push({kind:'existing',id:p.id,name,shape:{action}});continue}
+ const classId=group(sourceRooms,str(r.一般班級)),careId=group(sourceCare,str(r.課後班級));let pickup=str(r.接回時間).replace(':00','');
+ if(!classId||!['','16','17','18'].includes(pickup)||careId&&(!['17','18'].includes(pickup))||!careId&&['17','18'].includes(pickup))fail('班級及課後接回時間不一致');if(pickup==='16')pickup='';
+ const seat=str(r.座號)?Number(r.座號):null;if(seat!==null&&(!Number.isInteger(seat)||seat<1||seat>99))fail('座號需1–99整數');
+ const shape={classId,careId,pickup,seat};if(action==='new')out.push({kind:'new',name,shape:{...shape,name,code}});else out.push({kind:'existing',id:p.id,name,shape:{...shape,action}});
+ }catch(e){fail('第 '+(i+2)+' 列：'+e.message)}}
+ if(!out.length)fail('名冊沒有資料');return out;
+}
+return {matrixToRows,preview}
+});
+
+(function(root){'use strict';
+const by=id=>document.getElementById(id),host=()=>by('leyeHandoverMount');
+let panel=null,generation=0,busy=false;
+function clear(){generation++;busy=false;panel?.invalidate();panel=null;host()?.replaceChildren();if(by('leyeHandoverLoad'))by('leyeHandoverLoad').disabled=false}
+function hide(){clear();by('leyeHandoverPanel').hidden=true;by('leyeHandoverLink').hidden=true}
+function show(){clear();by('leyeHandoverPanel').hidden=false;by('leyeHandoverLink').hidden=false;if(location.hash==='#leyeHandoverPanel')by('leyeHandoverPanel').open=true}
+async function open(){
+ if(busy)return;
+ const a=by('leyeHandoverStart').value,b=by('leyeHandoverEnd').value,stat=by('leyeHandoverStatus');
+ if(!root.LeyeHandoverDraftWorkspace.validPeriod(a,b)){stat.textContent='請先設定完整的學期起訖日期。';return}
+ if(panel?.controller.state().dirty){stat.textContent='請先儲存或放棄未存異動，再更新參考名冊。';return}
+ const ticket=++generation;busy=true;by('leyeHandoverLoad').disabled=true;
+ try{
+ const {data:actor,error}=await supabaseClient.rpc('admin_session_profile');
+ if(ticket!==generation)return;
+ if(error||!actor||actor.role!=='admin'||actor.active!==true)throw Error('ADMIN_ONLY');
+ const src=await root.LeyeHandoverReference.load(supabaseClient,a,b);
+ if(ticket!==generation)return;
+ panel?.invalidate();
+ panel=root.LeyeHandoverDraftPanel.mount(host(),{api:root.LeyeHandoverDraftWorkspace.createRPC(supabaseClient,{enabled:true}),refs:src.refs,registrySource:src.registrySource,referencePeriod:{start:a,end:b},practice:false});
+ stat.textContent='參考名冊已載入。資料尚非完整日期有效來源，僅可儲存草稿；正式學期生效仍關閉。';
+ }catch(e){if(ticket!==generation)return;host().replaceChildren();panel=null;stat.textContent=e.message==='DRAFT_ACCESS_CLOSED'?'園務草稿功能尚未開放；原本的園務及寒暑假功能不受影響。':e.message==='ADMIN_ONLY'?'需要在職行政的有效登入。':'參考名冊讀取失敗；請重新登入或稍後再試。';
+ }finally{if(ticket===generation){busy=false;by('leyeHandoverLoad').disabled=false}}
+}
+root.LeyeHandoverMount={show,hide};
+by('leyeHandoverLoad').addEventListener('click',open);
+if(supabaseClient.auth?.onAuthStateChange)supabaseClient.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT'){hide();by('leyeHandoverStatus').textContent='已登出。'}if(event==='SIGNED_IN'&&panel){hide();by('leyeHandoverStatus').textContent='登入狀態已變更，請重新驗證。'}});
+})(globalThis);
