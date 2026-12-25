@@ -1517,10 +1517,11 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
 <label>16–18 臨托（元）<input id="vcTo18" type="number" min="0" max="10000" value="100"></label>
 <label>17–18 延托（元）<input id="vcExtend" type="number" min="0" max="10000" value="35"></label></div>
 <h3>2. 事先報名名冊</h3>
+<details open id="viRosterPanel"><summary>直接上傳 Excel 報名名冊（事先報名）</summary><p class="helper">支援園方原始格式：白天班左右兩欄（座號／原班級／課後／姓名）及課後班左右兩階段（17點／18點）。同時可匯入一般報名名冊 Excel 或 CSV 範本。依本期學年度核對原班，姓名後（大／中／小）不列入比對。</p><div class="vcrow"><a class="btn btnGray" href="#vsGroupSettings">先新增白天班／課後班及時段</a><button type="button" id="viRosterExcelTemplate" class="btn btnGray">下載 Excel 名冊範本</button><button type="button" id="viRosterTemplate" class="btn btnGray">下載 CSV 名冊範本</button></div><label>直接選擇 Excel 檔案（可選多個白天班及課後班檔案）<input type="file" id="viRosterFile" accept=".xlsx,.xls,.csv" multiple></label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="viRosterRoute" style="width:auto;min-height:18px">一併將 Excel 中已匹配的班級帶入本期全部服務日（只填空白、不覆蓋）</label><p class="helper">未列入幼兒不會自動判為不參加；課後欄有班級但沒有課後接回階段的幼兒，保留待確認。尚未新增或不相容班級會提示核對。</p><div id="viRosterPreview" class="vcnotice" role="status" style="max-height:360px;overflow:auto">請先選擇檔案。</div><button type="button" id="viRosterApply" class="btn btnGreen" disabled>確認匯入報名名冊草稿</button></details>
 <div id="vcRegStats" class="vcnotice"></div>
 <div class="vcgrid"><label>原班級<select id="vcClass"></select></label><label>找幼兒<input id="vcSearch" placeholder="幼兒姓名"></label></div>
 <div class="vcrow"><label>批次設定目前顯示人員<select id="vcBulk"><option value="unconfirmed">尚未確認</option><option value="none">不參加</option><option value="16">報名至16:00</option><option value="17">報名至17:00</option><option value="18">報名至18:00</option></select></label><button id="vcBulkApply" class="btn btnGray" type="button">套用</button></div>
-<div id="vcRosters"></div><details open><summary>整期報名名冊匯入／匯出（CSV／Excel）</summary><p class="helper">下載含現有園務幼兒代碼的名冊範本，填寫 16:00、17:00、18:00、不參加或尚未確認，再匯入本期草稿。空白不變更、不會將未列出的幼兒自動標為不參加。新生應先透過園務名冊新增，避免重複身分。</p><button type="button" id="viRosterTemplate" class="btn btnGray">下載報名名冊範本</button><label>匯入新的報名名冊<input type="file" id="viRosterFile" accept=".csv,.xlsx,.xls"></label><div id="viRosterPreview" class="vcnotice" role="status">請先選擇檔案。</div><button type="button" id="viRosterApply" class="btn btnGreen" disabled>確認匯入報名名冊草稿</button></details>
+<div id="vcRosters"></div>
 <h3>3. 臨時加托申請及當日試算</h3>
 <div class="vcgrid"><label>服務日期<select id="vcDate"></select></label><label>幼兒<select id="vcChild"></select></label><label>開始時間<select id="vcHour"><option value="8">08:00 整日（未報名者）</option><option value="16">16:00 課後</option><option value="17">17:00 延托</option></select></label><label>接回時間<select id="vcEndHour"><option value="16">16:00</option><option value="17">17:00</option><option value="18">18:00</option></select></label></div>
 <label>加托原因<input id="vcReason" maxlength="200" placeholder="例：家長臨時有事"></label>
@@ -1532,7 +1533,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
 <h3>5. 寒暑假專屬班表</h3>
 <div class="vcnotice">08:00–16:00 與 16:00–17:00／18:00 分開建立班級、正式老師及支援排班。不會更改一般學期班表。這是排班草稿，正式通知不會由草稿產生。</div>
 <div class="vcrow"><label>班表<select id="vsMode"><option value="day">日間托育 08:00–16:00</option><option value="after">課後 16:00–17:00／18:00</option></select></label><label>排班日期<select id="vsDate"></select></label></div>
-<details open><summary>設定此班表的班級、人力欄位</summary><div class="vcgrid"><label>班級名稱<input id="vsName" maxlength="60" placeholder="例如：寒假托育A班"></label><label>時段<select id="vsPeriod"></select></label><label>正式老師欄數<input type="number" id="vsFormal" min="1" max="8" value="2"></label><label>支援欄數<input type="number" id="vsSupport" min="0" max="8" value="1"></label></div><button id="vsGroupSave" class="btn btnGreen" type="button">新增班級</button><button id="vsGroupCancel" class="btn btnGray" type="button">取消編輯</button><div id="vsGroups"></div></details>
+<details open id="vsGroupSettings"><summary>新增／設定白天班、課後班及人力欄位</summary><p class="helper">班級時段代表可照顧到幾點；設定到18:00的課後班可以同時有17:00與18:00接回的孩子，依個別報名時間接回。</p><div class="vcgrid"><label>班級名稱<input id="vsName" maxlength="60" placeholder="例如：寒假托育A班"></label><label>時段<select id="vsPeriod"></select></label><label>正式老師欄數<input type="number" id="vsFormal" min="1" max="8" value="2"></label><label>支援欄數<input type="number" id="vsSupport" min="0" max="8" value="1"></label></div><button id="vsGroupSave" class="btn btnGreen" type="button">新增班級</button><button id="vsGroupCancel" class="btn btnGray" type="button">取消編輯</button><div id="vsGroups"></div></details>
 <div class="vcnotice" id="vsStatus" role="status"></div>
 <div id="vsDayRows"></div>
 <div class="vcrow"><label>複製此日期排班至<select id="vsCopyTo"></select></label><button type="button" class="btn btnGray" id="vsCopy">複製排班</button></div>
@@ -8395,6 +8396,6 @@ function renderSemesterPickupPoints(){
 </div>
 
 
-<script src="leye-vacation-draft-v23.js"></script>
+<script src="leye-vacation-draft-v24.js"></script>
 </body>
 </html>
