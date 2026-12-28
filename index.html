@@ -10,6 +10,76 @@
 >
 <title>樂業附幼｜家長服務平台</title>
 
+<script>
+/* Presentation-only Traditional Chinese error translator. Never use for control flow or stored values. */
+(function(){
+const dict={
+ ACTIVE_SESSION_REQUIRED:'登入狀態已失效，請重新從官方平台登入。',
+ ADMIN_REQUIRED:'此功能需由行政管理老師操作。', ADMIN_ONLY:'此功能需由行政管理老師操作。',
+ STALE_VERSION:'資料已由其他人更新，請重新整理後核對。',
+ DRAFT_CHANGED_RELOAD:'計畫已異動，請重新讀取。',
+ DRAFT_PERIOD_OVERLAP:'設定的日期與既有學期或假期重疊，請核對。',
+ DRAFT_CANCELLED:'此草稿已取消，請重新選擇。',
+ DRAFT_ACCESS_CLOSED:'園務草稿功能尚未開放。',
+ INVALID_DRAFT:'草稿資料不完整或格式不符，請核對內容。',
+ DRAFT_NOT_FOUND:'找不到草稿，請重新讀取。',
+ REQUEST_FAILED:'操作尚未完成，請重新確認。',
+ REFERENCE_FAILED:'參考名冊讀取失敗，請重新登入或稍後重試。',
+ REQUEST_NOT_FOUND:'找不到這筆申請，請重新整理。',
+ APPROVED_CARE_ONLY:'僅適用於已核准的托育申請。',
+ PAST_REQUEST:'過去日期的申請不可直接修改。',
+ CLASS_CHANGED_REFRESH:'班級已異動，請重新整理。',
+ INVALID_CARE_CLASS:'選擇的班級不符合托育時段，請重新選擇。',
+ PICKUP_ALREADY_COMPLETED:'幼兒已完成接送，請由行政老師協助更正。',
+ CLASS_CHANGE_EVENT_MISSING:'班級異動尚未完成，請重新核對，不要重複送出。',
+ PARENT_SAME_DAY_CUTOFF_1500:'今日線上申請已截止，請聯絡班級導師。',
+ PAST_DATE_CANNOT_CANCEL:'超過期限的請假請聯繫本園協助更正。',
+ PAST_LEAVE_CANNOT_CANCEL:'超過期限的請假請聯繫本園協助更正。',
+ AFTERCARE_1700_PLAN_REQUIRED:'所選日期沒有適用的固定課後照顧資格。',
+ FULL_DAY_LEAVE_CONFLICT:'所選日期已有整日請假，不須重複申請。',
+ CARE_REQUEST_CONFLICT:'所選日期已有托育申請，請先核對。',
+ AFTERCARE_LEAVE_ALREADY_EXISTS:'所選日期已有課後請假紀錄。',
+ REQUEST_DATE_OUT_OF_RANGE:'所選日期超過可申請範圍，請重新選擇。',
+ SCHOOL_CLOSED:'所選日期非上課日，請重新選擇。',
+ MUST_CONFIRM_FIRST:'請先按「確認收到」，再標記已處理。',
+ NOT_1700_PICKUP:'僅適用於原訂17:00接回的幼兒。',
+ ALREADY_REGISTERED_CONTACT_ADMIN:'已有接回或記點紀錄，請聯繫行政老師。',
+ EXACT_PICKUP_MINUTE_REQUIRED:'請填寫實際接回分鐘。',
+ INVALID_ACTUAL_PICKUP_MINUTE:'實際接回時間必須在所選時段內，不可晚於現在。',
+ CORRECTION_WINDOW_EXPIRED:'已超過可撤銷時間，請由行政老師協助更正。',
+ FEE_ALREADY_PROCESSED:'此筆費用已處理，請重新整理確認。',
+ CHILD_ABSENT:'幼兒已有請假紀錄，請核對。',
+ DATE_RANGE_TOO_LARGE:'一次最多查詢一年，請縮小日期範圍。',
+ INVALID_LINE_TOKEN:'LINE 登入已失效，請重新開啟官方平台。',
+ ALREADY_SENT:'原通知已發送，未重複推播。',
+ TEST_CHILD_LINE_SUPPRESSED:'測試幼兒，已略過通知。',
+ UNSUPPORTED_OR_PAST:'狀態或日期不符合通知條件。',
+ NO_ACTIVE_GUARDIAN:'沒有有效家長綁定。',
+};
+function leyeUiMessage(value){
+ let raw=value;
+ if(value&&typeof value==='object')raw=value.message??value.error?.message??value.error??value.code;
+ let t=String(raw??'').trim();
+ if(!t)return '操作尚未完成，請稍後重新確認。';
+ const upper=t.toUpperCase();for(const k of Object.keys(dict))if(upper.includes(k))return dict[k];
+ if(/jwt|invalid.*token|session.*expired|not authenticated|\b401\b/i.test(t))return '登入狀態已失效，請重新登入。';
+ if(/permission denied|row.level.security|not authorized|forbidden|\b403\b|\b42501\b/i.test(t))return '目前登入身分沒有此操作權限，請聯絡行政老師。';
+ if(/duplicate key|unique constraint|\b23505\b/i.test(t))return '已有相同資料，請先重新整理核對，避免重複登記。';
+ if(/foreign key|\b23503\b/i.test(t))return '資料關聯已異動，請重新讀取並核對。';
+ if(/network|failed to fetch|timeout|offline|connection refused|load failed/i.test(t))return '網路連線暫時中斷，請稍後重新確認。';
+ if(/invalid input syntax|\b22P02\b|check constraint/i.test(t))return '輸入資料格式不符，請核對內容。';
+ if(/[\u3400-\u9fff]/.test(t)){
+  // Keep meaningful localized validation; redact unknown technical suffixes, not names or user records.
+  t=t.replace(/[A-Z][A-Z0-9]+(?:_[A-Z0-9]+)+/g,'系統檢查未通過');
+  t=t.replace(/([：:]\s*)(?:[A-Za-z][A-Za-z0-9 ._\-\x27\x22\(\)\/]{10,})$/g,'$1請稍後重新確認。');
+  return t;
+ }
+ return '操作結果暫時無法確認，請重新整理或聯絡行政老師。';
+}
+window.leyeUiMessage=leyeUiMessage;
+})();
+
+</script>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3"></script>
 
@@ -3652,7 +3722,7 @@ async function saveGuardianCaregiverRole(){
   const {data,error}=await supabaseClient.rpc("guardian_set_caregiver_role",{p_role:newRole});
   if(error){
     console.error("身分稱謂儲存失敗：",error);
-    alert("儲存失敗，請重新登入後再試："+error.message);
+    alert("儲存失敗，請重新登入後再試："+leyeUiMessage(error));
     return;
   }
   guardianCaregiverRole=data || newRole;
@@ -3761,7 +3831,7 @@ function renderTemporaryPreview(){
     const count=selectedChildren('temporary').length;
     preview.textContent='申請日期：'+dates.join('、')+'\n每位幼兒：'+dates.length+' 天，預估 NT$ '+(dates.length*(end==='18:00'?100:50))+(count>1?'；全部幼兒預估 NT$ '+(count*dates.length*(end==='18:00'?100:50)):'')+'（依實際核准日期計費）';
     preview.style.whiteSpace='pre-line';
-  }catch(e){preview.textContent=e.message;}
+  }catch(e){preview.textContent=leyeUiMessage(e);}
 }
 function updateTemporaryRange(){
   const start=$('temporaryDate').value;
@@ -4080,7 +4150,7 @@ async function cancelCareRequest(requestId){
     submit.textContent="處理中…";
     const {data,error}=await supabaseClient.rpc("guardian_cancel_care_with_reason",{p_request_id:requestId,p_cancel_reason:code,p_cancel_note:note});
     if(error || !data?.ok){
-      overlay.querySelector("#careCancelError").textContent="取消未完成："+(error?.message||"請稍後再試");
+      overlay.querySelector("#careCancelError").textContent="取消未完成："+(leyeUiMessage(error)||"請稍後再試");
       submit.disabled=false;submit.textContent="確認取消";return;
     }
     close();
@@ -4107,7 +4177,7 @@ function leaveCancellationCutoff(){
 async function cancelLeaveRequest(requestId){
  if(!confirm("確定取消這一天的請假？孩子其他家人看到的申請狀態也會同步更新。"))return;
  const {data,error}=await supabaseClient.rpc("guardian_cancel_leave",{p_request_id:requestId});
- if(error){alert(error.message.includes("PAST_LEAVE_CANNOT_CANCEL")?(document.documentElement.lang==="en"?"Absences more than 7 days ago must be corrected by the preschool.":"超過7天的請假請聯繫本園協助更正。"):"取消失敗："+error.message);return;}
+ if(error){alert(error.message.includes("PAST_LEAVE_CANNOT_CANCEL")?(document.documentElement.lang==="en"?"Absences more than 7 days ago must be corrected by the preschool.":"超過7天的請假請聯繫本園協助更正。"):"取消失敗："+leyeUiMessage(error));return;}
  if(!data?.ok){alert("取消未完成。");return;}
  await loadMyRequests();alert("已取消該日請假。");
 }
@@ -4216,7 +4286,7 @@ async function loadMyRequests(){
     );
 
     box.innerHTML =
-      `<div class="notice noticeRed">⚠️ 目前無法讀取申請紀錄。<br><br>${escapeHtml(e.message||String(e))}</div>`;
+      `<div class="notice noticeRed">⚠️ 目前無法讀取申請紀錄。<br><br>${escapeHtml(leyeUiMessage(e))}</div>`;
 
   }
 
@@ -4687,7 +4757,7 @@ async function refreshEarlyOriginalHint(){
     box.textContent='原訂接回：'+values.join('、')+'（依本園課後安排）';
   }catch(e){
     if(seq!==earlyOriginalHintSequence)return;
-    box.textContent='原訂時間讀取失敗，送出前會再次核對：'+(e.message||e);
+    box.textContent='原訂時間讀取失敗，送出前會再次核對：'+(leyeUiMessage(e));
   }
 }
 document.addEventListener('change',e=>{
@@ -4855,7 +4925,7 @@ async function submitPickup(){
     try{
       originalTimes=await Promise.all(list.map(child=>getOriginalPickupTime(child.id)));
     }catch(e){
-      alert('原訂接回時間核對失敗，請稍後重試：'+(e.message||e));
+      alert('原訂接回時間核對失敗，請稍後重試：'+(leyeUiMessage(e)));
       return;
     }
     if(originalTimes.some(t=>earlyTime>=t)){
@@ -4937,7 +5007,7 @@ async function submitPickup(){
         return;
       }
     }catch(e){
-      alert('無法核對原訂接送時間，請稍後重試：'+(e.message||e));
+      alert('無法核對原訂接送時間，請稍後重試：'+(leyeUiMessage(e)));
       return;
     }
     pickupModeCode =
@@ -4974,7 +5044,7 @@ async function submitPickup(){
     try{
       officialTimes=await Promise.all(list.map(child=>getOriginalPickupTime(child.id)));
     }catch(err){
-      alert('無法核對本園原訂接回時間，請稍後重試：'+(err.message||err));
+      alert('無法核對本園原訂接回時間，請稍後重試：'+(leyeUiMessage(err)));
       return;
     }
     const oneTime=[...new Set(officialTimes)];
@@ -5012,7 +5082,7 @@ async function submitPickup(){
         return;
       }
     }catch(e){
-      alert('核對幼兒原訂時間失敗，請稍後重試：'+(e.message||e));
+      alert('核對幼兒原訂時間失敗，請稍後重試：'+(leyeUiMessage(e)));
       return;
     }
   }
@@ -5145,9 +5215,7 @@ async function submitPickup(){
       String(e.message||e).includes("PARENT_SAME_DAY_CUTOFF_1500") ? "今日提早接送線上申請已於15:00截止，請致電班級導師。" : "接送通知送出失敗。\n\n"
       +
       (
-        e.message
-        ||
-        String(e)
+        leyeUiMessage(e)
       )
 
     );
@@ -5185,7 +5253,7 @@ async function leyeRenderAftercareLeaveHistory(){
 async function leyeCancelAftercareLeave(id){
  if(!confirm('確定取消這一天的課後照顧請假？'))return;
  const {data,error}=await supabaseClient.rpc('leye_cancel_aftercare_leave',{p_id:id});
- if(error||!data?.ok){alert(error?.message?.includes('PAST_DATE_CANNOT_CANCEL')?(document.documentElement.lang==='en'?'Absences more than 7 days ago must be corrected by the preschool.':'超過7天的請假請聯繫本園協助更正。'):'取消失敗：'+(error?.message||'請稍後再試'));return;}
+ if(error||!data?.ok){alert(error?.message?.includes('PAST_DATE_CANNOT_CANCEL')?(document.documentElement.lang==='en'?'Absences more than 7 days ago must be corrected by the preschool.':'超過7天的請假請聯繫本園協助更正。'):'取消失敗：'+leyeUiMessage(error));return;}
  await loadMyRequests();
 }
 function leyeToggleAftercareLeave(){
@@ -5218,7 +5286,7 @@ function leyeAftercareDates(){
 async function leyeSubmitAftercareLeave(){
  if(parentExperienceMode()){alert("目前家長平台尚未開放正式申請，請先聯繫本園。");return;}
  const list=requireChildren("aftercareLeave");if(!list)return;
- let dates;try{dates=leyeAftercareDates();}catch(e){alert(e.message);return;}
+ let dates;try{dates=leyeAftercareDates();}catch(e){alert(leyeUiMessage(e));return;}
  if(leyeCutoffGuard("aftercareLeave",dates))return;
  const note=$("leyeAftercareNote").value.trim();
  if(!confirm(`確認課後照顧請假？\n${dates[0]} 至 ${dates[dates.length-1]}\n共 ${dates.length} 個服務日；正常上課不請假，請假日16:00接回。`))return;
@@ -5237,7 +5305,7 @@ async function leyeSubmitAftercareLeave(){
   if(!data?.ok)throw Error(data?.message||"未完成登記");
   alert("課後照顧請假已送出，可至申請紀錄查看。");
   if(typeof loadMyRequests==="function")await loadMyRequests();
- }catch(e){alert(e.message||String(e));}
+ }catch(e){alert(leyeUiMessage(e));}
  finally{btn.disabled=false;}
 }
 
@@ -5298,7 +5366,7 @@ async function submitLeave(){
 
   let dates;
   try{dates=getSelectedLeaveDates();}
-  catch(e){alert(e.message);return;}
+  catch(e){alert(leyeUiMessage(e));return;}
   if(!dates.length){alert("請選擇請假日期。");return;}
   const todayYmd=today();
   if(dates.some(d=>d<todayYmd)){alert("不可申請過去日期。");return;}
@@ -6096,9 +6164,7 @@ async function submitExtended(){
       "延長托育送出失敗。\n\n"
       +
       (
-        e.message
-        ||
-        String(e)
+        leyeUiMessage(e)
       )
 
     );
@@ -6127,7 +6193,7 @@ async function submitTemporary(){
   if(temporarySubmitting)return;
   if(parentExperienceMode()){alert('目前是家長平台體驗期間，12/1 起才開放正式送出。現在填寫不會送達老師；如有實際需求請先依原方式通知本園。');return;}
   let dates;
-  try{dates=getTemporaryDates();}catch(e){alert(e.message);return;}
+  try{dates=getTemporaryDates();}catch(e){alert(leyeUiMessage(e));return;}
   if(leyeCutoffGuard("temporary",dates))return;
   const list=requireChildren('temporary');
   if(!list)return;
@@ -6711,17 +6777,7 @@ async function bindParentLine(){
 
     }
 
-    alert(
-      (
-        e
-        &&
-        e.message
-      )
-      ?
-      e.message
-      :
-      String(e)
-    );
+    alert(leyeUiMessage(e));
 
   }
   finally{
@@ -7210,9 +7266,7 @@ async function main(){
 
     $("lineStatus").innerHTML =
       `⚠️ LINE 身分驗證失敗<br><small>${escapeHtml(
-        e.message
-        ||
-        String(e)
+        leyeUiMessage(e)
       )}</small>`;
 
     try{

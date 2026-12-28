@@ -9,6 +9,76 @@
 <meta charset="utf-8">
 <meta content="width=device-width, initial-scale=1.0, viewport-fit=cover" name="viewport">
 <title>樂業附幼｜教職員平台 V21</title>
+<script>
+/* Presentation-only Traditional Chinese error translator. Never use for control flow or stored values. */
+(function(){
+const dict={
+ ACTIVE_SESSION_REQUIRED:'登入狀態已失效，請重新從官方平台登入。',
+ ADMIN_REQUIRED:'此功能需由行政管理老師操作。', ADMIN_ONLY:'此功能需由行政管理老師操作。',
+ STALE_VERSION:'資料已由其他人更新，請重新整理後核對。',
+ DRAFT_CHANGED_RELOAD:'計畫已異動，請重新讀取。',
+ DRAFT_PERIOD_OVERLAP:'設定的日期與既有學期或假期重疊，請核對。',
+ DRAFT_CANCELLED:'此草稿已取消，請重新選擇。',
+ DRAFT_ACCESS_CLOSED:'園務草稿功能尚未開放。',
+ INVALID_DRAFT:'草稿資料不完整或格式不符，請核對內容。',
+ DRAFT_NOT_FOUND:'找不到草稿，請重新讀取。',
+ REQUEST_FAILED:'操作尚未完成，請重新確認。',
+ REFERENCE_FAILED:'參考名冊讀取失敗，請重新登入或稍後重試。',
+ REQUEST_NOT_FOUND:'找不到這筆申請，請重新整理。',
+ APPROVED_CARE_ONLY:'僅適用於已核准的托育申請。',
+ PAST_REQUEST:'過去日期的申請不可直接修改。',
+ CLASS_CHANGED_REFRESH:'班級已異動，請重新整理。',
+ INVALID_CARE_CLASS:'選擇的班級不符合托育時段，請重新選擇。',
+ PICKUP_ALREADY_COMPLETED:'幼兒已完成接送，請由行政老師協助更正。',
+ CLASS_CHANGE_EVENT_MISSING:'班級異動尚未完成，請重新核對，不要重複送出。',
+ PARENT_SAME_DAY_CUTOFF_1500:'今日線上申請已截止，請聯絡班級導師。',
+ PAST_DATE_CANNOT_CANCEL:'超過期限的請假請聯繫本園協助更正。',
+ PAST_LEAVE_CANNOT_CANCEL:'超過期限的請假請聯繫本園協助更正。',
+ AFTERCARE_1700_PLAN_REQUIRED:'所選日期沒有適用的固定課後照顧資格。',
+ FULL_DAY_LEAVE_CONFLICT:'所選日期已有整日請假，不須重複申請。',
+ CARE_REQUEST_CONFLICT:'所選日期已有托育申請，請先核對。',
+ AFTERCARE_LEAVE_ALREADY_EXISTS:'所選日期已有課後請假紀錄。',
+ REQUEST_DATE_OUT_OF_RANGE:'所選日期超過可申請範圍，請重新選擇。',
+ SCHOOL_CLOSED:'所選日期非上課日，請重新選擇。',
+ MUST_CONFIRM_FIRST:'請先按「確認收到」，再標記已處理。',
+ NOT_1700_PICKUP:'僅適用於原訂17:00接回的幼兒。',
+ ALREADY_REGISTERED_CONTACT_ADMIN:'已有接回或記點紀錄，請聯繫行政老師。',
+ EXACT_PICKUP_MINUTE_REQUIRED:'請填寫實際接回分鐘。',
+ INVALID_ACTUAL_PICKUP_MINUTE:'實際接回時間必須在所選時段內，不可晚於現在。',
+ CORRECTION_WINDOW_EXPIRED:'已超過可撤銷時間，請由行政老師協助更正。',
+ FEE_ALREADY_PROCESSED:'此筆費用已處理，請重新整理確認。',
+ CHILD_ABSENT:'幼兒已有請假紀錄，請核對。',
+ DATE_RANGE_TOO_LARGE:'一次最多查詢一年，請縮小日期範圍。',
+ INVALID_LINE_TOKEN:'LINE 登入已失效，請重新開啟官方平台。',
+ ALREADY_SENT:'原通知已發送，未重複推播。',
+ TEST_CHILD_LINE_SUPPRESSED:'測試幼兒，已略過通知。',
+ UNSUPPORTED_OR_PAST:'狀態或日期不符合通知條件。',
+ NO_ACTIVE_GUARDIAN:'沒有有效家長綁定。',
+};
+function leyeUiMessage(value){
+ let raw=value;
+ if(value&&typeof value==='object')raw=value.message??value.error?.message??value.error??value.code;
+ let t=String(raw??'').trim();
+ if(!t)return '操作尚未完成，請稍後重新確認。';
+ const upper=t.toUpperCase();for(const k of Object.keys(dict))if(upper.includes(k))return dict[k];
+ if(/jwt|invalid.*token|session.*expired|not authenticated|\b401\b/i.test(t))return '登入狀態已失效，請重新登入。';
+ if(/permission denied|row.level.security|not authorized|forbidden|\b403\b|\b42501\b/i.test(t))return '目前登入身分沒有此操作權限，請聯絡行政老師。';
+ if(/duplicate key|unique constraint|\b23505\b/i.test(t))return '已有相同資料，請先重新整理核對，避免重複登記。';
+ if(/foreign key|\b23503\b/i.test(t))return '資料關聯已異動，請重新讀取並核對。';
+ if(/network|failed to fetch|timeout|offline|connection refused|load failed/i.test(t))return '網路連線暫時中斷，請稍後重新確認。';
+ if(/invalid input syntax|\b22P02\b|check constraint/i.test(t))return '輸入資料格式不符，請核對內容。';
+ if(/[\u3400-\u9fff]/.test(t)){
+  // Keep meaningful localized validation; redact unknown technical suffixes, not names or user records.
+  t=t.replace(/[A-Z][A-Z0-9]+(?:_[A-Z0-9]+)+/g,'系統檢查未通過');
+  t=t.replace(/([：:]\s*)(?:[A-Za-z][A-Za-z0-9 ._\-\x27\x22\(\)\/]{10,})$/g,'$1請稍後重新確認。');
+  return t;
+ }
+ return '操作結果暫時無法確認，請重新整理或聯絡行政老師。';
+}
+window.leyeUiMessage=leyeUiMessage;
+})();
+
+</script>
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3"></script>
 <style>
@@ -2009,7 +2079,7 @@ async function actOnTeacherItem(
   catch(err){
     console.error(err);
     alert(
-      err?.message ||
+      leyeUiMessage(err) ||
       "事項狀態更新失敗，請稍後再試。"
     );
   }
@@ -2110,7 +2180,7 @@ async function openLeYeTeacherAction(childId,action){
   updateLeYeActionFields();
   if(action==="slot"){
     const {data,error}=await teacherSupabase.rpc("leye_pickup_slot_options");
-    if(error){alert("時段讀取失敗："+error.message);return;}
+    if(error){alert("時段讀取失敗："+leyeUiMessage(error));return;}
     const now=leyeTaipeiClock();
     const list=(data||[]).map(x=>[String(x.slot_start).slice(0,5)+"|"+String(x.slot_end).slice(0,5),String(x.slot_start).slice(0,5)+"－"+String(x.slot_end).slice(0,5)])
       .filter(x=>{const mins=t=>Number(t.slice(0,2))*60+Number(t.slice(3,5));return mins(x[0].split("|")[0])<=mins(now)+5;});
@@ -2244,7 +2314,7 @@ async function saveLeYeTeacherAction(){
       for(const day of dates){
         if(occupied.has(day)){skipped++;continue;}
         const result=await teacherSupabase.rpc("teacher_proxy_child_request",{p_child_id:leyeDialogChild,p_request_date:day,p_type:"leave",p_end_or_early_time:null,p_reason:reason||null});
-        if(result.error||!result.data?.ok){failed.push(day+"："+(result.error?.message||"登記未完成"));continue;}
+        if(result.error||!result.data?.ok){failed.push(day+"："+(leyeUiMessage(result.error)||"登記未完成"));continue;}
         added++;
       }
       if(added){document.getElementById("leyeTeacherDialog").close();await loadTeacherRoster();if(typeof loadTeacherWeekItems==="function")await loadTeacherWeekItems();}
@@ -2278,7 +2348,7 @@ async function saveLeYeTeacherAction(){
   alert(leyeDialogAction==="slot"?(data.late_point_rule_matched?"✓ 已登記接送時段，符合逾時規則（同日最多1點）。":"✓ 已登記接送時段。"):"✓ 已儲存。需要審核的托育申請請由行政確認。");
   await loadTeacherRoster();
   if(typeof loadTeacherWeekItems==="function")await loadTeacherWeekItems();
- }catch(err){errorBox.textContent="無法儲存："+(err?.message||String(err));}
+ }catch(err){errorBox.textContent="無法儲存："+(leyeUiMessage(err));}
  finally{btn.disabled=false;}
 }
 
@@ -2576,13 +2646,13 @@ async function saveAdminMorningSupport(){
   const {error}=await teacherSupabase.rpc("admin_self_morning_support_slot",{p_class_id:klass,p_start_time:start,p_end_time:end});
   if(error)throw error;
   await loadTeacherRoster();
- }catch(e){el("adminSupportStatus").textContent="安排失敗："+(e.message||"請重新操作");}
+ }catch(e){el("adminSupportStatus").textContent="安排失敗："+(leyeUiMessage(e)||"請重新操作");}
  finally{btn.disabled=false;}
 }
 async function removeAdminMorningSupportSlot(id){
  if(!window.confirm("確定取消這筆今日補休代班？相關代班操作權限會立即收回。"))return;
  const {error}=await teacherSupabase.rpc("admin_self_morning_support_slot",{p_class_id:null,p_start_time:null,p_end_time:null,p_remove_id:id});
- if(error){el("adminSupportStatus").textContent="取消失敗："+error.message;return;}
+ if(error){el("adminSupportStatus").textContent="取消失敗："+leyeUiMessage(error);return;}
  await loadTeacherRoster();
 }
 function renderTeacherRoster(data,todayScope={}){
@@ -2805,14 +2875,14 @@ async function loadTeacherLateFees(){
           const {data,error}=await teacherSupabase.rpc("staff_collect_late_pickup_fee",{p_pickup_id:r.id,p_expected_amount:Number(r.fee_amount)});
           if(error||!data?.ok)throw new Error(error?.message||"登記未完成");
           alert("逾時費已登記收款。");
-        }catch(e){alert("登記失敗，請重新核對："+e.message);}
+        }catch(e){alert("登記失敗，請重新核對："+leyeUiMessage(e));}
         finally{await loadTeacherLateFees();btn.disabled=false;}
       };
       card.append(title,detail,btn);list.append(card);
     }
   }catch(e){
     if(seq!==teacherLateFeeSeq)return;
-    pane.classList.remove("hidden");summary.textContent="逾時費讀取失敗，請重新查詢："+e.message;
+    pane.classList.remove("hidden");summary.textContent="逾時費讀取失敗，請重新查詢："+leyeUiMessage(e);
   }
 }
 async function loadTeacherRoster(){
@@ -2936,7 +3006,7 @@ async function correctCareFeeCollection(
   catch(err){
     console.error(err);
     alert(
-      err?.message
+      leyeUiMessage(err)
       || "撤銷收費紀錄失敗。"
     );
   }
@@ -3064,7 +3134,7 @@ async function markCareFeeCollected(
   catch(err){
     console.error(err);
     alert(
-      err?.message
+      leyeUiMessage(err)
       || "收費狀態更新失敗。"
     );
   }
@@ -3670,7 +3740,7 @@ async function actOnLeaveGroup(items,actionType,card){
   if(!data?.ok||Number(data.updated)!==ids.length)throw new Error("整組確認回傳異常");
   await loadTeacherWeekItems();
  }catch(e){
-  alert("整組確認未完成："+(e.message||"請稍後重試"));
+  alert("整組確認未完成："+(leyeUiMessage(e)||"請稍後重試"));
   await loadTeacherWeekItems();
  }finally{card.classList.remove("actionBusy");}
 }
@@ -4408,7 +4478,7 @@ async function establishTeacherSession(
       "status show error";
 
     box.textContent =
-      err?.message ||
+      leyeUiMessage(err) ||
       "老師系統登入失敗，請重新開啟。";
 
     el("reloadBtn")
@@ -4633,7 +4703,7 @@ async function init(){
       );
 
     showStatus(
-      err?.message ||
+      leyeUiMessage(err) ||
       "老師平台載入失敗，請重新開啟。",
       "error"
     );
@@ -4755,7 +4825,7 @@ el("submitBtn")
         console.error(err);
 
         showStatus(
-          err?.message ||
+          leyeUiMessage(err) ||
           "送出失敗，請稍後再試。",
           "error"
         );
@@ -4801,7 +4871,7 @@ function makeCancelAckCard(row,refresh){
        if(error)throw error;
        if(!data?.ok)throw new Error('未成功寫入');
        await refresh();
-     }catch(e){b.disabled=false;b.textContent='✓ 確認收到取消請假';alert('確認失敗：'+(e.message||String(e)));}
+     }catch(e){b.disabled=false;b.textContent='✓ 確認收到取消請假';alert('確認失敗：'+(leyeUiMessage(e)));}
    };
    el.append(b);
  }
@@ -4813,7 +4883,7 @@ async function loadTeacherCancelAcks(){
  const list=document.getElementById('cancelAckTeacherList');
  if(!list)return;
  const {data,error}=await teacherSupabase.rpc('get_leave_cancellation_ack_items');
- if(error){list.textContent='無法讀取取消確認事項：'+error.message;return;}
+ if(error){list.textContent='無法讀取取消確認事項：'+leyeUiMessage(error);return;}
  const rows=Array.isArray(data)?data:[];
  const pending=rows.filter(x=>!x.confirmed_at);
  const count=document.getElementById('cancelAckTeacherCount');
@@ -4850,7 +4920,7 @@ async function openTeacherRotation(){
   if(single)el('leyeRotationOwnClass').textContent='所屬班級：'+(teacherRotationClasses[0].class_name||teacherRotationClasses[0].class_id);
   if(!teacherRotationClasses.length){rotationMessage('目前沒有可設定輪值的原班，請聯絡行政確認兩位導師的班級權限。');return;}
   await loadTeacherRotation();
- }catch(err){rotationMessage('尚無法讀取輪值設定：'+(err.message||'請稍後重試')+'。請確認教師登入狀態及班級權限。');}
+ }catch(err){rotationMessage('尚無法讀取輪值設定：'+(leyeUiMessage(err)||'請稍後重試')+'。請確認教師登入狀態及班級權限。');}
 }
 async function loadTeacherRotation(){
  const classId=rotationClassId();if(!classId)return;
@@ -4866,7 +4936,7 @@ async function loadTeacherRotation(){
   if(row.first_staff_id)el('leyeRotationFirst').value=row.first_staff_id;
   if(row.this_week_staff_id)el('leyeRotationSubstitute').value=row.this_week_staff_id;const other=(row.teachers||[]).find(t=>t.id!==row.this_week_staff_id);if(other)el('leyeRotationLeaveTeacher').value=other.id;
   rotationMessage(`本週：${row.this_week_name||'尚未設定'}\n下週：${row.next_week_name||'尚未設定'}\n${row.teachers?.length===2?'兩位導師已確認':'需要兩位有效導師才能設定'}`);
- }catch(err){rotationMessage('讀取失敗：'+(err.message||'未知錯誤'));}
+ }catch(err){rotationMessage('讀取失敗：'+(leyeUiMessage(err)||'未知錯誤'));}
 }
 function rotationLeaveValues(){
  const start=el('leyeRotationLeaveStart').value,end=el('leyeRotationLeaveEnd').value,staff=el('leyeRotationLeaveTeacher').value;
@@ -4878,20 +4948,20 @@ function rotationLeaveValues(){
 }
 async function saveTeacherRotationLeave(){
  const status=el('leyeRotationLeaveStatus');let args;
- try{args=rotationLeaveValues();}catch(e){status.textContent=e.message;return;}
+ try{args=rotationLeaveValues();}catch(e){status.textContent=leyeUiMessage(e);return;}
  if(!window.confirm(`確定由指定導師在 ${args.p_start_date} 至 ${args.p_end_date} 代班？其他日期仍依原本輪值。`))return;
  status.textContent='正在儲存代班設定…';
  const {error}=await teacherSupabase.rpc('teacher_rotation_set_date_substitute',args);
- if(error){status.textContent='未儲存成功：'+error.message;return;}
+ if(error){status.textContent='未儲存成功：'+leyeUiMessage(error);return;}
  status.textContent='代班已儲存。';await loadTeacherRotation();
 }
 async function clearTeacherRotationLeave(){
  const status=el('leyeRotationLeaveStatus');let args;
- try{args=rotationLeaveValues();}catch(e){status.textContent=e.message;return;}
+ try{args=rotationLeaveValues();}catch(e){status.textContent=leyeUiMessage(e);return;}
  if(!window.confirm(`確定取消 ${args.p_start_date} 至 ${args.p_end_date} 的代班？`))return;
  status.textContent='正在取消代班…';
  const {error}=await teacherSupabase.rpc('teacher_rotation_clear_date_substitute',{p_class_id:args.p_class_id,p_start_date:args.p_start_date,p_end_date:args.p_end_date});
- if(error){status.textContent='取消失敗：'+error.message;return;}
+ if(error){status.textContent='取消失敗：'+leyeUiMessage(error);return;}
  status.textContent='指定日期已恢復自動輪值。';await loadTeacherRotation();
 }
 async function saveTeacherRotation(){
@@ -4899,20 +4969,20 @@ async function saveTeacherRotation(){
  if(!validMonday(week)){rotationMessage('起始週必須是星期一。');return;}
  if(!first||!window.confirm('確認重新設定此班輪值？這會改變後續每週的自動輪替。'))return;
  const {error}=await teacherSupabase.rpc('teacher_rotation_set_anchor',{p_class_id:cls,p_week_start:week,p_first_staff_id:first});
- if(error){rotationMessage('儲存失敗：'+error.message);return;}await loadTeacherRotation();
+ if(error){rotationMessage('儲存失敗：'+leyeUiMessage(error));return;}await loadTeacherRotation();
 }
 async function saveTeacherRotationOverride(){
  const cls=rotationClassId(),week=el('leyeRotationOverrideWeek').value,staff=el('leyeRotationSubstitute').value;
  if(!validMonday(week)){rotationMessage('指定週必須是星期一。');return;}
  if(!staff||!window.confirm('確定由所選導師代班整週？下一週仍依原本順序輪替。'))return;
  const {error}=await teacherSupabase.rpc('teacher_rotation_set_override',{p_class_id:cls,p_week_start:week,p_staff_id:staff});
- if(error){rotationMessage('設定失敗：'+error.message);return;}await loadTeacherRotation();
+ if(error){rotationMessage('設定失敗：'+leyeUiMessage(error));return;}await loadTeacherRotation();
 }
 async function clearTeacherRotationOverride(){
  const week=el('leyeRotationOverrideWeek').value;if(!validMonday(week))return;
  if(!window.confirm('取消該週手動指定，恢復自動輪值？'))return;
  const {error}=await teacherSupabase.rpc('teacher_rotation_clear_override',{p_class_id:rotationClassId(),p_week_start:week});
- if(error){rotationMessage('取消失敗：'+error.message);return;}await loadTeacherRotation();
+ if(error){rotationMessage('取消失敗：'+leyeUiMessage(error));return;}await loadTeacherRotation();
 }
 
 init();

@@ -6,6 +6,76 @@
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1.0, viewport-fit=cover" name="viewport"/>
 <title>樂業附幼｜行政設定 V17</title>
+<script>
+/* Presentation-only Traditional Chinese error translator. Never use for control flow or stored values. */
+(function(){
+const dict={
+ ACTIVE_SESSION_REQUIRED:'登入狀態已失效，請重新從官方平台登入。',
+ ADMIN_REQUIRED:'此功能需由行政管理老師操作。', ADMIN_ONLY:'此功能需由行政管理老師操作。',
+ STALE_VERSION:'資料已由其他人更新，請重新整理後核對。',
+ DRAFT_CHANGED_RELOAD:'計畫已異動，請重新讀取。',
+ DRAFT_PERIOD_OVERLAP:'設定的日期與既有學期或假期重疊，請核對。',
+ DRAFT_CANCELLED:'此草稿已取消，請重新選擇。',
+ DRAFT_ACCESS_CLOSED:'園務草稿功能尚未開放。',
+ INVALID_DRAFT:'草稿資料不完整或格式不符，請核對內容。',
+ DRAFT_NOT_FOUND:'找不到草稿，請重新讀取。',
+ REQUEST_FAILED:'操作尚未完成，請重新確認。',
+ REFERENCE_FAILED:'參考名冊讀取失敗，請重新登入或稍後重試。',
+ REQUEST_NOT_FOUND:'找不到這筆申請，請重新整理。',
+ APPROVED_CARE_ONLY:'僅適用於已核准的托育申請。',
+ PAST_REQUEST:'過去日期的申請不可直接修改。',
+ CLASS_CHANGED_REFRESH:'班級已異動，請重新整理。',
+ INVALID_CARE_CLASS:'選擇的班級不符合托育時段，請重新選擇。',
+ PICKUP_ALREADY_COMPLETED:'幼兒已完成接送，請由行政老師協助更正。',
+ CLASS_CHANGE_EVENT_MISSING:'班級異動尚未完成，請重新核對，不要重複送出。',
+ PARENT_SAME_DAY_CUTOFF_1500:'今日線上申請已截止，請聯絡班級導師。',
+ PAST_DATE_CANNOT_CANCEL:'超過期限的請假請聯繫本園協助更正。',
+ PAST_LEAVE_CANNOT_CANCEL:'超過期限的請假請聯繫本園協助更正。',
+ AFTERCARE_1700_PLAN_REQUIRED:'所選日期沒有適用的固定課後照顧資格。',
+ FULL_DAY_LEAVE_CONFLICT:'所選日期已有整日請假，不須重複申請。',
+ CARE_REQUEST_CONFLICT:'所選日期已有托育申請，請先核對。',
+ AFTERCARE_LEAVE_ALREADY_EXISTS:'所選日期已有課後請假紀錄。',
+ REQUEST_DATE_OUT_OF_RANGE:'所選日期超過可申請範圍，請重新選擇。',
+ SCHOOL_CLOSED:'所選日期非上課日，請重新選擇。',
+ MUST_CONFIRM_FIRST:'請先按「確認收到」，再標記已處理。',
+ NOT_1700_PICKUP:'僅適用於原訂17:00接回的幼兒。',
+ ALREADY_REGISTERED_CONTACT_ADMIN:'已有接回或記點紀錄，請聯繫行政老師。',
+ EXACT_PICKUP_MINUTE_REQUIRED:'請填寫實際接回分鐘。',
+ INVALID_ACTUAL_PICKUP_MINUTE:'實際接回時間必須在所選時段內，不可晚於現在。',
+ CORRECTION_WINDOW_EXPIRED:'已超過可撤銷時間，請由行政老師協助更正。',
+ FEE_ALREADY_PROCESSED:'此筆費用已處理，請重新整理確認。',
+ CHILD_ABSENT:'幼兒已有請假紀錄，請核對。',
+ DATE_RANGE_TOO_LARGE:'一次最多查詢一年，請縮小日期範圍。',
+ INVALID_LINE_TOKEN:'LINE 登入已失效，請重新開啟官方平台。',
+ ALREADY_SENT:'原通知已發送，未重複推播。',
+ TEST_CHILD_LINE_SUPPRESSED:'測試幼兒，已略過通知。',
+ UNSUPPORTED_OR_PAST:'狀態或日期不符合通知條件。',
+ NO_ACTIVE_GUARDIAN:'沒有有效家長綁定。',
+};
+function leyeUiMessage(value){
+ let raw=value;
+ if(value&&typeof value==='object')raw=value.message??value.error?.message??value.error??value.code;
+ let t=String(raw??'').trim();
+ if(!t)return '操作尚未完成，請稍後重新確認。';
+ const upper=t.toUpperCase();for(const k of Object.keys(dict))if(upper.includes(k))return dict[k];
+ if(/jwt|invalid.*token|session.*expired|not authenticated|\b401\b/i.test(t))return '登入狀態已失效，請重新登入。';
+ if(/permission denied|row.level.security|not authorized|forbidden|\b403\b|\b42501\b/i.test(t))return '目前登入身分沒有此操作權限，請聯絡行政老師。';
+ if(/duplicate key|unique constraint|\b23505\b/i.test(t))return '已有相同資料，請先重新整理核對，避免重複登記。';
+ if(/foreign key|\b23503\b/i.test(t))return '資料關聯已異動，請重新讀取並核對。';
+ if(/network|failed to fetch|timeout|offline|connection refused|load failed/i.test(t))return '網路連線暫時中斷，請稍後重新確認。';
+ if(/invalid input syntax|\b22P02\b|check constraint/i.test(t))return '輸入資料格式不符，請核對內容。';
+ if(/[\u3400-\u9fff]/.test(t)){
+  // Keep meaningful localized validation; redact unknown technical suffixes, not names or user records.
+  t=t.replace(/[A-Z][A-Z0-9]+(?:_[A-Z0-9]+)+/g,'系統檢查未通過');
+  t=t.replace(/([：:]\s*)(?:[A-Za-z][A-Za-z0-9 ._\-\x27\x22\(\)\/]{10,})$/g,'$1請稍後重新確認。');
+  return t;
+ }
+ return '操作結果暫時無法確認，請重新整理或聯絡行政老師。';
+}
+window.leyeUiMessage=leyeUiMessage;
+})();
+
+</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <style>
@@ -2592,7 +2662,7 @@ async function refreshPickupRecords(){
           ⚠️ 接送資料讀取失敗
           <br><br>
           ${escapeHtml(
-            recordError.message
+            leyeUiMessage(recordError)
           )}
         </div>
       `;
@@ -3502,7 +3572,7 @@ async function completePickupRecord(
     alert(
       "完成接送失敗：\n"
       +
-      error.message
+      leyeUiMessage(error)
     );
 
 
@@ -3661,9 +3731,9 @@ async function completePickupRecord(
   ){
 
     showError(
-      "讀取 requests 失敗："
+      "讀取申請紀錄失敗："
       +
-      requestError.message
+      leyeUiMessage(requestError)
     );
 
     return;
@@ -3724,7 +3794,7 @@ async function completePickupRecord(
       showError(
         "幼兒資料讀取失敗："
         +
-        childError.message
+        leyeUiMessage(childError)
       );
 
     }
@@ -4770,9 +4840,7 @@ async function finishRequestUpdate(
       "⚠️ 資料已更新，但 LINE 通知失敗："
       +
       (
-        e.message
-        ||
-        String(e)
+        leyeUiMessage(e)
       );
 
   }
@@ -4892,7 +4960,7 @@ async function approveCareRequest(
     alert(
       "核准失敗：\n\n"
       +
-      error.message
+      leyeUiMessage(error)
     );
 
     return;
@@ -5033,7 +5101,7 @@ async function updateRequestStatus(
     alert(
       "狀態更新失敗：\n\n"
       +
-      error.message
+      leyeUiMessage(error)
     );
 
     return;
@@ -5070,7 +5138,7 @@ async function loadSchoolClosedAdmin(){
   if(error){
     target.innerHTML=
       '<div class="empty">休園日讀取失敗：'+
-      escapeHtml(error.message)+
+      escapeHtml(leyeUiMessage(error))+
       '</div>';
     return;
   }
@@ -5126,7 +5194,7 @@ async function saveSchoolClosedDate(){
   );
 
   if(error){
-    alert("休園日儲存失敗：\n"+error.message);
+    alert("休園日儲存失敗：\n"+leyeUiMessage(error));
     return;
   }
 
@@ -5144,7 +5212,7 @@ async function deleteSchoolClosedDate(date){
   );
 
   if(error){
-    alert("刪除失敗：\n"+error.message);
+    alert("刪除失敗：\n"+leyeUiMessage(error));
     return;
   }
 
@@ -5205,7 +5273,7 @@ async function loadPilotGuardianRoles(){
   status.textContent="正在查詢家長名額，這個操作不會產生新綁定碼……";
   const {data,error}=await supabaseClient.rpc("admin_pilot_guardian_roles");
   if(error){
-    status.textContent="家長名額讀取失敗："+error.message;
+    status.textContent="家長名額讀取失敗："+leyeUiMessage(error);
     return null;
   }
   // 後端清單已依班級、座號、家長名額排列；分組時保持相同先後順序。
@@ -5261,7 +5329,7 @@ async function savePilotGuardianRole(guardianId){
   select.disabled=true;
   const {error}=await supabaseClient.rpc("admin_set_pilot_guardian_role",{p_guardian_id:guardianId,p_role:role||null});
   if(error){
-    alert("設定失敗："+error.message);
+    alert("設定失敗："+leyeUiMessage(error));
     select.disabled=false;
     return;
   }
@@ -5353,7 +5421,7 @@ async function relabelExistingPilotBindingCodes(){
     const rows=await matchAndVerifyPilotCodes(codes);
     downloadPilotLabeledCsv(rows,"樂業附幼_爸爸媽媽專屬綁定清單_沿用原碼.csv");
     alert("✅ 已重新標示 "+rows.length+" 位家長身分，舊綁定碼未改變。\n請逐一私訊給正確的爸爸、媽媽，不要分享到班級群組。");
-  }catch(e){alert("無法重新標示既有清單：\n"+(e?.message||String(e)));}
+  }catch(e){alert("無法重新標示既有清單：\n"+(leyeUiMessage(e)));}
 }
 
 async function downloadPilotParentBindingCodes(){
@@ -5379,9 +5447,9 @@ async function downloadPilotParentBindingCodes(){
         guardian_label:"待核對身分（不可直接發送）",
         expires_at:r.expires_at
       })),"樂業附幼_新碼緊急備份_尚未核對勿發送.csv");
-      alert("⚠️ 已產生新碼，但身分重新標示出錯，已下載緊急備份清單。\n請勿對家長發送，先回報錯誤："+(e?.message||String(e)));
+      alert("⚠️ 已產生新碼，但身分重新標示出錯，已下載緊急備份清單。\n請勿對家長發送，先回報錯誤："+(leyeUiMessage(e)));
     }else{
-      alert("未能完成綁定碼產生："+(e?.message||String(e)));
+      alert("未能完成綁定碼產生："+(leyeUiMessage(e)));
     }
   }
 }
@@ -5433,7 +5501,7 @@ async function exportMonthlyCareReport(){
     setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
   catch(err){
-    alert("月結匯出失敗：\n"+(err?.message||String(err)));
+    alert("月結匯出失敗：\n"+(leyeUiMessage(err)));
   }
 }
 
@@ -5476,7 +5544,7 @@ async function refreshStaffManagement(){
   ]);
 
   if(staffResult.error){
-    if($("staffManageList")) $("staffManageList").innerHTML=`<div class="empty">⚠️ 老師資料讀取失敗<br><br>${escapeHtml(staffResult.error.message)}</div>`;
+    if($("staffManageList")) $("staffManageList").innerHTML=`<div class="empty">⚠️ 老師資料讀取失敗<br><br>${escapeHtml(leyeUiMessage(staffResult.error))}</div>`;
     return;
   }
 
@@ -5580,26 +5648,26 @@ async function saveStaffFromDialog(){
   const name=$("staffEditName").value.trim(),role=$("staffEditRole").value,homeroom=$("staffEditHomeroom").value,fixedAftercare=$("staffEditAftercare").value,aliasText=$("staffEditAliases").value.trim();
   if(!name){alert("老師姓名不能留空。");return;}
   const {error:staffError}=await supabaseClient.from("staff").update({display_name:name,role,updated_at:new Date().toISOString()}).eq("id",staffId);
-  if(staffError){alert("老師資料更新失敗：\n"+staffError.message);return;}
+  if(staffError){alert("老師資料更新失敗：\n"+leyeUiMessage(staffError));return;}
   const {error:disableError}=await supabaseClient.from("staff_assignments").update({active:false}).eq("staff_id",staffId).is("assignment_date",null).not("morning_class_id","is",null);
-  if(disableError){alert("固定原班更新失敗：\n"+disableError.message);return;}
+  if(disableError){alert("固定原班更新失敗：\n"+leyeUiMessage(disableError));return;}
   if(homeroom){
     const {data:existing,error:findError}=await supabaseClient.from("staff_assignments").select("id").eq("staff_id",staffId).is("assignment_date",null).eq("morning_class_id",homeroom).limit(1);
-    if(findError){alert("固定原班檢查失敗：\n"+findError.message);return;}
-    if(existing?.length){const {error}=await supabaseClient.from("staff_assignments").update({active:true}).eq("id",existing[0].id);if(error){alert("固定原班更新失敗：\n"+error.message);return;}}
-    else{const {error}=await supabaseClient.from("staff_assignments").insert({staff_id:staffId,assignment_date:null,morning_class_id:homeroom,aftercare_class_id:null,active:true});if(error){alert("固定原班建立失敗：\n"+error.message);return;}}
+    if(findError){alert("固定原班檢查失敗：\n"+leyeUiMessage(findError));return;}
+    if(existing?.length){const {error}=await supabaseClient.from("staff_assignments").update({active:true}).eq("id",existing[0].id);if(error){alert("固定原班更新失敗：\n"+leyeUiMessage(error));return;}}
+    else{const {error}=await supabaseClient.from("staff_assignments").insert({staff_id:staffId,assignment_date:null,morning_class_id:homeroom,aftercare_class_id:null,active:true});if(error){alert("固定原班建立失敗：\n"+leyeUiMessage(error));return;}}
   }
   const {error:disableAftercareError}=await supabaseClient.from("staff_assignments").update({active:false}).eq("staff_id",staffId).is("assignment_date",null).not("aftercare_class_id","is",null);
-  if(disableAftercareError){alert("固定課後班更新失敗：\n"+disableAftercareError.message);return;}
+  if(disableAftercareError){alert("固定課後班更新失敗：\n"+leyeUiMessage(disableAftercareError));return;}
   if(fixedAftercare){
     const {data:existingAftercare,error:findAftercareError}=await supabaseClient.from("staff_assignments").select("id").eq("staff_id",staffId).is("assignment_date",null).eq("aftercare_class_id",fixedAftercare).limit(1);
-    if(findAftercareError){alert("固定課後班檢查失敗：\n"+findAftercareError.message);return;}
+    if(findAftercareError){alert("固定課後班檢查失敗：\n"+leyeUiMessage(findAftercareError));return;}
     if(existingAftercare?.length){
       const {error}=await supabaseClient.from("staff_assignments").update({active:true}).eq("id",existingAftercare[0].id);
-      if(error){alert("固定課後班更新失敗：\n"+error.message);return;}
+      if(error){alert("固定課後班更新失敗：\n"+leyeUiMessage(error));return;}
     }else{
       const {error}=await supabaseClient.from("staff_assignments").insert({staff_id:staffId,assignment_date:null,morning_class_id:null,aftercare_class_id:fixedAftercare,active:true});
-      if(error){alert("固定課後班建立失敗：\n"+error.message);return;}
+      if(error){alert("固定課後班建立失敗：\n"+leyeUiMessage(error));return;}
     }
   }
     const ok=await replaceStaffAliases(staffId,aliasText); if(ok!==true) return;
@@ -5611,9 +5679,9 @@ async function addStaffMember(){
   if(!name){alert("請輸入老師姓名。");return;}
   if(staffList.some(s=>s.display_name.trim()===name)){alert("這個老師姓名已經存在。");return;}
   const {data:newStaff,error}=await supabaseClient.from("staff").insert({display_name:name,role,active:true}).select("id").single();
-  if(error){alert("新增老師失敗：\n"+error.message);return;}
-  if(homeroom){const {error:e}=await supabaseClient.from("staff_assignments").insert({staff_id:newStaff.id,assignment_date:null,morning_class_id:homeroom,aftercare_class_id:null,active:true});if(e){alert("老師已新增，但固定原班建立失敗：\n"+e.message);}}
-  if(fixedAftercare){const {error:e}=await supabaseClient.from("staff_assignments").insert({staff_id:newStaff.id,assignment_date:null,morning_class_id:null,aftercare_class_id:fixedAftercare,active:true});if(e){alert("老師已新增，但固定課後班建立失敗：\n"+e.message);}}
+  if(error){alert("新增老師失敗：\n"+leyeUiMessage(error));return;}
+  if(homeroom){const {error:e}=await supabaseClient.from("staff_assignments").insert({staff_id:newStaff.id,assignment_date:null,morning_class_id:homeroom,aftercare_class_id:null,active:true});if(e){alert("老師已新增，但固定原班建立失敗：\n"+leyeUiMessage(e));}}
+  if(fixedAftercare){const {error:e}=await supabaseClient.from("staff_assignments").insert({staff_id:newStaff.id,assignment_date:null,morning_class_id:null,aftercare_class_id:fixedAftercare,active:true});if(e){alert("老師已新增，但固定課後班建立失敗：\n"+leyeUiMessage(e));}}
   await replaceStaffAliases(newStaff.id,aliasText);
   $("newStaffName").value=""; $("newStaffHomeroom").value=""; $("newStaffAftercare").value=""; $("newStaffAliases").value=""; toggleAddStaffBox(false);
   alert("✅ 老師資料已新增。"); await refreshStaffManagement();
@@ -5622,13 +5690,13 @@ async function addStaffMember(){
 async function replaceStaffAliases(staffId,aliasText){
   const aliases=[...new Set(String(aliasText||"").split(/[,，]/).map(v=>v.trim()).filter(Boolean))];
   const {error:disableError}=await supabaseClient.from("staff_aliases").update({active:false}).eq("staff_id",staffId);
-  if(disableError){alert("老師別名更新失敗：\n"+disableError.message);return false;}
+  if(disableError){alert("老師別名更新失敗：\n"+leyeUiMessage(disableError));return false;}
   for(const aliasName of aliases){
     const {data:existing,error:findError}=await supabaseClient.from("staff_aliases").select("id,staff_id").eq("alias_name",aliasName).maybeSingle();
-    if(findError){alert("老師別名檢查失敗：\n"+findError.message);return false;}
+    if(findError){alert("老師別名檢查失敗：\n"+leyeUiMessage(findError));return false;}
     if(existing&&existing.staff_id!==staffId){alert(`別名「${aliasName}」已經被其他老師使用，請先確認。`);return false;}
-    if(existing){const {error}=await supabaseClient.from("staff_aliases").update({active:true}).eq("id",existing.id);if(error){alert("老師別名更新失敗：\n"+error.message);return false;}}
-    else{const {error}=await supabaseClient.from("staff_aliases").insert({staff_id:staffId,alias_name:aliasName,active:true});if(error){alert("老師別名新增失敗：\n"+error.message);return false;}}
+    if(existing){const {error}=await supabaseClient.from("staff_aliases").update({active:true}).eq("id",existing.id);if(error){alert("老師別名更新失敗：\n"+leyeUiMessage(error));return false;}}
+    else{const {error}=await supabaseClient.from("staff_aliases").insert({staff_id:staffId,alias_name:aliasName,active:true});if(error){alert("老師別名新增失敗：\n"+leyeUiMessage(error));return false;}}
   }
   return true;
 }
@@ -5639,7 +5707,7 @@ async function toggleCurrentStaffActive(){
   const newActive=!staff.active;
   if(!confirm(`確定要${newActive?"重新啟用":"停用"}「${staff.display_name}」嗎？`)) return;
   const {error}=await supabaseClient.from("staff").update({active:newActive,updated_at:new Date().toISOString()}).eq("id",staff.id);
-  if(error){alert("更新老師狀態失敗：\n"+error.message);return;}
+  if(error){alert("更新老師狀態失敗：\n"+leyeUiMessage(error));return;}
   closeStaffEditor(); await refreshStaffManagement();
 }
 
@@ -5648,7 +5716,7 @@ async function unbindCurrentStaffLine(){
   const staff=staffList.find(s=>s.id===currentEditingStaffId); if(!staff?.line_user_id) return;
   if(!confirm(`確定解除「${staff.display_name}」的 LINE 綁定嗎？`)) return;
   const {error}=await supabaseClient.rpc("admin_unbind_teacher_line",{p_staff_id:staff.id});
-  if(error){alert("解除 LINE 綁定失敗：\n"+error.message);return;}
+  if(error){alert("解除 LINE 綁定失敗：\n"+leyeUiMessage(error));return;}
   alert("✅ LINE 綁定已解除。"); closeStaffEditor(); await refreshStaffManagement();
 }
 
@@ -5674,7 +5742,7 @@ async function issueStaffBindingCode(staffId){
   );
 
   if(error){
-    alert("產生教職員綁定碼失敗：\n"+error.message);
+    alert("產生教職員綁定碼失敗：\n"+leyeUiMessage(error));
     return;
   }
 
@@ -5723,7 +5791,7 @@ async function generateBulkTeacherLinks(){
           "有效期限":data.expires_at?formatDateTime(data.expires_at):"",
           "發送狀態":"尚未發送"
         });
-      }catch(e){failed.push(staff.display_name+"："+(e.message||String(e)));}
+      }catch(e){failed.push(staff.display_name+"："+(leyeUiMessage(e)));}
     }
     exportButton.disabled=bulkTeacherRows.length===0;
     status.textContent="成功 "+bulkTeacherRows.length+" 筆；失敗 "+failed.length+" 筆。"+(failed.length?" 失敗："+failed.join("；"):"")+" 請立即匯出 Excel 並分別私訊。";
@@ -5756,7 +5824,7 @@ async function reviewTeacherLineBinding(requestId,decision){
   const label=decision==="approved"?"確認綁定":"拒絕申請";
   if(!confirm(`確定要${label}嗎？`)) return;
   const {error}=await supabaseClient.rpc("admin_review_teacher_line_binding",{p_request_id:requestId,p_decision:decision,p_admin_note:null});
-  if(error){alert("LINE 綁定審核失敗：\n"+error.message);return;}
+  if(error){alert("LINE 綁定審核失敗：\n"+leyeUiMessage(error));return;}
   alert(`✅ 已${label}。`); await refreshStaffManagement();
 }
 
@@ -5830,7 +5898,7 @@ Excel 月排班：讀取檔案
     catch(err){
 
       console.error(err);
-      alert("Excel 讀取失敗：\n" + (err.message || String(err)));
+      alert("Excel 讀取失敗：\n" + (leyeUiMessage(err)));
 
     }
 
@@ -6704,7 +6772,7 @@ async function loadDatabaseScheduleView(yearArg,monthArg){
   ]);
   if(serial!==scheduleDbQuerySerial)return;
   if(formalResult.error||supportResult.error){
-    target.innerHTML=`<div class="empty">⚠️ 班表讀取失敗<br>${escapeHtml(formalResult.error?.message||supportResult.error?.message||'未知錯誤')}</div>`;
+    target.innerHTML=`<div class="empty">⚠️ 班表讀取失敗<br>${escapeHtml(leyeUiMessage(formalResult.error||supportResult.error))}</div>`;
     return;
   }
   const rows=[];
@@ -7283,7 +7351,7 @@ async function renderSchedulePreview(){
     alert(
       "班表匯入失敗：\n\n"
       +
-      error.message
+      leyeUiMessage(error)
     );
 
 
@@ -7955,7 +8023,7 @@ async function initializeSubstitutionManagement(){
   if(!date || !klass || !currentStaff || currentStaff.role!=="admin")return;
   date.value=getTaiwanDateString();
   const {data,error}=await supabaseClient.from("aftercare_classes").select("id,name").eq("active",true).order("name");
-  if(error){$("subStatus").textContent="班級讀取失敗："+error.message;return;}
+  if(error){$("subStatus").textContent="班級讀取失敗："+leyeUiMessage(error);return;}
   klass.innerHTML='<option value="">選擇班級</option>'+(data||[]).map(x=>'<option value="'+escapeHtml(x.id)+'">'+escapeHtml(x.name)+'</option>').join("");
 }
 async function refreshSubstituteChoices(){
@@ -7966,7 +8034,7 @@ async function refreshSubstituteChoices(){
   const previousAbs=absent.value,previousSub=teacher.value;
   $("subStatus").textContent="正在核對當日課後排班……";
   const {data,error}=await supabaseClient.rpc("admin_substitute_available_staff",{p_date:date,p_class_id:klass});
-  if(error){$("subStatus").textContent="排班查詢失敗："+error.message;return;}
+  if(error){$("subStatus").textContent="排班查詢失敗："+leyeUiMessage(error);return;}
   const opts=(arr,label)=>'<option value="">'+label+'</option>'+(arr||[]).map(x=>'<option value="'+escapeHtml(x.id)+'">'+escapeHtml(x.name)+'</option>').join("");
   absent.innerHTML=opts(data?.absent,"請選擇原排班老師");
   teacher.innerHTML=opts(data?.available,"請選擇代課老師");
@@ -7983,7 +8051,7 @@ async function submitAftercareSubstitution(){
   if(!confirm("確定調整 "+date+" 的課後班代課？此操作會變更當日接送授權。"))return;
   btn.disabled=true;$("subStatus").textContent="重新檢查排班衝突並儲存……";
   const {data,error}=await supabaseClient.rpc("assign_aftercare_substitute",{p_date:date,p_class_id:klass,p_absent_staff_id:absent,p_substitute_staff_id:teacher,p_note:$("subNote").value.trim()||null});
-  if(error){$("subStatus").textContent="儲存失敗："+error.message;btn.disabled=false;return;}
+  if(error){$("subStatus").textContent="儲存失敗："+leyeUiMessage(error);btn.disabled=false;return;}
   $("subStatus").textContent=data?.ok?"✅ 當日代課已安排，固定排班未修改。":"請重新確認代課結果。";
   await refreshSubstituteChoices();
 }
@@ -8052,7 +8120,7 @@ async function loadSingleGuardianOptions(){
     supabaseClient.rpc("admin_test_guardian_binding_options")
   ]);
   if(pilot.error || test.error){
-    output.textContent="讀取失敗："+(pilot.error?.message||test.error?.message);return;
+    output.textContent="讀取失敗："+(leyeUiMessage(pilot.error||test.error));return;
   }
   const base=[...(pilot.data?.rows||[]),...(Array.isArray(test.data)?test.data:[])];
   // 新增企鵝班家長：只查詢四個已核對的名額，不讀取其他家庭資料。
@@ -8082,7 +8150,7 @@ async function loadSingleGuardianOptions(){
     select.add(new Option(child+"｜家長名額 "+(row.family_slot||"?")+"｜"+role+(row.line_bound?"（已綁定）":"（未綁定）"),String(row.guardian_id)));
   }
   output.textContent="共讀取 "+singleGuardianOptions.length+" 位家長（含測試名額）。"+
-    (verifyError?" 新增的企鵝班家長因讀取權限限制尚未載入："+verifyError.message:
+    (verifyError?" 新增的企鵝班家長因讀取權限限制尚未載入："+leyeUiMessage(verifyError):
      eligible.length<4?" 企鵝班新增名額只驗證到 "+eligible.length+"／4 筆，請勿發送缺少的名額。":" 已包含企鵝班新增的 4 個家長名額。")+
     " 產碼仍需通過後端權限驗證。";
 }
@@ -8111,7 +8179,7 @@ async function issueSingleGuardianCode(){
     copy.type="button";copy.className="btn btnBlue";copy.textContent="複製專屬連結";
     copy.onclick=async()=>{try{await navigator.clipboard.writeText(url);alert("已複製，請私訊正確家長。");}catch(e){link.select();alert("請長按上方連結複製。");}};
     output.append(info,link,copy);
-  }catch(e){output.textContent="產生失敗："+(e?.message||String(e));}
+  }catch(e){output.textContent="產生失敗："+(leyeUiMessage(e));}
 }
 
 
@@ -8156,7 +8224,7 @@ async function loadClassBindingProgress(options={}){
  if(!currentStaff||!['admin','admin_viewer'].includes(currentStaff.role)){status.textContent='請先以行政帳號登入。';return;}
  status.textContent='正在更新各班統計…';
  const {data,error}=await supabaseClient.rpc('admin_class_binding_progress');
- if(error){status.textContent='統計查詢失敗：'+error.message;return;}
+ if(error){status.textContent='統計查詢失敗：'+leyeUiMessage(error);return;}
  renderBindingLinkCards(Array.isArray(data)?data:[]);updateSelectedBindingSummary();
  if(!options.skipDetails)await loadSelectedClassGuardianStatus();
 }
@@ -8167,7 +8235,7 @@ async function issueSelectedClassLinks(){
  if(!confirm('確認為 '+name+' 的未綁定、且無有效綁定碼的家長名額產生連結？\n\n舊的有效連結不會被重設。產生後請立即下載本次清單。'))return;
  target.textContent='正在產生連結…';
  const {data,error}=await supabaseClient.rpc('admin_issue_class_guardian_links',{p_class_id:selectedBindingClass,p_valid_days:14});
- if(error){target.textContent='產碼失敗：'+error.message;return;}
+ if(error){target.textContent='產碼失敗：'+leyeUiMessage(error);return;}
  generatedBindingRows=Array.isArray(data?.rows)?data.rows:[];
  target.replaceChildren();
  const note=document.createElement('p');note.textContent=name+'：新產生 '+generatedBindingRows.length+' 組；另外 '+(data?.already_has_valid_code??0)+' 個名額已有有效舊碼，未重設。';target.appendChild(note);
@@ -8270,13 +8338,13 @@ async function loadSelectedClassGuardianStatus(){
  box.textContent='正在讀取本班幼兒名單…';
  const {data,error}=await supabaseClient.rpc('admin_class_guardian_status',{p_class_id:requested});
  if(requested!==selectedBindingClass)return;
- if(error){box.textContent='名單讀取失敗：'+error.message;return;}
+ if(error){box.textContent='名單讀取失敗：'+leyeUiMessage(error);return;}
  classBindingDetailRows=Array.isArray(data)?data:[];classBindingDetailsLoadedFor=requested;
  const deliveryRes=await supabaseClient.rpc('admin_class_binding_delivery_status',{p_class_id:requested});
  if(requested!==selectedBindingClass)return;
  if(deliveryRes.error){
    const summary=document.getElementById('classBindingListSummary');
-   if(summary)summary.textContent='發送紀錄讀取失敗：'+deliveryRes.error.message;
+   if(summary)summary.textContent='發送紀錄讀取失敗：'+leyeUiMessage(deliveryRes.error);
    // Keep the list visible, but never present unknown delivery as confirmed.
  }
  classBindingDeliveryById=new Map((Array.isArray(deliveryRes.data)?deliveryRes.data:[]).map(x=>[String(x.guardian_id),x]));
@@ -8295,7 +8363,7 @@ async function markGuardianLinkDelivered(child,guardian,newStatus,button){
    });
    if(error)throw error;
    await loadSelectedClassGuardianStatus();
- }catch(e){button.disabled=false;alert('更新發送狀態失敗：'+(e.message||String(e)));}
+ }catch(e){button.disabled=false;alert('更新發送狀態失敗：'+(leyeUiMessage(e)));}
 }
 
 async function issueClassGuardianSingleLink(child,guardian,container,button){
@@ -8315,7 +8383,7 @@ async function issueClassGuardianSingleLink(child,guardian,container,button){
   container.append(field,copy,tip);
   guardian.has_valid_code=true;
   await loadClassBindingProgress({skipDetails:true});
- }catch(e){button.disabled=false;button.textContent='產生此名額連結';alert('產生失敗：'+(e.message||String(e)))}
+ }catch(e){button.disabled=false;button.textContent='產生此名額連結';alert('產生失敗：'+(leyeUiMessage(e)))}
 }
 
 
@@ -8387,7 +8455,7 @@ async function loadSemesterPickupPoints(){
     const total=semesterPointRows.reduce((n,r)=>n+r.points,0),three=semesterPointRows.filter(r=>r.points>=3).length;
     document.getElementById('pointSemesterStats').innerHTML=`<span class="pickupStat">記點幼兒 ${semesterPointRows.length} 人</span><span class="pickupStat">本學期 ${total} 點</span><span class="pickupStat waiting">達 3 點 ${three} 人</span><span class="pickupStat">${start} ～ ${end}</span>`;
     renderSemesterPickupPoints();
-  }catch(e){target.textContent='讀取失敗：'+(e.message||String(e));}
+  }catch(e){target.textContent='讀取失敗：'+(leyeUiMessage(e));}
 }
 function renderSemesterPickupPoints(){
   const target=document.getElementById('pointSemesterList');if(!target)return;
@@ -8402,6 +8470,6 @@ function renderSemesterPickupPoints(){
 
 
 <script src="leye-vacation-draft-v26.js?v=20261228-unified-v1"></script>
-<script src="leye-handover-draft-v12.js"></script>
+<script src="leye-handover-draft-v12.js?v=20261228-prompt-zh-v1"></script>
 </body>
 </html>
