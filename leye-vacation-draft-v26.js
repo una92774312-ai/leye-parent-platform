@@ -489,7 +489,52 @@ return {classes,group,matrixRows,shiftRows,addCare,withdraw}
 const C=globalThis.LeyeVacation, el=id=>document.getElementById(id), h=(t,v,cls)=>{const a=document.createElement(t);if(v!==undefined)a.textContent=v;if(cls)a.className=cls;return a};
 const demo=false;
 let plans=[],roster=[],classes=[],closed=[],plan=null,id=null,rev=0,busy=false,dirty=false;
-const clone=x=>JSON.parse(JSON.stringify(x)),status=t=>el('vcStatus').textContent=t, say=e=>status(e?.message||String(e));
+const vacationErrorText={
+ ACTIVE_SESSION_REQUIRED:'行政登入狀態已失效，請從教職員平台重新驗證身分。',
+ ADMIN_ONLY:'此功能僅限具備行政管理權限的老師。',
+ DRAFT_CHANGED_RELOAD:'計畫已由其他操作更新，請重新讀取。',
+ DRAFT_NOT_FOUND:'找不到此計畫，請重新讀取已儲存計畫。',
+ INTAKE_NOT_FOUND:'找不到已匯入的名冊，請重新讀取計畫，先不要重傳。',
+ FOUR_INTAKE_RUNTIME_NOT_READY:'寒暑假正式營運尚待驗收，目前只能使用草稿。',
+ FOUR_INTAKE_USE_INTEGRATED_WORKSPACE:'請使用上方整合匯入區，不需另外建立草稿。',
+ EXISTING_MANUAL_DATA_REVIEW_REQUIRED:'已有手動調整資料，請先核對，避免覆蓋。',
+ PLAN_INTAKE_DATES_MISMATCH:'匯入日期與服務日不一致，請核對日期。',
+ PLAN_GROUPS_DO_NOT_MATCH_INTAKE:'幼兒分班與開設班級不一致，請核對名冊。',
+ PLAN_TEACHER_GROUPS_DO_NOT_MATCH_INTAKE:'教師班表與開設班級不一致，請核對班表。',
+ PLAN_GROUPS_REQUIRED:'請先設定開設的班級。',
+ OPERATING_PLAN_CANNOT_LINK:'已開始營運的計畫不能直接覆蓋名冊。',
+ VACATION_PERIOD_OVERLAP:'寒暑假計畫日期重疊，請核對既有計畫。',
+ INVALID_DRAFT_DATES:'計畫日期設定不正確，請核對起迄日期。',
+ INVALID_SERVICE_DAYS:'服務日設定不正確，請核對休園日與日期。',
+ INVALID_DRAFT_HEADER:'計畫名稱或模式有誤，請核對設定。',
+ INVALID_DRAFT:'計畫資料不完整或格式有誤，請核對。',
+ INVALID_LINK:'無法連接匯入名冊與計畫，請重新讀取。',
+ INVALID_NAMED_SUPPORT_DRAFT:'外聘支援資料有誤，請核對。',
+ INVALID_REGISTRATION:'報名資料有誤，請核對名冊。',
+ REGISTRATION_UNCONFIRMED:'報名狀態尚未確認。',
+ INACTIVE_OR_UNKNOWN_CHILD:'名冊包含無法辨識或未啟用的幼兒，請核對。',
+ INVALID_VACATION_REQUEST:'申請資料有誤，請核對。',
+ INVALID_VACATION_REQUEST_HOURS:'申請時段有誤，請核對接回時間。',
+ INVALID_WITHDRAWAL_DRAFT:'退出資料有誤，請核對生效日。',
+ WITHDRAWAL_HAS_FUTURE_CARE:'幼兒仍有後續托育申請，請先核對。',
+ MISSING_VACATION_ROUTING_OR_SCHEDULE:'班級分配或老師排班尚未完成。',
+ STALE_OR_INELIGIBLE_VACATION_ROUTING:'班級或老師資料已異動，請重新核對。',
+ VACATION_FEES_NOT_CONFIRMED:'托育費用尚未確認。',
+ VACATION_QUOTE_MISMATCH:'收費試算結果不一致，請重新核對。',
+ AFTERCARE_ONLY_NOT_ALLOWED:'此幼兒不能只申請課後托育。',
+ PREPAID_OR_INVALID_EXTENSION:'此申請不符合延托資格或已包含預繳費用。'
+};
+function vacationError(e){
+ const x=String(e?.message??e??'').trim();
+ const k=Object.keys(vacationErrorText).find(code=>x===code||x.startsWith(code+':')||x.includes(code));
+ if(k)return vacationErrorText[k];
+ if(/JWT|session.*expired|invalid.*token|not authenticated|403|401/i.test(x))return vacationErrorText.ACTIVE_SESSION_REQUIRED;
+ if(/fetch|network|timeout|offline|connection/i.test(x))return '網路連線暫時中斷，請稍後重新讀取。';
+ if(/[㐀-鿿]/.test(x))return x.replace(/[A-Z][A-Z0-9]+(?:_[A-Z0-9]+)+/g,'系統檢查未通過');
+ return '此操作暫時未完成，請重新讀取或聯絡行政管理人員。';
+}
+function isVacationSessionError(e){return /ACTIVE_SESSION_REQUIRED|JWT expired|invalid.*token/i.test(String(e?.message??e??''))}
+const clone=x=>JSON.parse(JSON.stringify(x)),status=t=>el('vcStatus').textContent=t, say=e=>status(vacationError(e));
 const options=(a,rows,selected)=>{a.replaceChildren(...rows.map(([v,t])=>new Option(t,v)));if(rows.some(x=>x[0]===selected))a.value=selected;};
 const btn=(t,f)=>{let a=h('button',t,'btn btnGray');a.type='button';a.onclick=f;return a};
 const className=c=>classes.find(x=>x.id===c.morning_class_id)?.name||c.morning_class_id||'未分班';
@@ -533,7 +578,7 @@ function renderRoster(){
  for(let c of filtered()){let r=plan.registrations[c.id]||{status:'unconfirmed'},x=h('div',undefined,'vcitem'),s=h('select');options(s,Object.entries(names),r.status==='enrolled'?String(r.end):r.status);s.onchange=()=>{try{applyReg(plan,c,s.value);change();renderRoster();renderDaily()}catch(e){say(e);renderRoster()}};x.append(h('strong',c.name),h('small',className(c)+(plan.withdrawals?.[c.id]?'｜自 '+plan.withdrawals[c.id].effective+' 起退出':'')),s);if(plan.withdrawals?.[c.id])s.disabled=true;list.append(x)}
 }
 function bulk(){let r=filtered();if(!r.length||!confirm('確定調整目前顯示的 '+r.length+' 位幼兒？'))return;try{let copy=clone(plan);for(let c of r)applyReg(copy,c,val('vcBulk'));plan=copy;change();renderRoster();renderDaily()}catch(e){say(e)}}
-function quote(){try{sync();let q=C.quote(plan,val('vcChild'),val('vcDate'),Number(val('vcEndHour')),Number(val('vcHour')));el('vcQuote').textContent='整日加托 '+money(q.base)+' ＋ 課後／延托 '+money(q.extra)+' ＝ '+money(q.total);return q}catch(e){el('vcQuote').textContent=e.message;return null}}
+function quote(){try{sync();let q=C.quote(plan,val('vcChild'),val('vcDate'),Number(val('vcEndHour')),Number(val('vcHour')));el('vcQuote').textContent='整日加托 '+money(q.base)+' ＋ 課後／延托 '+money(q.extra)+' ＝ '+money(q.total);return q}catch(e){el('vcQuote').textContent=vacationError(e);return null}}
 function renderDaily(){
  let d=val('vcDate'),rows=C.daily(plan,roster,d),r=el('vcRequests'),list=el('vcDaily');r.replaceChildren();list.replaceChildren();
  for(let [k,a] of Object.entries(plan.requests).filter(([k,a])=>a.date===d)){let x=h('div',undefined,'vcitem'),c=roster.find(y=>y.id===a.id);x.append(h('strong',(c?.name||'不在目前名冊')+'｜'+a.quote.start+':00–'+a.desired+':00'),h('small',({pending:'待審',approved:'核准試算',cancelled:'已取消'})[a.status]+'｜'+money(a.quote.total)+'｜'+a.reason));if(a.status==='pending')x.append(btn('模擬核准',()=>{try{sync();C.check(plan,closed);C.decide(plan,k,'approved');change();renderDaily()}catch(e){say(e)}}));if(a.status!=='cancelled')x.append(btn('取消',()=>{if(confirm('取消加托草稿？')){C.decide(plan,k,'cancelled');if(a.plannedGroups&&plan.registrations[a.id]?.status==='none'){R.put(plan,C,S,roster,a.id,a.date,'day','');R.put(plan,C,S,roster,a.id,a.date,'after','')}change();renderDaily()}}));r.append(x)}
@@ -565,12 +610,12 @@ function vsRender(){
  root.replaceChildren();day.replaceChildren();
  const out=S.ensure(plan);
  for(let g of groups){
- let item=h('div',undefined,'vcitem');item.append(h('strong',g.name+'｜'+periodNames[g.period]),h('small','正式 '+g.formal+' 欄｜支援 '+g.support+' 欄'),btn('編輯',()=>{vsEdit=g.id;el('vsName').value=g.name;el('vsPeriod').value=g.period;el('vsFormal').value=String(g.formal);el('vsSupport').value=String(g.support);el('vsGroupSave').textContent='儲存班級設定'}),btn('移除',()=>{try{if(confirm('確認移除此假期班級？')){if(Object.values(plan.named_support||{}).some(w=>w.group_id===g.id))throw Error('已有外聘支援，請先核對');if(R.hasGroup(plan,g.id))throw Error('尚有幼兒分組，請先移除');S.removeGroup(plan,staff,g.id);change();vsRender()}}catch(e){vsStatus(e.message)}}));root.append(item);
+ let item=h('div',undefined,'vcitem');item.append(h('strong',g.name+'｜'+periodNames[g.period]),h('small','正式 '+g.formal+' 欄｜支援 '+g.support+' 欄'),btn('編輯',()=>{vsEdit=g.id;el('vsName').value=g.name;el('vsPeriod').value=g.period;el('vsFormal').value=String(g.formal);el('vsSupport').value=String(g.support);el('vsGroupSave').textContent='儲存班級設定'}),btn('移除',()=>{try{if(confirm('確認移除此假期班級？')){if(Object.values(plan.named_support||{}).some(w=>w.group_id===g.id))throw Error('已有外聘支援，請先核對');if(R.hasGroup(plan,g.id))throw Error('尚有幼兒分組，請先移除');S.removeGroup(plan,staff,g.id);change();vsRender()}}catch(e){vsStatus(vacationError(e))}}));root.append(item);
  let block=h('div',undefined,'vsGroup');block.append(h('strong',g.name+'　'+periodNames[g.period]));
  if(date)for(let x of S.coverage(plan,date,mode).filter(x=>x.g.id===g.id)){
  let item=h('div',undefined,'vcitem'+(vsSource===x.k?' vsMove':'')),s=h('select');
  const external=plan.named_support?.[x.k];let choices=[['',external?'外聘支援：'+external.name:'未排班'],...staff.filter(t=>t.active!==false&&t.role!=='admin_viewer').map(t=>[t.id,t.display_name])];if(x.staffId&&!choices.some(t=>t[0]===x.staffId))choices.push([x.staffId,staffLabel(x.staffId)]);
- options(s,choices,x.staffId||'');s.setAttribute('aria-label','選擇／更換代班老師 '+g.name+' '+x.i);s.onchange=()=>{try{if(external)throw Error('此欄為無帳號外聘支援，先移除該支援再排其他老師');S.assign(plan,staff,x.k,s.value);change();vsRender()}catch(e){vsRender();vsStatus(e.message)}};
+ options(s,choices,x.staffId||'');s.setAttribute('aria-label','選擇／更換代班老師 '+g.name+' '+x.i);s.onchange=()=>{try{if(external)throw Error('此欄為無帳號外聘支援，先移除該支援再排其他老師');S.assign(plan,staff,x.k,s.value);change();vsRender()}catch(e){vsRender();vsStatus(vacationError(e))}};
  let move=btn(vsSource===x.k?'取消選取':vsSource?'交換／移至此欄':'選取換班',()=>vsMove(x.k,x.staffId));
  move.disabled=!vsSource&&!x.staffId;
  item.draggable=!!x.staffId;item.ondragstart=e=>{vsSource=x.k;e.dataTransfer.setData('text/plain',x.k)};item.ondragover=e=>e.preventDefault();item.ondrop=e=>{e.preventDefault();if(vsSource&&vsSource!==x.k)vsMove(x.k,x.staffId)};
@@ -583,21 +628,21 @@ function vsRender(){
  let tbl=h('table'),head=h('tr');head.append(h('th','日期'));let cols=groups.flatMap(g=>['formal','support'].flatMap(t=>Array.from({length:g[t]},(_,i)=>({g,t,i:i+1}))));for(let x of cols)head.append(h('th',x.g.name+' '+(x.t==='formal'?'正式':'支援')+x.i));tbl.append(head);
  for(let d of plan.days){let row=h('tr');row.append(h('td',d));for(let x of cols){let k=S.slotKey(d,x.g.id,x.t,x.i),id=out.assignments[k],ext=plan.named_support?.[k];row.append(h('td',id?staffLabel(id):ext?ext.name+'（外聘支援）':'—'))}tbl.append(row)}el('vsMonth').replaceChildren(tbl);vrRender();vaRender();
 }
-function vsMove(k,staffId){try{if(!vsSource){if(!staffId)throw Error('來源欄位未排老師');vsSource=k;vsRender();return}if(vsSource===k){vsSource=null;vsRender();return}let a=S.ensure(plan).groups.find(g=>g.id===S.slotParts(vsSource).group),b=S.ensure(plan).groups.find(g=>g.id===S.slotParts(k).group);if(a?.period!==b?.period&&!confirm('兩個課後班的結束時間不同，確定換班？'))return;if(plan.named_support?.[k]||plan.named_support?.[vsSource])throw Error('外聘支援欄請先核對，不可直接與帳號換班');S.swap(plan,staff,vsSource,k);vsSource=null;change();vsRender()}catch(e){vsSource=null;vsRender();vsStatus(e.message)}}
-function vsSaveGroup(){try{let g={id:vsEdit||crypto.randomUUID(),name:val('vsName').trim(),period:val('vsPeriod'),formal:Number(val('vsFormal')),support:Number(val('vsSupport'))};if(!val('vsFormal')||!val('vsSupport'))throw Error('請填寫人力欄數');if(Object.values(plan.named_support||{}).some(w=>w.group_id===g.id))throw Error('已有外聘支援，請先核對後再編輯班級');S.upsertGroup(plan,staff,g);change();vsReset();vsRender()}catch(e){vsStatus(e.message)}}
+function vsMove(k,staffId){try{if(!vsSource){if(!staffId)throw Error('來源欄位未排老師');vsSource=k;vsRender();return}if(vsSource===k){vsSource=null;vsRender();return}let a=S.ensure(plan).groups.find(g=>g.id===S.slotParts(vsSource).group),b=S.ensure(plan).groups.find(g=>g.id===S.slotParts(k).group);if(a?.period!==b?.period&&!confirm('兩個課後班的結束時間不同，確定換班？'))return;if(plan.named_support?.[k]||plan.named_support?.[vsSource])throw Error('外聘支援欄請先核對，不可直接與帳號換班');S.swap(plan,staff,vsSource,k);vsSource=null;change();vsRender()}catch(e){vsSource=null;vsRender();vsStatus(vacationError(e))}}
+function vsSaveGroup(){try{let g={id:vsEdit||crypto.randomUUID(),name:val('vsName').trim(),period:val('vsPeriod'),formal:Number(val('vsFormal')),support:Number(val('vsSupport'))};if(!val('vsFormal')||!val('vsSupport'))throw Error('請填寫人力欄數');if(Object.values(plan.named_support||{}).some(w=>w.group_id===g.id))throw Error('已有外聘支援，請先核對後再編輯班級');S.upsertGroup(plan,staff,g);change();vsReset();vsRender()}catch(e){vsStatus(vacationError(e))}}
 function csvEncode(rows,cols){return '\ufeff'+[cols,...rows.map(r=>cols.map(c=>r[c]??''))].map(x=>x.map(v=>{let s=String(v);if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}).join(',')).join('\r\n')}
 function csvParse(s){s=s.replace(/^\ufeff/,'');let rows=[],r=[],v='',quoted=false;for(let i=0;i<s.length;i++){let c=s[i];if(quoted){if(c==='"'){if(s[i+1]==='"'){v+='"';i++}else quoted=false}else v+=c}else if(c==='"'&&!v)quoted=true;else if(c===','){r.push(v);v=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&s[i+1]==='\n')i++;r.push(v);if(r.some(Boolean))rows.push(r);r=[];v=''}else v+=c}if(quoted)throw Error('CSV 引號不完整');r.push(v);if(r.some(Boolean))rows.push(r);let header=rows.shift()||[];if(new Set(header).size!==header.length)throw Error('欄名重複');return rows.map(r=>Object.fromEntries(header.map((h,i)=>[h,r[i]??''])))}
 function download(text,name){let url=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'})),a=h('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 el('vsMode').onchange=()=>{vsSource=null;vsPending=null;el('vsImportPreview').replaceChildren();el('vsImportApply').disabled=true;vsReset();vsUpdateDays()};
 el('vsDate').onchange=()=>{options(el('vsCopyTo'),plan.days.filter(d=>d!==val('vsDate')).map(d=>[d,d]),val('vsCopyTo'));vsRender()};el('vsGroupSave').onclick=vsSaveGroup;el('vsGroupCancel').onclick=vsReset;
-el('vsCopy').onclick=()=>{try{S.copyDay(plan,staff,val('vsDate'),val('vsCopyTo'),val('vsMode'));change();vsStatus('排班已複製至 '+val('vsCopyTo'));vsRender()}catch(e){vsStatus(e.message)}};
+el('vsCopy').onclick=()=>{try{S.copyDay(plan,staff,val('vsDate'),val('vsCopyTo'),val('vsMode'));change();vsStatus('排班已複製至 '+val('vsCopyTo'));vsRender()}catch(e){vsStatus(vacationError(e))}};
 el('vsExport').onclick=()=>download(csvEncode(S.exportRows(plan,val('vsMode')).map(r=>({...r,staff_name:r.staff_id?staffLabel(r.staff_id):''})),['date','group_id','group_name','period','type','slot','staff_id','staff_name']),'寒暑假_'+val('vsMode')+'_班表.csv');
 el('vsStaffExport').onclick=()=>download(csvEncode(staff.filter(s=>s.active!==false&&s.role!=='admin_viewer'),['id','display_name']),'老師代碼對照.csv');
 el('vsImport').onchange=async()=>{vsPending=null;el('vsImportApply').disabled=true;let f=el('vsImport').files?.[0];if(!f)return;try{sync();let selected=id,basis=JSON.stringify(plan),mode=val('vsMode'),rows=await viRead(f);if(id!==selected||JSON.stringify(plan)!==basis||val('vsMode')!==mode)throw Error('草稿或班表已變更，請重新預覽');
  rows=I.scheduleRows(plan,S,staff,mode,rows);let clonePlan=clone(plan);S.importRows(clonePlan,staff,rows);vsPending={rows,id,basis,mode};
  el('vsImportPreview').replaceChildren(h('p','預覽 '+rows.length+' 欄，填入 '+rows.filter(r=>r.staff_id).length+' 筆；不覆蓋既有不同老師。'),...rows.filter(r=>r.staff_id).slice(0,15).map(r=>h('small',r.date+'｜'+(S.ensure(plan).groups.find(g=>g.id===r.group_id)?.name||r.group_id)+'｜'+staffLabel(r.staff_id),'vcitem')));el('vsImportApply').disabled=false;
- }catch(e){el('vsImportPreview').textContent=e.message}};
-el('vsImportApply').onclick=()=>{if(!vsPending)return;try{sync();if(vsPending.id!==id||vsPending.basis!==JSON.stringify(plan)||vsPending.mode!==val('vsMode'))throw Error('草稿或班表已變更，請重新預覽');S.importRows(plan,staff,vsPending.rows);change();vsPending=null;el('vsImportApply').disabled=true;el('vsImportPreview').textContent='已匯入草稿';vsRender()}catch(e){vsPending=null;el('vsImportApply').disabled=true;el('vsImportPreview').textContent=e.message}};
+ }catch(e){el('vsImportPreview').textContent=vacationError(e)}};
+el('vsImportApply').onclick=()=>{if(!vsPending)return;try{sync();if(vsPending.id!==id||vsPending.basis!==JSON.stringify(plan)||vsPending.mode!==val('vsMode'))throw Error('草稿或班表已變更，請重新預覽');S.importRows(plan,staff,vsPending.rows);change();vsPending=null;el('vsImportApply').disabled=true;el('vsImportPreview').textContent='已匯入草稿';vsRender()}catch(e){vsPending=null;el('vsImportApply').disabled=true;el('vsImportPreview').textContent=vacationError(e)}};
 
 const R=globalThis.LeyeVacationRouting;
 function vrRender(){if(!plan)return;let d=val('vcDate'),host=el('vrRows');host.replaceChildren();if(!plan.days.includes(d)){el('vrStatus').textContent='先選擇服務日';return}
@@ -655,8 +700,8 @@ async function viPreview(kind){const out=el('vi'+kind+'Preview'),apply=el('vi'+k
  }
  else{r=I.childGroups(plan,C,S,R,roster,classes,rows);out.replaceChildren(h('strong','核對 '+r.matched+' 筆｜填入 '+r.changes.length+' 筆｜不覆蓋不同編班'),...r.changes.slice(0,30).map(c=>h('small',[c.date,c.child,c.day,c.after].filter(Boolean).join('｜'),'vcitem')))}
  viPending[kind]={id,basis,plan:r.plan,route,complete};apply.disabled=false;
- }catch(e){if(generation===viGeneration)out.textContent=e.message}}
-function viApply(kind){const p=viPending[kind],out=el('vi'+kind+'Preview'),apply=el('vi'+kind+'Apply');if(!p)return;try{sync();if(p.id!==id||p.basis!==JSON.stringify(plan)||busy||(kind==='Roster'&&(p.route!==el('viRosterRoute').checked||p.complete!==el('vaCompleteRoster').checked)))throw Error('預覽後草稿已變更，請重新匯入');plan=p.plan;el('vcStart').value=plan.start;el('vcEnd').value=plan.end;change();viReset();renderDays();renderRoster();renderDaily();out.textContent='已匯入本期草稿；請按儲存寒暑假計畫草稿。沒有新增園務身分、發布模式或通知。';status('匯入完成，尚未儲存草稿。')}catch(e){viPending[kind]=null;apply.disabled=true;out.textContent=e.message}}
+ }catch(e){if(generation===viGeneration)out.textContent=vacationError(e)}}
+function viApply(kind){const p=viPending[kind],out=el('vi'+kind+'Preview'),apply=el('vi'+kind+'Apply');if(!p)return;try{sync();if(p.id!==id||p.basis!==JSON.stringify(plan)||busy||(kind==='Roster'&&(p.route!==el('viRosterRoute').checked||p.complete!==el('vaCompleteRoster').checked)))throw Error('預覽後草稿已變更，請重新匯入');plan=p.plan;el('vcStart').value=plan.start;el('vcEnd').value=plan.end;change();viReset();renderDays();renderRoster();renderDaily();out.textContent='已匯入本期草稿；請按儲存寒暑假計畫草稿。沒有新增園務身分、發布模式或通知。';status('匯入完成，尚未儲存草稿。')}catch(e){viPending[kind]=null;apply.disabled=true;out.textContent=vacationError(e)}}
 for(const k of ['Date','Roster','Group']){el('vi'+k+'File').onchange=()=>viPreview(k);el('vi'+k+'Apply').onclick=()=>viApply(k)}
 el('viRosterRoute').onchange=()=>viPreview('Roster');el('vaCompleteRoster').onchange=()=>viPreview('Roster');
 
@@ -670,7 +715,7 @@ async function releaseReview(){
   if(r?.review_only!==true||r?.revision!==rev||r?.id!==id||!Array.isArray(r.issues)||!Array.isArray(r.daily_roster))throw Error('驗收回傳格式錯誤，不能確認。');
   out.append(h('strong',r.ready_for_integration_test?'資料庫檢查通過（仍未上線）':'資料尚需修正，不可發布'),h('p','應到園人次 '+r.daily_roster.length+'｜臨時應收試算 NT$'+r.additional_due_preview));
   const messages={REGISTRATION_UNCONFIRMED:'報名狀態未確認',DAY_GROUP_REQUIRED:'缺少日間班級',AFTER_GROUP_REQUIRED:'缺少或不符課後班級',AFTER_GROUP_NOT_ALLOWED:'16點接回不應有課後班',DAY_STAFF_SLOT_REQUIRED:'日間正式老師缺班',AFTER_STAFF_SLOT_REQUIRED:'課後正式老師缺班',INACTIVE_SCHEDULE_STAFF:'排班包含無效老師',WITHDRAWAL_OPERATION_NOT_VERIFIED:'退出已在草稿生效，正式營運退出與收退費仍待驗收',NAMED_SUPPORT_OPERATION_NOT_VERIFIED:'外聘支援已記錄，正式排班呈現仍待驗收'};
-  for(const issue of r.issues.slice(0,100)){const child=roster.find(c=>c.id===issue.child_id);out.append(h('p',[messages[issue.code]||issue.code,issue.date,child?.name,issue.slot].filter(Boolean).join('｜')))}
+  for(const issue of r.issues.slice(0,100)){const child=roster.find(c=>c.id===issue.child_id);out.append(h('p',[messages[issue.code]||vacationError(issue.code),issue.date,child?.name,issue.slot].filter(Boolean).join('｜')))}
   if(r.issues.length>100)out.append(h('p','另有 '+(r.issues.length-100)+' 項待處理'));
   const legacy=await rpc('leye_vacation_legacy_overlap_review',{p_start:plan.start,p_end:plan.end});
   if(!legacy||!Number.isSafeInteger(legacy.total)||!Array.isArray(legacy.conflicts))throw Error('無法確認一般學期重疊紀錄');
@@ -678,7 +723,7 @@ async function releaseReview(){
   out.append(h('small','僅驗收草稿；不發送通知、不啟用寒暑假、不建立正式帳務。'));
 
 
- }catch(e){out.textContent='檢查未通過：'+(e?.message||String(e));}finally{busy=false;el('vcReleaseReview').disabled=false}
+ }catch(e){out.textContent='檢查未通過：'+(vacationError(e));}finally{busy=false;el('vcReleaseReview').disabled=false}
 }
 
 // Simplified administrative flow; all mutations remain revisioned drafts.
@@ -712,11 +757,11 @@ async function vaReadSchedules(files){
  let rows=[];for(const file of files){if(file.size>2*1024*1024)throw Error('檔案超過2MB');if(/\.csv$/i.test(file.name)){rows.push(...I.parseCSV(await file.text()));continue}
  if(!/\.(xlsx|xls)$/i.test(file.name)||typeof XLSX==='undefined')throw Error('僅支援Excel或CSV');
  const b=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:false});if(b.Workbook?.WBProps?.date1904)throw Error('請使用1900日期系統或西元日期CSV');
- for(const name of b.SheetNames){if(['填寫說明','說明'].includes(name))continue;let sheet=b.Sheets[name],raw=XLSX.utils.sheet_to_json(sheet,{header:1,raw:true,defval:'',blankrows:true});if(!raw.some(r=>r.some(x=>String(x??'').trim())))continue;try{const matrix=A.matrixRows(plan,I,S,raw,name,sheet['!merges']||[]);rows.push(...(matrix||I.tabular(raw.filter(r=>r.some(v=>String(v??'').trim())))))}catch(e){throw Error(name+'：'+e.message+'，請使用可辨識班級、時段、日期、老師與欄位的格式。')}}
+ for(const name of b.SheetNames){if(['填寫說明','說明'].includes(name))continue;let sheet=b.Sheets[name],raw=XLSX.utils.sheet_to_json(sheet,{header:1,raw:true,defval:'',blankrows:true});if(!raw.some(r=>r.some(x=>String(x??'').trim())))continue;try{const matrix=A.matrixRows(plan,I,S,raw,name,sheet['!merges']||[]);rows.push(...(matrix||I.tabular(raw.filter(r=>r.some(v=>String(v??'').trim())))))}catch(e){throw Error(name+'：'+vacationError(e)+'，請使用可辨識班級、時段、日期、老師與欄位的格式。')}}
  }return rows;
 }
-el('vaScheduleFile').onchange=async()=>{const files=[...el('vaScheduleFile').files],out=el('vaSchedulePreview'),apply=el('vaScheduleApply');vaPending=null;apply.disabled=true;const generation=++vaVersion;if(!files.length)return;try{sync();const selected=id,basis=JSON.stringify(plan),rows=await vaReadSchedules(files);if(generation!==vaVersion||id!==selected||basis!==JSON.stringify(plan))throw Error('草稿已變更，請重新匯入');const r=A.shiftRows(plan,I,S,staff,rows,vaAliases);if(!r.rows.length&&!r.external.length)throw Error('找不到排班資料');vaPending={id,basis,...r};out.replaceChildren(h('strong','預覽 '+r.rows.length+' 欄｜白天 '+r.rows.filter(x=>S.ensure(plan).groups.find(g=>g.id===x.group_id)?.period==='day').length+'｜課後 '+r.rows.filter(x=>S.ensure(plan).groups.find(g=>g.id===x.group_id)?.period!=='day').length),...r.rows.filter(r=>r.staff_id).slice(0,20).map(r=>{const g=S.ensure(plan).groups.find(g=>g.id===r.group_id);return h('small',r.date+'｜'+g.name+'｜'+periodNames[g.period]+'｜'+staffLabel(r.staff_id),'vcitem')}));if(r.external.length)out.append(h('p','外聘支援 '+r.external.length+' 筆（不建立帳號、不發 LINE，待核對）'),...r.external.map(e=>h('small',e.date+'｜'+S.ensure(plan).groups.find(g=>g.id===e.group_id)?.name+'｜'+e.name,'vcitem')));apply.disabled=false}catch(e){out.textContent=e.message}};
-el('vaScheduleApply').onclick=()=>{try{sync();if(!vaPending||vaPending.id!==id||vaPending.basis!==JSON.stringify(plan))throw Error('草稿已變更，請重新匯入');plan=vaPending.plan;vaPending=null;change();el('vaScheduleApply').disabled=true;el('vaSchedulePreview').textContent='已匯入教師班表草稿。';vsRender();vaRender()}catch(e){el('vaSchedulePreview').textContent=e.message;el('vaScheduleApply').disabled=true}};
+el('vaScheduleFile').onchange=async()=>{const files=[...el('vaScheduleFile').files],out=el('vaSchedulePreview'),apply=el('vaScheduleApply');vaPending=null;apply.disabled=true;const generation=++vaVersion;if(!files.length)return;try{sync();const selected=id,basis=JSON.stringify(plan),rows=await vaReadSchedules(files);if(generation!==vaVersion||id!==selected||basis!==JSON.stringify(plan))throw Error('草稿已變更，請重新匯入');const r=A.shiftRows(plan,I,S,staff,rows,vaAliases);if(!r.rows.length&&!r.external.length)throw Error('找不到排班資料');vaPending={id,basis,...r};out.replaceChildren(h('strong','預覽 '+r.rows.length+' 欄｜白天 '+r.rows.filter(x=>S.ensure(plan).groups.find(g=>g.id===x.group_id)?.period==='day').length+'｜課後 '+r.rows.filter(x=>S.ensure(plan).groups.find(g=>g.id===x.group_id)?.period!=='day').length),...r.rows.filter(r=>r.staff_id).slice(0,20).map(r=>{const g=S.ensure(plan).groups.find(g=>g.id===r.group_id);return h('small',r.date+'｜'+g.name+'｜'+periodNames[g.period]+'｜'+staffLabel(r.staff_id),'vcitem')}));if(r.external.length)out.append(h('p','外聘支援 '+r.external.length+' 筆（不建立帳號、不發 LINE，待核對）'),...r.external.map(e=>h('small',e.date+'｜'+S.ensure(plan).groups.find(g=>g.id===e.group_id)?.name+'｜'+e.name,'vcitem')));apply.disabled=false}catch(e){out.textContent=vacationError(e)}};
+el('vaScheduleApply').onclick=()=>{try{sync();if(!vaPending||vaPending.id!==id||vaPending.basis!==JSON.stringify(plan))throw Error('草稿已變更，請重新匯入');plan=vaPending.plan;vaPending=null;change();el('vaScheduleApply').disabled=true;el('vaSchedulePreview').textContent='已匯入教師班表草稿。';vsRender();vaRender()}catch(e){el('vaSchedulePreview').textContent=vacationError(e);el('vaScheduleApply').disabled=true}};
 el('vaScheduleTemplate').onclick=()=>{try{if(typeof XLSX==='undefined')throw Error('Excel元件未載入');const b=XLSX.utils.book_new(),columns=['日期','教師姓名','白天班級','白天人員類型','白天欄位','課後班級','課後人員類型','課後欄位','下班時間'];XLSX.utils.book_append_sheet(b,XLSX.utils.aoa_to_sheet([columns]),'教師班表');XLSX.utils.book_append_sheet(b,XLSX.utils.aoa_to_sheet([['填寫說明'],['同一老師同一天一列。日期用西元YYYY-MM-DD。'],['白天／課後選實際開設班級；正式/支援類型與欄位編號須一致。'],['下班時間16:00、17:00或18:00，依課後班時段填寫。']]),'填寫說明');XLSX.writeFile(b,'寒暑假_教師班表.xlsx')}catch(e){say(e)}};
 // V28 no-files preparation and visual preview. Never opens a backend gate.
 const theme=globalThis.LeyeSeasonTheme;
@@ -768,7 +813,24 @@ el('vcLoad').before(unified);
 const legacy=h('details');legacy.id='fourLegacyAdvanced';legacy.className='vcitem';legacy.append(h('summary','進階：其他寒暑假計畫'),h('p','新版四表計畫已整合，不需使用舊版手動編輯器。此區僅保留其他尚未連接原檔的計畫。'));
 unified.after(legacy);for(const k of ['vcLoad','vcStatus','vcWorkspace']){const a=el(k);if(a)legacy.append(a)}
 function note(t){statusBox.replaceChildren(h('p',t))}
-function clearFour(){gen++;candidate=null;context=null;currentPlan=null;allPlans=[];allRoster=[];allStaff=[];allClasses=[];allAliases=[];closedRows=[];saveSource.disabled=true;preview.disabled=true;planSelect.replaceChildren();childSummary.replaceChildren();teacherSummary.replaceChildren();groupBox.replaceChildren();statusBox.replaceChildren();autoLoaded=false;progress.replaceChildren(h('strong','請登入行政帳號後查看寒假計畫'))}
+function sessionHelp(){
+ note('行政登入狀態已失效，已儲存的寒暑假計畫未因此刪除。請先從教職員平台重新驗證，不要重新匯入名冊。');
+ const link=h('a','返回教職員平台重新登入','btn btnGray');link.href='teacher.html';statusBox.append(link);
+}
+async function recoverVacationSession(version){
+ if(typeof teacherSessionClient==='undefined'||!teacherSessionClient.auth?.getSession||!teacherSessionClient.auth?.getUser||!supabaseClient.auth?.setSession||typeof currentUser==='undefined'||!currentUser?.id||!currentStaff?.id)return false;
+ const userId=currentUser.id,staffId=currentStaff.id,stillSame=()=>version===gen&&currentUser?.id===userId&&currentStaff?.id===staffId&&currentStaff?.role==='admin'&&currentStaff?.active===true;
+ try{
+  const {data,error}=await teacherSessionClient.auth.getSession();const ts=data?.session;
+  if(error||!ts?.access_token||!ts?.refresh_token||ts.user?.id!==userId||!stillSame())return false;
+  const [verified,profile,proof]=await Promise.all([teacherSessionClient.auth.getUser(),teacherSessionClient.rpc('admin_session_profile'),teacherSessionClient.rpc('leye_vacation_drafts')]);
+  if(verified.error||verified.data?.user?.id!==userId||profile.error||profile.data?.id!==staffId||profile.data?.role!=='admin'||profile.data?.active!==true||proof.error||!Array.isArray(proof.data)||!stillSame())return false;
+  const established=await supabaseClient.auth.setSession({access_token:ts.access_token,refresh_token:ts.refresh_token});
+  return !established.error&&established.data?.session?.user?.id===userId&&stillSame();
+ }catch(_){return false}
+}
+
+function clearFour(){gen++;candidate=null;context=null;currentPlan=null;allPlans=[];allRoster=[];allStaff=[];allClasses=[];allAliases=[];closedRows=[];saveSource.disabled=true;preview.disabled=true;planSelect.replaceChildren();starts.value=ends.value='';childSummary.replaceChildren();teacherSummary.replaceChildren();groupBox.replaceChildren();statusBox.replaceChildren();autoLoaded=false;progress.replaceChildren(h('strong','請登入行政帳號後查看寒假計畫'))}
 for(const f of inputs)f.onchange=()=>{gen++;candidate=null;saveSource.disabled=true;note('資料已有變更，請選齊四份檔案後重新核對。')};
 if(supabaseClient?.auth?.onAuthStateChange)supabaseClient.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT')clearFour()});
 async function fourContext(){await admin();
@@ -790,17 +852,24 @@ function renderFour(r,restored=false){renderPlanHeader();statusBox.replaceChildr
 }
 function rehydrate(p){const children=p.children.map(c=>({...c,name:allRoster.find(a=>a.id===c.child_id)?.name||'幼兒資料已異動'})),shifts=p.shifts.map(t=>({...t,name:allStaff.find(a=>a.id===t.staff_id)?.display_name||'教師資料已異動',eligible:allStaff.find(a=>a.id===t.staff_id)?.role!=='admin_viewer'}));const stats=p.dates.map(date=>{let ds=children.map(c=>c.days.find(d=>d.date===date));return {date,total:ds.filter(d=>d.end!=null).length,h16:ds.filter(d=>d.end===16).length,h17:ds.filter(d=>d.end===17).length,h18:ds.filter(d=>d.end===18).length,dayTeachers:shifts.filter(t=>t.date===date&&t.mode==='day').length,afterTeachers:shifts.filter(t=>t.date===date&&t.mode==='after').length}});return {children,shifts,stats,counts:{registration:children.length,day:children.filter(c=>c.days.some(d=>d.end!=null)).length,after:children.filter(c=>c.days.some(d=>d.end>16)).length,teachers:new Set(shifts.map(t=>t.staff_id)).size,shifts:shifts.length},errors:[],warnings:[...new Set(shifts.filter(t=>!t.eligible).map(t=>'教師為行政檢視身分，正式排班前請確認：'+t.name))]}}
 async function showCurrentSource(){if(!currentPlan)return;const id=currentPlan.plan.four_intake_id;if(!id){childSummary.textContent='此計畫尚未整合名冊。';teacherSummary.textContent='此計畫尚未整合教師班表。';childUpload.open=teacherUpload.open=true;note('請上傳資料後核對。');return}let version=gen;const p=await rpc('leye_four_intake_open',{p_id:id});if(version!==gen||currentPlan?.plan.four_intake_id!==id)return;if(p?.schema!==1||!Array.isArray(p.children)||!Array.isArray(p.shifts)||JSON.stringify(p.dates)!==JSON.stringify(currentPlan.plan.days))throw Error('整合的逐日資料與計畫日期不一致');renderFour(rehydrate(p),true)}
-async function reloadFour(){if(autoBusy)return;autoBusy=true;gen++;candidate=null;saveSource.disabled=true;try{setFourContext(await fourContext());autoLoaded=true;await showCurrentSource()}catch(e){note('讀取未完成：'+e.message)}finally{autoBusy=false}}
-planSelect.onchange=async()=>{gen++;candidate=null;saveSource.disabled=true;currentPlan=allPlans.find(p=>p.id===planSelect.value)||null;if(!currentPlan){note('請選擇計畫');return}renderPlanHeader();try{await showCurrentSource()}catch(e){note(e.message)}};
+async function reloadFour(){if(autoBusy)return;autoBusy=true;const version=++gen;candidate=null;saveSource.disabled=true;preview.disabled=true;reloadBtn.disabled=true;progress.replaceChildren(h('strong','正在讀取寒暑假計畫…'));try{
+ let x;try{x=await fourContext()}catch(e){
+  if(version!==gen)return;
+  if(!isVacationSessionError(e)||!await recoverVacationSession(version))throw e;
+  if(version!==gen)return;x=await fourContext();
+ }
+ if(version!==gen)return;setFourContext(x);await showCurrentSource();if(version!==gen)return;autoLoaded=true;
+ }catch(e){if(version!==gen)return;clearFour();progress.replaceChildren(h('strong',isVacationSessionError(e)?'行政登入已失效':'暫時無法讀取寒暑假計畫'));if(isVacationSessionError(e))sessionHelp();else note(vacationError(e)+' 已儲存的資料不會因讀取失敗而刪除，請重新讀取計畫。')}finally{autoBusy=false;reloadBtn.disabled=false}}
+planSelect.onchange=async()=>{gen++;candidate=null;saveSource.disabled=true;currentPlan=allPlans.find(p=>p.id===planSelect.value)||null;if(!currentPlan){note('請選擇計畫');return}renderPlanHeader();try{await showCurrentSource()}catch(e){note(vacationError(e))}};
 async function runFour(){const version=++gen;candidate=null;saveSource.disabled=true;preview.disabled=true;note('讀取四份原檔並核對正式名冊…');
  try{if(!currentPlan)throw Error('請先選擇已儲存計畫');if(inputs.some(x=>!x.files[0]))throw Error('請於第3、4步選齊四份 Excel 檔案');if(typeof XLSX==='undefined')throw Error('Excel元件未載入，請重新開啟頁面');const x=await fourContext();if(version!==gen)return;setFourContext(x);if(!currentPlan)throw Error('計畫已異動');const days=currentPlan.plan.days;
  const parsed=await Promise.all(inputs.map(async(f,i)=>{const file=f.files[0];if(!/\.(xlsx|xls)$/i.test(file.name)||file.size>2*1024*1024)throw Error('僅支援2MB以內Excel');const book=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:false});return F.source(book,days,['registration','day','after','teacher'][i],XLSX)}));if(version!==gen)return;
  const excluded=new Set(context.children.map(c=>c.id)),staffExcluded=new Set(context.staff.map(s=>s.id)),validRoster=allRoster.filter(c=>c.active&&!excluded.has(c.id)),validStaff=allStaff.filter(s=>s.active&&!staffExcluded.has(s.id));
  const r=F.merge(...parsed,days,validRoster,allClasses,validStaff,allAliases);if(r.missing.length)r.errors.push('有 '+r.missing.length+' 位正式服務幼兒未出現在參加名冊，請補齊，不會自動停用。');renderFour(r);
  if(!r.errors.length){const payload={schema:1,dates:days,children:r.children.map(({child_id,original_class_id,days})=>({child_id,original_class_id,days})),shifts:r.shifts.map(({staff_id,date,mode,group,end})=>({staff_id,date,mode,group,end}))};candidate={id:crypto.randomUUID(),plan_id:currentPlan.id,revision:currentPlan.revision,payload};saveSource.disabled=false}
- }catch(e){if(version===gen)note('核對未完成：'+(e.message||String(e)))}finally{preview.disabled=false}
+ }catch(e){if(version===gen)note('核對未完成：'+(vacationError(e)))}finally{preview.disabled=false}
 }
-async function storeFour(){if(!candidate)return;const x=candidate;saveSource.disabled=true;try{await admin();if(x!==candidate||currentPlan?.id!==x.plan_id||currentPlan?.revision!==x.revision)throw Error('資料已變更，請重新預覽');const r=await rpc('leye_four_intake_save_linked',{p_plan_id:x.plan_id,p_expected_revision:x.revision,p_intake_id:x.id,p_payload:x.payload});if(r?.id!==x.plan_id||r.source_id!==x.id||r.formal_operation!==false||r.plan?.four_intake_id!==x.id)throw Error('無法確認整合保存結果');currentPlan={id:r.id,revision:r.revision,plan:r.plan};allPlans=allPlans.map(z=>z.id===r.id?currentPlan:z);candidate=null;options(planSelect,[['','選擇已儲存計畫'],...allPlans.map(b=>[b.id,b.plan.title+'｜第 '+b.revision+' 版'])],currentPlan.id);renderFour(rehydrate(x.payload),true);for(const f of inputs)f.value='';}catch(e){note('保存未確認：'+(e.message||String(e))+'。請先重新讀取計畫，不需重複送出。');candidate=null;saveSource.disabled=true}}
+async function storeFour(){if(!candidate)return;const x=candidate;saveSource.disabled=true;try{await admin();if(x!==candidate||currentPlan?.id!==x.plan_id||currentPlan?.revision!==x.revision)throw Error('資料已變更，請重新預覽');const r=await rpc('leye_four_intake_save_linked',{p_plan_id:x.plan_id,p_expected_revision:x.revision,p_intake_id:x.id,p_payload:x.payload});if(r?.id!==x.plan_id||r.source_id!==x.id||r.formal_operation!==false||r.plan?.four_intake_id!==x.id)throw Error('無法確認整合保存結果');currentPlan={id:r.id,revision:r.revision,plan:r.plan};allPlans=allPlans.map(z=>z.id===r.id?currentPlan:z);candidate=null;options(planSelect,[['','選擇已儲存計畫'],...allPlans.map(b=>[b.id,b.plan.title+'｜第 '+b.revision+' 版'])],currentPlan.id);renderFour(rehydrate(x.payload),true);for(const f of inputs)f.value='';}catch(e){note('保存未確認：'+(vacationError(e))+'。請先重新讀取計畫，不需重複送出。');candidate=null;saveSource.disabled=true}}
 // Auto-load existing integrated plan on authorized panel opening; never write.
 const vacationPanel=el('leyeVacationPanel');
 function fourAutoLoad(){if(autoBusy||autoLoaded||vacationPanel.hidden||!vacationPanel.open||!currentStaff||currentStaff.role!=='admin'||currentStaff.active!==true||candidate||inputs.some(f=>f.files.length))return;void reloadFour()}
