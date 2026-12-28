@@ -1591,12 +1591,12 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
 <div class="summaryNumber red" id="pendingCount">0</div>
 <div class="summaryOwner">臨托、延托｜行政確認</div>
 </div>
-<div class="summaryCard summaryAction" onclick="openRequestView('temporary')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openRequestView('temporary')}" role="button" tabindex="0">
+<div class="summaryCard summaryAction" onclick="openRequestView('temporary_today')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openRequestView('temporary_today')}" role="button" tabindex="0">
 <div class="summaryLabel">今日臨托</div>
 <div class="summaryNumber purple" id="temporaryCount">0</div>
 <div class="summaryOwner">行政確認</div>
 </div>
-<div class="summaryCard summaryAction" onclick="openRequestView('extended')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openRequestView('extended')}" role="button" tabindex="0">
+<div class="summaryCard summaryAction" onclick="openRequestView('extended_today')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openRequestView('extended_today')}" role="button" tabindex="0">
 <div class="summaryLabel">今日延托</div>
 <div class="summaryNumber green" id="extendedCount">0</div>
 <div class="summaryOwner">行政確認</div>
@@ -3949,57 +3949,31 @@ async function completePickupRecord(
   hideError();
 
 
-  const {
-    data:requestData,
-    error:requestError
-  } =
-    await supabaseClient
-      .from("requests")
-      .select(
-        `
-          id,
-          request_date,
-          child_id,
-          guardian_id,
-          request_type,
-          status,
-          requested_start_time,
-          requested_end_time,
-          reason,
-          care_group,
-          assigned_aftercare_class_code,
-          admin_note,
-          cancelled_at,
-          cancel_reason,
-          cancel_note,
-          created_at
-        `
-      )
-      .order(
-        "created_at",
-        {
-          ascending:false
-        }
-      );
-
-
-  if(
-    requestError
-  ){
-
-    showError(
-      "讀取 requests 失敗："
-      +
-      requestError.message
-    );
-
-    return;
-
+  // Service-date scope ensures advance requests for today are not hidden by later submissions
+  // or the default API row cap. Keep a stable tie-breaker across pages.
+  const dayForRequests=getTaiwanDateString();
+  const fields="id,request_date,child_id,guardian_id,request_type,status,requested_start_time,requested_end_time,reason,care_group,assigned_aftercare_class_code,admin_note,cancelled_at,cancel_reason,cancel_note,created_at";
+  async function readRequestScope(scope){
+    const pageSize=500, rows=[];
+    for(let offset=0;;offset+=pageSize){
+      let q=supabaseClient.from("requests").select(fields);
+      q=scope==="today"?q.eq("request_date",dayForRequests):scope==="future"?q.gt("request_date",dayForRequests):q.lt("request_date",dayForRequests);
+      const {data,error}=await q.order("request_date",{ascending:scope==="future"}).order("created_at",{ascending:false}).order("id",{ascending:true}).range(offset,offset+pageSize-1);
+      if(error)throw error;
+      const page=data||[];rows.push(...page);
+      if(page.length<pageSize)return rows;
+    }
   }
-
-
-  requests =
-    requestData || [];
+  try{
+    const [todayRows,futureRows,pastRows]=await Promise.all(["today","future","past"].map(readRequestScope));
+    requests=[...todayRows,...futureRows,...pastRows];
+  }catch(requestError){
+    showError("讀取申請失敗："+(requestError.message||String(requestError))+"。請重新整理，不可將不完整清單視為零筆。");
+    $("requestList").innerHTML='<div class="empty">無法確認完整申請資料，請重新整理。</div>';
+    for(const id of ["pendingCount","temporaryCount","extendedCount","leaveCount"]){if($(id))$(id).textContent="—";}
+    if($("requestPendingBadge"))$("requestPendingBadge").textContent="待處理（讀取失敗）";
+    return;
+  }
   const day=getTaiwanDateString();
   const leaveResponse=await supabaseClient.rpc('leye_aftercare_leave_list',{p_start:day,p_end:day});
   adminAftercareLeaveReadFailed=!!leaveResponse.error;
@@ -4320,7 +4294,7 @@ function setFilter(
   );
 
 
-  const visualFilter = filter === "leave_today" ? "leave" : filter;
+  const visualFilter = filter.endsWith("_today") ? filter.slice(0,-6) : filter;
   const selected =
     $(
       "tab"
@@ -4397,120 +4371,63 @@ async function adminCancelRequest(id,btn){
  try{const {data,error}=await supabaseClient.rpc("admin_cancel_request_safe",{p_request_id:id,p_note:note.trim()});if(error||!data?.ok)throw new Error(error?.message||"取消未完成");alert("已取消申請");await refreshRequests();await refreshDailyCareFees();await refreshCareCashPending();}catch(e){alert(e.message||String(e));}finally{btn.disabled=false;}
 }
 
-function renderRequests(){
-  if($("familyBatchToolbar"))$("familyBatchToolbar").style.display=currentStaff?.role==="admin"?"":"none";
-
-  let list =
-    requests.filter(r => r.status !== "cancelled");
-
-  const scopeHint = $("requestScopeHint");
-  if (scopeHint) {
-    const todayOnly = currentFilter === "leave_today";
-    scopeHint.style.display = todayOnly ? "block" : "none";
-    if (todayOnly) {
-      const today = getTaiwanDateString();
-      const count = requests.filter(r => r.request_type === "leave" && r.request_date === today && !["cancelled", "rejected"].includes(r.status)).length + todayAdminAftercareLeaves().length;
-      scopeHint.textContent = `📅 今日（${today}）請假共 ${count} 筆。若要查看其他日期，請點上方「請假」分頁。`;
-    }
-  }
-
-
-  if(
-    currentFilter === "pending"
-  ){
-
-    list =
-      list.filter(
-        r =>
-        r.status === "pending"
-        &&
-        (
-          r.request_type === "temporary"
-          ||
-          r.request_type === "extended"
-        )
-      );
-
-  }
-
-
-  if(
-    currentFilter === "leave" || currentFilter === "leave_today"
-  ){
-
-    const today = getTaiwanDateString();
-    list = list.filter(r =>
-      r.request_type === "leave"
-      && (currentFilter !== "leave_today" || (
-        r.request_date === today && r.status !== "rejected"
-      ))
-    );
-
-  }
-
-
-  if(
-    currentFilter === "temporary"
-  ){
-
-    list =
-      list.filter(
-        r =>
-        r.request_type === "temporary"
-      );
-
-  }
-
-
-  if(
-    currentFilter === "extended"
-  ){
-
-    list =
-      list.filter(
-        r =>
-        r.request_type === "extended"
-      );
-
-  }
-
-
-  const aftercareCards=['all','leave','leave_today'].includes(currentFilter)?todayAdminAftercareLeaves().map(adminAftercareLeaveCardHtml).join(""):"";
-  const aftercareError=['all','leave','leave_today'].includes(currentFilter)&&adminAftercareLeaveReadFailed?'<div class="helper">課後請假資料暫時讀取失敗，請重新整理。</div>':"";
-  if(
-    !list.length && !aftercareCards && !aftercareError
-  ){
-
-    $("requestList").innerHTML =
-      `
-        <div class="empty">
-          目前沒有符合條件的申請。
-        </div>
-      `;
-
-    return;
-
-  }
-
-
-  const groups=[]; const byKey=new Map();
-  for(const r of list){
-    if(r.request_type!=="leave" || !r.created_at){groups.push([r]);continue;}
+// Date-first ordering applies only to display; fees, application status and review logic are unchanged.
+function adminRequestDateOrder(a,b,today=getTaiwanDateString()){
+  const date=x=>String(x.request_date||x.pickup_date||"");
+  const rank=x=>date(x)===today?0:date(x)>today?1:2;
+  const delta=rank(a)-rank(b);
+  if(delta)return delta;
+  const byDate=date(a).localeCompare(date(b));
+  return (rank(a)===2?-byDate:byDate)
+    || String(b.created_at||"").localeCompare(String(a.created_at||""))
+    || String(a.id||"").localeCompare(String(b.id||""));
+}
+function adminGroupedRequestHtml(list,today){
+  const groups=[],byKey=new Map();
+  for(const r of list.slice().sort((a,b)=>adminRequestDateOrder(a,b,today))){
+    if(r.request_type!=="leave"||!r.created_at){groups.push([r]);continue;}
     const key=JSON.stringify([r.child_id,r.guardian_id,r.status,r.care_group,r.requested_start_time,r.requested_end_time,r.reason,r.note,r.admin_note,Math.floor(Date.parse(r.created_at)/60000)]);
     if(!byKey.has(key)){const g=[];byKey.set(key,g);groups.push(g);}
     byKey.get(key).push(r);
   }
-  $("requestList").innerHTML=aftercareError+aftercareCards+groups.map(g=>{
+  return groups.map(g=>{
     if(g.length===1)return requestCardHtml(g[0]);
-    g.sort((a,b)=>a.request_date.localeCompare(b.request_date));
-    const dates=[...new Set(g.map(r=>r.request_date))];
-    if(dates.length!==g.length || dates.some((d,i)=>i>0 && Date.parse(d)-Date.parse(dates[i-1])!==86400000))return g.map(requestCardHtml).join("");
+    const dates=[...new Set(g.map(r=>r.request_date))].sort();
+    if(dates.length!==g.length||dates.some((d,i)=>i>0&&Date.parse(d)-Date.parse(dates[i-1])!==86400000))return g.map(requestCardHtml).join("");
     const child=childrenMap[g[0].child_id];
     return `<details class="requestCard"><summary style="cursor:pointer;font-weight:900">${escapeHtml(child?pilotChildShortName(child.name):"幼兒")}｜連續請假 ${dates.length} 天 · ${escapeHtml(dates[0])}～${escapeHtml(dates[dates.length-1])}</summary><div class="helper">展開查看每日申請與操作</div>${g.map(requestCardHtml).join("")}</details>`;
   }).join("");
-
 }
-
+function renderRequests(){
+  if($("familyBatchToolbar"))$("familyBatchToolbar").style.display=currentStaff?.role==="admin"?"":"none";
+  const today=getTaiwanDateString();
+  const filter=currentFilter.endsWith("_today")?currentFilter.slice(0,-6):currentFilter;
+  const todayOnly=currentFilter.endsWith("_today");
+  let list=requests.filter(r=>r.status!=="cancelled");
+  if(filter==="pending")list=list.filter(r=>r.status==="pending"&&["temporary","extended"].includes(r.request_type));
+  else if(["leave","temporary","extended"].includes(filter))list=list.filter(r=>r.request_type===filter);
+  if(todayOnly)list=list.filter(r=>r.request_date===today&&r.status!=="rejected");
+  const aftercareRows=["all","leave"].includes(filter)?todayAdminAftercareLeaves():[];
+  const aftercareCards=aftercareRows.map(adminAftercareLeaveCardHtml).join("");
+  const aftercareError=["all","leave"].includes(filter)&&adminAftercareLeaveReadFailed?'<div class="helper">課後請假資料暫時讀取失敗，請重新整理。</div>':"";
+  const current=list.filter(r=>r.request_date===today);
+  const future=list.filter(r=>r.request_date>today);
+  const past=list.filter(r=>r.request_date<today);
+  const scopeHint=$("requestScopeHint");
+  if(scopeHint){
+    scopeHint.style.display="block";
+    scopeHint.textContent=todayOnly?`📅 今日（${today}）共 ${current.length+aftercareRows.length} 筆。查看其他日期請點上方對應分頁。`:
+      "依實際服務日期排列：今日優先、未來由近到遠、歷史由新到舊。";
+  }
+  const empty='<div class="empty">目前沒有符合條件的申請。</div>';
+  const todayHtml=aftercareError+aftercareCards+adminGroupedRequestHtml(current,today);
+  const section=(label,count,html,kind,expanded)=>`<details class="requestDateSection" data-request-date-section="${kind}" ${expanded?"open":""} style="border:1px solid #e3eae4;border-radius:12px;padding:9px;margin:8px 0"><summary style="cursor:pointer;font-weight:800">${label}｜${count} 筆</summary><div style="margin-top:8px">${html||empty}</div></details>`;
+  // Keep historical pending approvals visible; non-actionable history is collapsed by default.
+  const oldOpen=!!$("requestList")?.querySelector('[data-request-date-section="past"][open]');
+  $("requestList").innerHTML=section(`今日 ${today}`,current.length+aftercareRows.length,todayHtml,"today",true)
+    +(todayOnly?"":section("未來申請",future.length,adminGroupedRequestHtml(future,today),"future",true)
+    +section("歷史紀錄（點選查看）",past.length,adminGroupedRequestHtml(past,today),"past",filter==="pending"||oldOpen||past.some(r=>r.status==="pending")));
+}
 
 /*
 ==================================================
@@ -8979,15 +8896,16 @@ async function refreshCareCashPending(){
     if(error)throw error;
     if(!Array.isArray(data))throw new Error("帳務資料格式異常");
     const rows=data;
-    const rs=rows.filter(x=>x.kind==="review").sort((a,b)=>String(b.request_date).localeCompare(String(a.request_date))),ds=rows.filter(x=>x.kind==="debt"),cs=rows.filter(x=>x.kind==="change");
+    const today=getTaiwanDateString(),ordered=rows.slice().sort((a,b)=>adminRequestDateOrder(a,b,today));
+    const rs=ordered.filter(x=>x.kind==="review"),ds=ordered.filter(x=>x.kind==="debt"),cs=ordered.filter(x=>x.kind==="change");
     summary.textContent="待核對 "+rs.length+" 筆 NT$"+rs.reduce((n,x)=>n+Number(x.amount_due||0),0)+"（非欠費）｜待補繳 "+ds.length+" 筆 NT$"+ds.reduce((n,x)=>n+Number(x.amount_due),0)+"｜待找零 "+cs.length+" 筆 NT$"+cs.reduce((n,x)=>n+Number(x.change_due),0);
     if(!rs.length)review.textContent="目前沒有待核對紀錄。";
     let month="";
     for(const x of rs){
-      const m=String(x.request_date).slice(0,7);
+      const rawMonth=String(x.request_date).slice(0,7), scope=x.request_date===today?"今日":x.request_date>today?"未來":"歷史",m=scope+" "+rawMonth;
       if(m!==month){
         month=m;
-        const group=rs.filter(r=>String(r.request_date).slice(0,7)===m);
+        const group=rs.filter(r=>String(r.request_date).slice(0,7)===rawMonth&&(r.request_date===today?"今日":r.request_date>today?"未來":"歷史")===scope);
         const title=document.createElement("strong");
         title.textContent=m+"｜"+group.length+" 筆，待核對 NT$"+group.reduce((n,r)=>n+Number(r.amount_due||0),0);
         review.append(title);
