@@ -81,7 +81,7 @@ function holidayMonthBoard(r,p,context,allStaff,baseCurrent,conflicts,initialMon
   for(let d=1;d<=n;d++){const date=month+'-'+String(d).padStart(2,'0'),dayRows=rows.filter(t=>t.date===date&&t.mode===mode);
    if((half==='first'&&d>15)||(half==='second'&&d<16)||(onlyFilled&&!dayRows.length))continue;
    const tr=h('tr',undefined,dayRows.length?'':'scheduleDbEmptyDate');tr.dataset.holidayDate=date;tr.append(h('td',date.slice(5).replace('-','/'),'scheduleDateCell'),h('td','日一二三四五六'[new Date(date+'T12:00:00Z').getUTCDay()],'scheduleWeekCell'));
-   g.forEach((x,j)=>{const indexes=rows.map((t,i)=>({t,i})).filter(o=>o.t.date===date&&o.t.mode===mode&&o.t.group===x.name);for(let k=0;k<maxSlots[j];k++){const td=h('td',undefined,'scheduleTeacherCell');const o=indexes[k];if(!o)td.append(h('span','—','scheduleDbCalendarEmpty'));else{const b=h('button',name(o.t.staff_id),'holidayTeacher');b.type='button';b.dataset.holidaySlot=String(o.i);if(o.t.mode==='after'){const time=h('small','下班 '+o.t.end+':00','scheduleTeacherMeta');time.style.display='block';b.append(time)}if(staffById.get(o.t.staff_id)?.role==='admin_viewer'){const warning=h('small','身分待確認','scheduleTeacherMeta');warning.style.display='block';b.append(warning)}b.style.setProperty('--teacher-color',color(o.t.staff_id));b.disabled=!editable(o.t);b.draggable=!b.disabled;
+   g.forEach((x,j)=>{const indexes=rows.map((t,i)=>({t,i})).filter(o=>o.t.date===date&&o.t.mode===mode&&o.t.group===x.name);for(let k=0;k<maxSlots[j];k++){const td=h('td',undefined,'scheduleTeacherCell');const o=indexes[k];if(!o)td.append(h('span','—','scheduleDbCalendarEmpty'));else{const b=h('button',name(o.t.staff_id),'holidayTeacher');b.type='button';b.dataset.holidaySlot=String(o.i);if(o.t.mode==='after'){const time=h('small',o.t.end+':00','scheduleTeacherMeta');time.style.display='block';b.append(time)}if(staffById.get(o.t.staff_id)?.role==='admin_viewer'){const warning=h('small','身分待確認','scheduleTeacherMeta');warning.style.display='block';b.append(warning)}b.style.setProperty('--teacher-color',color(o.t.staff_id));b.disabled=!editable(o.t);b.draggable=!b.disabled;
    b.onclick=()=>{if(selection&&!(selection.kind==='slot'&&selection.i===o.i))applySelection(o.i);else chooseSlot(o.i)};
    b.ondragstart=e=>{if(b.disabled){e.preventDefault();return}chooseSlot(o.i);dragFrom='slot:'+o.i;e.dataTransfer.setData('text/plain',dragFrom);e.dataTransfer.effectAllowed='move'};b.ondragover=e=>{if(selection?.date===o.t.date&&!b.disabled){e.preventDefault();b.classList.add('holidayDrop')}};b.ondragleave=()=>b.classList.remove('holidayDrop');b.ondrop=e=>{e.preventDefault();b.classList.remove('holidayDrop');if(dragFrom&&e.dataTransfer.getData('text/plain')===dragFrom)applySelection(o.i);dragFrom=null};b.ondragend=()=>{dragFrom=null;root.querySelectorAll('.holidayDrop').forEach(el=>el.classList.remove('holidayDrop'))};td.append(b)}tr.append(td)}});
    tbody.append(tr)
@@ -111,17 +111,17 @@ async function mount(target,year,month,records,serial){
  const ordinaryDates=new Set(records.map(r=>r.date));let entries=[],staff=[],ctx=null,conflicts=new Set();
  function setVisible(holiday){regularChildren.forEach(e=>e.style.display=holiday?'none':priorStyle.get(e));back.hidden=!holiday;select.hidden=!holiday;tools.style.display=holiday?'flex':'none';editor.hidden=!holiday}
  function allowLeave(){if(s.board?.holidaySaving?.()){status.textContent='班表正在儲存，請稍候。';return false}return !s.board?.holidayDirty?.()||confirm('尚有未儲存的班表異動，確定放棄？')}
- function showRegular(){if(!allowLeave())return;editor.replaceChildren();s.board=null;s.entry=null;setVisible(false);status.textContent=entries.length?'本月寒暑假服務日已在下方日期列標記；點選白天／課後即可調整。':'本月沒有寒暑假托育服務日。'}
+ function showRegular(){if(!allowLeave())return;editor.replaceChildren();s.board=null;s.entry=null;setVisible(false);status.textContent=entries.length?'點選日期列的寒暑假班表即可查看與調整。':'本月沒有寒暑假托育服務日。'}
  function name(id){return staff.find(x=>x.id===id)?.display_name||'教師待核對'}
  function markRows(){
   for(const tr of target.querySelectorAll('tr[data-db-day]')){
    const date=tr.dataset.dbDay,matching=entries.filter(e=>e.plan.plan.days.includes(date));if(!matching.length)continue;const e=matching[0],plan=e.plan.plan;
    if(ordinaryDates.has(date)||matching.length>1){conflicts.add(date);const cell=tr.querySelector('.scheduleDateCell');if(cell&&!cell.querySelector('[data-holiday-conflict]')){const note=h('small','假期日期待核對');note.dataset.holidayConflict='1';note.style.color='#9e3e23';cell.append(note)}continue;}
    const cells=[...tr.children];if(cells.length<3)continue;let cols=cells.slice(2).reduce((n,x)=>n+(Number(x.colSpan)||1),0);cells.slice(2).forEach(x=>x.remove());const info=h('td');info.colSpan=cols;info.style.cssText='text-align:left;white-space:normal!important;padding:8px;background:#eff6fb;color:#25465a';
-   const season=plan.kind==='summer'?'☀️ 暑假托育':'❄️ 寒假托育';info.append(h('strong',season+'｜'+(e.payload?'已匯入教師班表':'尚未匯入教師班表')));
-   if(e.payload){for(const mode of ['day','after']){const shift=e.payload.shifts.filter(t=>t.date===date&&t.mode===mode);if(!shift.length)continue;const line=h('div',undefined,'scheduleDbControls');const counts=[...new Set(shift.map(t=>t.group))];line.append(h('b',mode==='day'?'白天：':'課後：'));for(const g of counts){const label=h('small',g+' '+shift.filter(t=>t.group===g).map(t=>name(t.staff_id)+(mode==='after'?' '+t.end+':00':'')).join('、'));label.style.cssText='background:white;padding:4px 6px;border-radius:6px';line.append(label)}info.append(line)}
-    const actions=h('div',undefined,'scheduleDbControls');actions.append(btn('白天加托（08:00–16:00）',()=>openEntry(e,'day',date)),btn('課托（16:00–18:00）',()=>openEntry(e,'after',date)));info.append(actions);
-   }else{const a=h('a','前往寒暑假設定匯入');a.href=setup.href;info.append(a)}
+   const label=plan.kind==='summer'?'☀️ 暑假班表':'❄️ 寒假班表';
+   if(e.payload){const open=btn(label,()=>openEntry(e,'after',date));open.className='scheduleSheetFilter';open.style.cssText='min-width:118px;margin:0;padding:8px 14px;font-weight:800';info.append(open);}
+   else{const a=h('a',label+'（待匯入）','scheduleSheetFilter');a.href=setup.href;a.style.textDecoration='none';info.append(a)}
+
    tr.append(info);tr.dataset.hasAssignments=e.payload?.shifts.some(t=>t.date===date)?'1':'0';tr.classList.remove('scheduleDbEmptyDate');
   }
   const mainTitle=regularChildren.find(x=>x.classList.contains('scheduleSheetToolbar'));const title=mainTitle?.querySelector('.scheduleSheetToolbarTitle'),help=mainTitle?.querySelector('.scheduleSheetToolbarHelp');if(title)title.textContent='平日與寒暑假月排班｜'+key.replace('-','/');if(help&&!help.textContent.includes('平日統計'))help.append('（平日統計；寒暑假另列於日期列。）');if(typeof filterScheduleDbRows==='function')filterScheduleDbRows();
@@ -154,9 +154,9 @@ async function mount(target,year,month,records,serial){
   if(!alive())return;
   options(select,entries.map(e=>[e.plan.id,e.plan.plan.title]),entries[0]?.plan.id);
   markRows();const counts=new Set(entries.flatMap(e=>e.plan.plan.days.filter(d=>d.startsWith(key)))).size;
-  status.replaceChildren(h('span','本月包含 '+counts+' 個寒暑假服務日，已標記在日期列。'));
+  status.replaceChildren(h('span','本月有 '+counts+' 個寒暑假服務日。'));
   if(conflicts.size)status.append(h('small',' 有 '+conflicts.size+' 日與平日或其他計畫重疊，請先核對；相關寒暑假異動已鎖定。'));
-  const quick=h('div',undefined,'scheduleDbControls');for(const e of entries){const b=btn((e.plan.plan.kind==='summer'?'☀️':'❄️')+' '+e.plan.plan.title+'・白天／課後',()=>openEntry(e,'after'));if(!e.payload)b.disabled=true;quick.append(b)}host.insertBefore(quick,tools);
+  const quick=h('div',undefined,'scheduleDbControls');for(const e of entries){const b=btn(e.plan.plan.kind==='summer'?'☀️ 暑假班表':'❄️ 寒假班表',()=>openEntry(e,'after'));if(!e.payload)b.disabled=true;quick.append(b)}host.insertBefore(quick,tools);
   const params=new URLSearchParams(location.search);if(params.get('scheduleMonth')===key&&params.get('holiday')==='1'){const e=entries.find(x=>x.payload);if(e)openEntry(e,'after')}
  }catch(e){if(!alive())return;status.textContent='寒暑假班表讀取未完成：'+vacationError(e);tools.style.display='flex';back.hidden=true;select.hidden=true}
 }
