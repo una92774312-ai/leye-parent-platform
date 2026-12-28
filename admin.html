@@ -2031,7 +2031,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
 <div class="helper">正式啟用名單以 27 位人員為主；此處只顯示目前啟用中的教職員。</div>
 <div class="manageTabs">
 <button class="manageTab active" id="manageTabStaff" onclick="setManageTab('staff')" type="button">👩‍🏫 老師名單</button>
-<button class="manageTab" id="manageTabRoster" onclick="setManageTab('roster')" type="button">🎒 幼兒課後名單</button>
+<button class="manageTab" id="manageTabRoster" onclick="setManageTab('roster')" type="button">🎒 幼生名冊／課後照顧班</button>
 <button class="manageTab" id="manageTabSchedule" onclick="setManageTab('schedule')" type="button">📅 月排班／拖曳換班</button>
 <button class="manageTab" id="manageTabLine" onclick="setManageTab('line')" type="button">🔗 LINE 綁定</button>
 </div>
@@ -2061,8 +2061,16 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
 <div id="staffManageList"><div class="empty">請先登入行政帳號。</div></div>
 </div>
 <div class="manageSection" id="manageRosterSection">
-<div class="manageCard">
-<div class="manageCardTitle">🎒 固定課後照顧名單管理</div>
+<div class="manageTabs" id="rosterViewTabs" style="margin-bottom:12px;flex-wrap:wrap">
+<button type="button" class="manageTab active" id="rosterViewDay" onclick="setRosterView('day')">幼生名冊</button>
+<button type="button" class="manageTab" id="rosterViewAfter" onclick="setRosterView('after')">課後照顧班</button>
+<button type="button" class="manageTab" id="rosterViewVacationDay" disabled onclick="setRosterView('vacationDay')">寒托幼生名冊（加托）</button>
+<button type="button" class="manageTab" id="rosterViewVacationAfter" disabled onclick="setRosterView('vacationAfter')">寒托課後名冊</button>
+</div>
+<div class="helper" id="holidayRosterAvailability"></div>
+<div id="holidayRosterContainer" hidden></div><style>#manageRosterSection [hidden]{display:none!important} #rosterViewTabs button:disabled{opacity:.45;cursor:not-allowed}</style>
+<div class="manageCard" id="ordinaryRosterContainer">
+<div class="manageCardTitle" id="ordinaryRosterTitle">🎒 幼生名冊</div>
 <p class="helper">新增、退出、換班或變更 17:00／18:00 梯次。選擇生效日後保存；原班與已完成紀錄不變。當天 16:00 後須從次日開始生效。</p>
 <div class="staffEditGrid">
 <label><span class="helper">查詢／生效日期</span><input id="rosterDate" type="date" onchange="loadFixedCareRoster()"/></label>
@@ -6129,13 +6137,29 @@ function setManageTab(tab){
     $(ids[0])?.classList.toggle("active",key===tab);
     $(ids[1])?.classList.toggle("active",key===tab);
   });
-  if(tab==="roster") loadFixedCareRoster();
+  if(tab==="roster"){setRosterView("day");return window.LeyeUnifiedHolidaySchedule?.checkRosterAvailability();}
   if(tab==="line") renderLineBindingManagement();
   if(tab==="schedule") loadDatabaseScheduleView();
 }
 
 // Fixed aftercare roster: reads and writes only through admin-checked RPCs.
-let fixedCareRoster={children:[],classes:[]},fixedCareEdit=null,fixedCareSeq=0,fixedCareDate="",fixedCareBusy=false;
+let fixedCareRoster={children:[],classes:[]},fixedCareEdit=null,fixedCareSeq=0,fixedCareDate="",fixedCareBusy=false,rosterView="day";
+function setRosterView(view,initialDate=null){
+ if(currentStaff?.role!=="admin"||fixedCareBusy)return;
+ const holiday=view==="vacationDay"||view==="vacationAfter";
+ if(holiday&&$(view==="vacationDay"?"rosterViewVacationDay":"rosterViewVacationAfter").disabled)return;
+ rosterView=view;closeFixedCareEditor();
+ for(const [k,id] of Object.entries({day:"rosterViewDay",after:"rosterViewAfter",vacationDay:"rosterViewVacationDay",vacationAfter:"rosterViewVacationAfter"}))$(id).classList.toggle("active",view===k);
+ $("ordinaryRosterContainer").hidden=holiday;$("holidayRosterContainer").hidden=!holiday;
+ if(holiday){window.LeyeUnifiedHolidaySchedule?.openRoster(view==="vacationDay"?"day":"after",initialDate);return}
+ window.LeyeUnifiedHolidaySchedule?.clearRoster();
+ $("ordinaryRosterTitle").textContent=view==="day"?"🎒 幼生名冊":"🎒 固定課後照顧班";
+ $("rosterMorning").value="";$("rosterShift").value="";$("rosterCareClass").value="";$("rosterSearch").value="";
+ $("rosterCareClass").closest("label").hidden=view==="day";
+ $("rosterShift").closest("label").hidden=false;
+ $("rosterShift").querySelector('option[value="16:00"]').disabled=view==="after";
+ loadFixedCareRoster();
+}
 function fixedCareClock(c){return c.scheduled_pickup_time?.slice(0,5)||"16:00";}
 function fixedCareSummary(c){
   const t=fixedCareClock(c);
@@ -6174,16 +6198,25 @@ function renderFixedCareRoster(){
   const list=$("rosterList"),counts=$("rosterCounts");list.replaceChildren();counts.replaceChildren();
   const morning=$("rosterMorning").value,shift=$("rosterShift").value,careClass=$("rosterCareClass").value,keyword=$("rosterSearch").value.trim();
   const all=fixedCareRoster.children;
+  const visible=rosterView==="after"?all.filter(c=>["17:00","18:00"].includes(fixedCareClock(c))):all;
   for(const [label,n] of [["全園",all.length],["16:00",all.filter(c=>fixedCareClock(c)==="16:00").length],["17:00",all.filter(c=>fixedCareClock(c)==="17:00").length],["18:00",all.filter(c=>fixedCareClock(c)==="18:00").length]]){
     const count=document.createElement("span");count.className="staffStatBox";count.textContent=label+"："+n+" 人";counts.append(count);
   }
-  const filtered=all.filter(c=>(!morning||c.morning_class_id===morning)&&(!shift||fixedCareClock(c)===shift)&&(!careClass||c.aftercare_class_id===careClass)&&(!keyword||c.name.includes(keyword)));
+  const filtered=visible.filter(c=>(!morning||c.morning_class_id===morning)&&(!shift||fixedCareClock(c)===shift)&&(!careClass||c.aftercare_class_id===careClass)&&(!keyword||c.name.includes(keyword)));
   if(!filtered.length){list.textContent="沒有符合條件的幼兒。";return;}
-  for(const c of filtered){
+  const grouped=new Map();for(const c of filtered){
+    const key=rosterView==="after"?(fixedCareRoster.classes.find(a=>a.id===c.aftercare_class_id)?.name||"課後班待核對"):(c.morning_class_name||"原班待核對");
+    if(!grouped.has(key))grouped.set(key,[]);grouped.get(key).push(c);
+  }
+  for(const [key,children] of grouped){
+   const group=document.createElement("details");group.className="manageCard";group.open=true;
+   const heading=document.createElement("summary");heading.textContent=key+"｜"+children.length+" 人";heading.style.fontWeight="800";group.append(heading);list.append(group);
+   for(const c of children){
     const row=document.createElement("div");row.className="manageCard";row.style.cssText="margin-top:8px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap";
     const desc=document.createElement("div"),name=document.createElement("strong"),info=document.createElement("div");
-    name.textContent=c.morning_class_name+"｜"+c.name;info.className="helper";info.textContent=fixedCareSummary(c)+(c.next_change?"｜另有 "+c.next_change+" 生效方案":"")+(Number(c.plan_count)>1?"｜方案重疊，需核對":"");
-    desc.append(name,info);const btn=document.createElement("button");btn.type="button";btn.className="btn btnBlue";btn.textContent="調整";btn.disabled=Number(c.plan_count)>1||fixedCareBusy;btn.onclick=()=>openFixedCareEditor(c.id);row.append(desc,btn);list.append(row);
+    name.textContent=c.name;info.className="helper";info.textContent=fixedCareSummary(c)+(c.next_change?"｜另有 "+c.next_change+" 生效方案":"")+(Number(c.plan_count)>1?"｜方案重疊，需核對":"");
+    desc.append(name,info);const btn=document.createElement("button");btn.type="button";btn.className="btn btnBlue";btn.textContent="調整";btn.disabled=Number(c.plan_count)>1||fixedCareBusy;btn.onclick=()=>openFixedCareEditor(c.id);row.append(desc,btn);group.append(row);
+   }
   }
 }
 function openFixedCareEditor(id){
@@ -9606,6 +9639,6 @@ async function submitFamilyBatchReview(){
 }
 
 </script>
-<script src="leye-unified-holiday-schedule.js?v=20261228-compact-v3"></script>
+<script src="leye-unified-holiday-schedule.js?v=20261228-roster-v1"></script>
 </body>
 </html>
