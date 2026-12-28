@@ -675,20 +675,27 @@ el('vcChild').onchange=()=>{let r=plan?.registrations[val('vcChild')];el('vcHour
 for(let k of ['vcHour','vcEndHour'])el(k).onchange=quote;
 // V33: four original-school workbooks. Standalone intake only, never publish or change operating plan.
 const F=globalThis.LeyeFourImport;
-const intake=h('details');intake.id='leyeFourIntake';intake.className='vcitem';
-intake.append(h('summary','📥 寒假四份 Excel 原檔｜匯入、核對與保存'),h('p','可直接使用園方原始工作表。先核對，再保存獨立匯入草稿；不收費、不通知、不切換營運。'),h('p','獨立匯入草稿保留每日是否參加、16/17/18接送時間與教師個別下班時間；尚未套用至一般寒假營運計畫。','vcnotice'));
+const intake=h('details');intake.id='leyeFourIntake';intake.className='vcitem';intake.open=true;
+intake.append(h('summary','📋 寒假托育｜主要工作區'));
+const progress=h('div',undefined,'vcnotice');progress.id='fourProgress';progress.append(h('strong','準備進度'),h('p','① 匯入原檔　② 核對資料　③ 正式啟用（尚未開放）'));intake.append(progress);
+const result=h('div',undefined,'vcnotice');result.id='fourIntakeResult';result.setAttribute('aria-live','polite');intake.append(result);
+const upload=h('details');upload.id='fourUpload';upload.append(h('summary','📥 上傳／更新四份 Excel 原檔'),h('p','首次上傳或名冊有異動才需要使用。先核對，再保存匯入草稿。'));intake.append(upload);
 const dateRow=h('div',undefined,'vcgrid'),starts=h('input'),ends=h('input');starts.type=ends.type='date';starts.value='2027-01-25';ends.value='2027-01-29';
 function groupInput(label,node){const l=h('label',label);l.append(node);return l}
-dateRow.append(groupInput('服務開始日',starts),groupInput('服務結束日',ends));intake.append(dateRow);
-const inputs=['參加名冊','加托名冊（含全班）','寒假課後名冊','寒托教師排班'].map((label,i)=>{let f=h('input');f.type='file';f.accept='.xlsx,.xls';f.id='fourExcel'+i;intake.append(groupInput(label,f));return f});
-const result=h('div',undefined,'vcnotice'),savedList=h('select');result.id='fourIntakeResult';result.setAttribute('aria-live','polite');
+dateRow.append(groupInput('服務開始日',starts),groupInput('服務結束日',ends));upload.append(dateRow);
+const inputs=['參加名冊','加托名冊（含全班）','寒假課後名冊','寒托教師排班'].map((label,i)=>{let f=h('input');f.type='file';f.accept='.xlsx,.xls';f.id='fourExcel'+i;upload.append(groupInput(label,f));return f});
+const savedList=h('select');
 const actions=h('div',undefined,'vcrow');let gen=0,candidate=null,context=null,allRoster=[],allStaff=[],allClasses=[],allAliases=[];
 const preview=btn('核對四份 Excel',runFour),saveSource=btn('保存核對後匯入草稿',storeFour),loadSources=btn('載入已保存的匯入草稿',fetchFour),openSaved=btn('開啟選取的匯入草稿',restoreFour);preview.id='fourIntakePreview';saveSource.id='fourIntakeSave';saveSource.disabled=true;openSaved.disabled=true;
-actions.append(preview,saveSource,loadSources);intake.append(actions,groupInput('先前保存的匯入草稿',savedList),openSaved,result);
+actions.append(preview,saveSource);upload.append(actions);
+const archive=h('details');archive.append(h('summary','歷次保存紀錄（需要時查看）'),loadSources,groupInput('先前保存的匯入草稿',savedList),openSaved);intake.append(archive);
 el('vcLoad').before(intake);
-function clearFour(){gen++;candidate=null;context=null;allRoster=[];allStaff=[];allClasses=[];allAliases=[];saveSource.disabled=true;openSaved.disabled=true;savedList.replaceChildren();result.replaceChildren()}
+const legacy=h('details');legacy.id='fourLegacyAdvanced';legacy.className='vcitem';legacy.append(h('summary','進階：舊版手動計畫／費用設定／季節畫面預覽'),h('p','新版四表匯入已完成時，不需再使用下方舊表單重複匯入。舊草稿尚未與新匯入草稿合併，數字可能不同；保留此區供特殊編輯。'));
+intake.after(legacy);for(const k of ['vcSeasonPreview','vcLoad','vcStatus','vcWorkspace']){const a=el(k);if(a)legacy.append(a)}
+
+function clearFour(){gen++;candidate=null;context=null;allRoster=[];allStaff=[];allClasses=[];allAliases=[];saveSource.disabled=true;openSaved.disabled=true;savedList.replaceChildren();result.replaceChildren();autoLoaded=false;progress.replaceChildren(h('strong','請登入行政帳號後查看寒假工作區'))}
 for(const f of [...inputs,starts,ends])f.onchange=()=>{gen++;candidate=null;saveSource.disabled=true;result.textContent='檔案或日期已變更，請重新核對。'};
-if(supabaseClient?.auth?.onAuthStateChange)supabaseClient.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT')clearFour()});
+let autoLoaded=false,autoBusy=false;if(supabaseClient?.auth?.onAuthStateChange)supabaseClient.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT')clearFour()});
 async function fourContext(){await admin();
  const [ctx,r,c,s,al,closedRows]=await Promise.all([rpc('leye_four_intake_context'),read('children','id,name,morning_class_id,seat_no,active'),read('classes','id,name,active'),read('staff','id,display_name,role,active'),read('staff_aliases','id,staff_id,alias_name,active'),read('school_closed_dates','closed_date,closed_type','closed_date')]);
  if(!ctx||!Array.isArray(ctx.children)||!Array.isArray(ctx.staff)||!Array.isArray(ctx.batches))throw Error('未取得行政匯入範圍，請重新登入');
@@ -696,11 +703,12 @@ async function fourContext(){await admin();
 }
 function setFourContext(x){context=x.ctx;allRoster=x.r;allStaff=x.s;allClasses=x.c;allAliases=x.al;options(savedList,[['','選擇匯入草稿'],...context.batches.map(b=>[b.id,b.dates[0]+'～'+b.dates.at(-1)+'｜'+b.children+'位幼兒｜'+b.shifts+'筆班表｜'+new Date(b.created_at).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'})])]);openSaved.disabled=context.batches.length===0}
 function fourScopeSummary(){const counts={test:0,excluded:0};for(const x of context.children)counts[x.kind]=(counts[x.kind]||0)+1;const scope=new Set(context.children.map(x=>x.id));const allowed=allRoster.filter(c=>c.active&&!scope.has(c.id));const box=h('details');box.append(h('summary','營運名冊範圍｜'+allowed.length+' 位｜測試 '+counts.test+' 位｜不使用 '+counts.excluded+' 位'),h('p','匯入預覽排除上述非營運帳號；不更改原始學籍或目前平日平台。'));const show=h('button','顯示測試帳號','btn btnGray');show.type='button';const detail=h('div');show.onclick=()=>{detail.replaceChildren();for(const x of context.children.filter(s=>s.kind==='test'))detail.append(h('p',allRoster.find(c=>c.id===x.id)?.name||'測試帳號'));show.disabled=true;};box.append(show,detail);return box}
-function renderFour(r,restored=false){result.replaceChildren(h('strong',r.errors.length?'有待核對項目，不可保存':'四份 Excel 交叉核對通過'+(restored?'（已保存匯入草稿）':'')),h('p','參加名冊 '+r.counts.registration+' 位｜有報名 '+r.counts.day+' 位｜課後 '+r.counts.after+' 位｜教師 '+r.counts.teachers+' 位（'+r.counts.shifts+' 筆班表）'));
+function renderFour(r,restored=false){progress.replaceChildren(h('strong',r.errors.length?'⚠️ 資料待修正':restored?'✅ 四份 Excel 已保存':'✅ 四份 Excel 已核對'),h('p','① '+(restored?'上傳與保存完成':'已完成解析')+'　② '+(r.errors.length?'需修正':restored?'資料核對完成':'等待保存')+'　③ 正式啟用（未開放）'),h('p','寒假服務日：'+r.stats[0]?.date+'～'+r.stats.at(-1)?.date+'｜'+r.stats.length+' 天'));
+result.replaceChildren(h('strong',r.errors.length?'有待核對項目，不可保存':'四份 Excel 交叉核對通過'+(restored?'（已保存匯入草稿）':'')),h('p','參加名冊 '+r.counts.registration+' 位｜有報名 '+r.counts.day+' 位｜課後 '+r.counts.after+' 位｜教師 '+r.counts.teachers+' 位（'+r.counts.shifts+' 筆班表）'));if(restored)upload.open=false;
  result.append(fourScopeSummary());
- for(const s of r.stats){result.append(h('p',s.date+'｜應到 '+s.total+'｜16:00 '+s.h16+'｜17:00 '+s.h17+'｜18:00 '+s.h18+'｜白天老師 '+s.dayTeachers+'｜課後老師 '+s.afterTeachers))}
+ const dailySummary=h('details');dailySummary.append(h('summary','查看每日到園與接送人數'));for(const s of r.stats){dailySummary.append(h('p',s.date+'｜應到 '+s.total+'｜16:00 '+s.h16+'｜17:00 '+s.h17+'｜18:00 '+s.h18+'｜白天老師 '+s.dayTeachers+'｜課後老師 '+s.afterTeachers))}result.append(dailySummary)
  if(r.errors.length){let d=h('details');d.open=true;d.append(h('summary','待修正 '+r.errors.length+' 項'));for(const x of r.errors)d.append(h('p',x));result.append(d)}
- if(r.warnings.length){let d=h('details');d.open=true;d.append(h('summary','提醒 '+r.warnings.length+' 項'));for(const x of r.warnings)d.append(h('p',x));result.append(d)}
+ if(r.warnings.length){let d=h('details');d.append(h('summary','提醒 '+r.warnings.length+' 項（展開核對）'));for(const x of r.warnings)d.append(h('p',x));result.append(d)}
  const details=h('details');details.append(h('summary','每日分班與接送時間明細'));for(const d of r.stats){let sub=h('details');sub.append(h('summary',d.date+'｜'+d.total+'人'));for(const c of r.children){const x=c.days.find(a=>a.date===d.date);if(x?.end!=null)sub.append(h('p',c.name+'｜'+x.day_group+(x.after_group?' → '+x.after_group:'')+'｜'+x.end+':00'))}details.append(sub)}result.append(details);
  const shiftDetails=h('details');shiftDetails.append(h('summary','每日教師班表及個別下班時間'));for(const d of r.stats){let sub=h('details');sub.append(h('summary',d.date));for(const t of r.shifts.filter(x=>x.date===d.date))sub.append(h('p',t.name+'｜'+(t.mode==='day'?'白天':'課後')+' '+t.group+'｜'+t.end+':00'+(t.eligible===false?'（行政檢視，須確認）':'')));shiftDetails.append(sub)}result.append(shiftDetails);
  result.append(h('small','此為原檔匯入專用草稿，尚未套用正式寒假名冊、排班、收費或 LINE。'));
@@ -714,12 +722,17 @@ async function runFour(){let version=++gen;candidate=null;saveSource.disabled=tr
  if(!r.errors.length){const payload={schema:1,dates:days,children:r.children.map(({child_id,original_class_id,days})=>({child_id,original_class_id,days})),shifts:r.shifts.map(({staff_id,date,mode,group,end})=>({staff_id,date,mode,group,end}))};candidate={id:crypto.randomUUID(),payload};saveSource.disabled=false}
  }catch(e){if(version===gen)result.textContent='核對未完成：'+(e.message||String(e))}finally{preview.disabled=false}
 }
-async function storeFour(){if(!candidate)return;const x=candidate;saveSource.disabled=true;try{await admin();if(x!==candidate)throw Error('資料已變更，請重新預覽');const r=await rpc('leye_four_intake_save',{p_id:x.id,p_payload:x.payload});if(!r?.saved||r.id!==x.id||r.formal_operation!==false)throw Error('無法確認保存結果');result.prepend(h('strong','✅ 已保存獨立匯入草稿；正式營運未更動。'));candidate=null;}catch(e){result.prepend(h('p','保存失敗：'+(e.message||String(e))));if(candidate===x)saveSource.disabled=false}}
+async function storeFour(){if(!candidate)return;const x=candidate;saveSource.disabled=true;try{await admin();if(x!==candidate)throw Error('資料已變更，請重新預覽');const r=await rpc('leye_four_intake_save',{p_id:x.id,p_payload:x.payload});if(!r?.saved||r.id!==x.id||r.formal_operation!==false)throw Error('無法確認保存結果');result.prepend(h('strong','✅ 已保存獨立匯入草稿；正式營運未更動。'));progress.replaceChildren(h('strong','✅ 四份 Excel 已保存'),h('p','① 上傳完成　② 核對完成　③ 正式啟用（未開放）'));upload.open=false;candidate=null;}catch(e){result.prepend(h('p','保存失敗：'+(e.message||String(e))));if(candidate===x)saveSource.disabled=false}}
 async function fetchFour(){try{let x=await fourContext();setFourContext(x);result.replaceChildren(h('p','已找到 '+context.batches.length+' 份匯入草稿。'),fourScopeSummary())}catch(e){result.textContent=e.message}}
 async function restoreFour(){try{let selected=savedList.value;if(!selected)throw Error('請先選擇匯入草稿');await admin();const p=await rpc('leye_four_intake_open',{p_id:selected});if(p?.schema!==1||!Array.isArray(p.dates)||!Array.isArray(p.children)||!Array.isArray(p.shifts))throw Error('草稿格式不正確');const children=p.children.map(c=>({...c,name:allRoster.find(a=>a.id===c.child_id)?.name||'幼兒資料已異動'})),shifts=p.shifts.map(t=>({...t,name:allStaff.find(a=>a.id===t.staff_id)?.display_name||'教師資料已異動',eligible:allStaff.find(a=>a.id===t.staff_id)?.role!=='admin_viewer'}));
  const stats=p.dates.map(date=>{let ds=children.map(c=>c.days.find(d=>d.date===date));return {date,total:ds.filter(d=>d.end!=null).length,h16:ds.filter(d=>d.end===16).length,h17:ds.filter(d=>d.end===17).length,h18:ds.filter(d=>d.end===18).length,dayTeachers:shifts.filter(t=>t.date===date&&t.mode==='day').length,afterTeachers:shifts.filter(t=>t.date===date&&t.mode==='after').length}});
  candidate=null;saveSource.disabled=true;renderFour({children,shifts,stats,counts:{registration:children.length,day:children.filter(c=>c.days.some(d=>d.end!=null)).length,after:children.filter(c=>c.days.some(d=>d.end>16)).length,teachers:new Set(shifts.map(t=>t.staff_id)).size,shifts:shifts.length},errors:[],warnings:[...new Set(shifts.filter(t=>!t.eligible).map(t=>'教師為行政檢視身分，正式排班前請確認：'+t.name))]},true)
  }catch(e){result.textContent=e.message}}
+
+// Re-open latest verified intake automatically on entering the admin vacation panel, no writes.
+const vacationPanel=el('leyeVacationPanel');
+async function fourAutoLoad(){if(autoBusy||autoLoaded||vacationPanel.hidden||!vacationPanel.open||!currentStaff||currentStaff.role!=='admin'||currentStaff.active!==true||candidate||inputs.some(f=>f.files.length))return;autoBusy=true;try{let x=await fourContext();if(vacationPanel.hidden||candidate||inputs.some(f=>f.files.length))return;setFourContext(x);autoLoaded=true;if(context.batches.length){savedList.value=context.batches[0].id;await restoreFour()}else{upload.open=true;progress.replaceChildren(h('strong','① 請先上傳四份 Excel'),h('p','沒有已保存的四表匯入草稿；請依序上傳、核對、保存。'));result.replaceChildren(fourScopeSummary())}}catch(e){result.textContent='讀取已保存草稿失敗，請按歷次保存紀錄內的載入按鈕。';}finally{autoBusy=false}}
+const scopeObserver=new MutationObserver(()=>{void fourAutoLoad()});scopeObserver.observe(vacationPanel,{attributes:true,attributeFilter:['hidden','open']});vacationPanel.addEventListener('toggle',fourAutoLoad);void fourAutoLoad();
 
 if(demo){el('leyeVacationPanel').open=true;load()}
 })();
