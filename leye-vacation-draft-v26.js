@@ -1,3 +1,52 @@
+(function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.LeyeFourImport=api})(globalThis,function(){
+'use strict';
+const norm=x=>String(x??'').trim().normalize('NFKC').replace(/\s+/g,'');
+const classes=['蘋果班','櫻桃班','蜜蜂班','白兔班','袋鼠班','綿羊班','蝴蝶班','企鵝班'];
+const fail=m=>{throw Error(m)};
+function parseRoster(matrix,days,kind){
+ const hour=x=>{if(typeof x==='number'&&x>0&&x<1)x=Math.round(x*24);let t=norm(x),m=t.match(/^(16|17|18)(?::00(?::00)?|點|時)?$/);if(m)return +m[1];if(t==='不參加')return null;fail('不明接回時段')};
+ const date=t=>{let [m,d]=t.split('/').map(Number),out=days.filter(x=>+x.slice(5,7)===m&&+x.slice(8)===d);if(out.length!==1)fail('日期不在服務日');return out[0]};
+ function calendar(end,note){let out=Object.fromEntries(days.map(d=>[d,end])),t=norm(note);if(!t)return out;if(/^(?:只|只有)參加\d+\/\d+(?:=(?:16|17|18):00)?$/.test(t)){let m=t.match(/(\d+\/\d+)(?:=(.*))?$/);out=Object.fromEntries(days.map(d=>[d,null]));out[date(m[1])]=m[2]?hour(m[2]):end;return out}for(const part of t.split(/[、,，；;]/)){let m=part.match(/^((?:\d+\/\d+\.)*\d+\/\d+)(?:不參加|=((?:16|17|18):00))$/);if(!m)fail('未辨識日期備註');for(const d of m[1].split('.'))out[date(d)]=m[2]?hour(m[2]):null}return out}
+ let heads=new Map(),rows=[];for(let i=0;i<matrix.length;i++){let r=matrix[i];for(let j=0;j+2<r.length;j++)if(norm(r[j])==='編號'&&classes.includes(norm(r[j+1]))&&/^\d+寒假$/.test(norm(r[j+2])))heads.set(j,norm(r[j+1]));for(const [j,cl] of heads){let num=norm(r[j]),raw=norm(r[j+1]),state=r[j+2];if(!/^\d+(?:\.0)?$/.test(num)||!raw||!norm(state))continue;let end,dayMap;if(/\d+\/\d+/.test(norm(state))){end=null;dayMap=calendar(null,state);if(norm(r[j+3]))fail('時段及備註同時含日期，請核對');end=Math.max(0,...Object.values(dayMap).filter(Boolean))||null;}else{try{end=hour(state)}catch(e){fail('第'+(i+1)+'列時段錯誤')}dayMap=calendar(end,r[j+3]);}if(kind!=='registration'&&end===null)fail('非報名名冊含未參加幼兒');let label=raw.replace(/\((?:大|中|小|幼|緩讀)(?:班)?\)$/,'');rows.push({name:label,rawName:raw,num:Number(num),group:cl,end,days:dayMap,row:i+1,col:j+1})}}
+ if(!rows.length)fail('未找到寒假名冊');return rows
+}
+function parseTeacher(matrix,days){let mode='',cols=[],rows=[],groupEnd={};
+ function hour(v){let m=norm(v).match(/^(16|17|18)(?::00(?::00)?|點|時)?$/);if(!m)fail('無法辨識下班');return +m[1]}
+ for(let i=0;i<matrix.length;i++){const r=matrix[i],t=r.map(norm).join('');if(/服務教師輪班表/.test(t)){mode=/課後/.test(t)?'after':/加托|白天|日間/.test(t)?'day':'';cols=[];groupEnd={};continue}if(r.some(v=>/日期.*班級/.test(norm(v)))){if(!mode)fail('不明班表段落');cols=[];for(let c=0;c<r.length;c++){let group=classes.find(g=>norm(r[c]).startsWith(g));if(group)cols.push({group,c})}continue}if(!cols.length)continue;if(r.some(v=>norm(v)==='上班時段')){for(const g of cols){groupEnd[g.group]=mode==='day'?16:hour(r[g.c]);}continue}let serial=r.slice(0,cols[0].c).map(norm).find(v=>/^\d{5}(?:\.0)?$/.test(v));if(!serial)continue;let d=new Date(Date.UTC(1899,11,30)+Number(serial)*86400000).toISOString().slice(0,10);if(!days.includes(d))fail('班表日期未落於服務日：'+d);for(const g of cols)for(let c=g.c;c<g.c+2;c++){let cell=norm(r[c]);if(!cell)continue;let suffix=cell.match(/(17|18)(?:點|時|:00)$/);let name=suffix?cell.slice(0,suffix.index):cell;let end=mode==='day'?16:suffix?+suffix[1]:groupEnd[g.group];if(!/^[\p{Script=Han}]{2,5}$/u.test(name)||![16,17,18].includes(end))fail('不明教師欄 第'+(i+1)+'列 第'+(c+1)+'欄');rows.push({date:d,mode,group:g.group,name,end})}}
+ if(!rows.length)fail('未辨識教師班表');const seen=new Set();for(let r of rows){let k=r.date+'|'+r.mode+'|'+r.name;if(seen.has(k))fail('教師同時段重複');seen.add(k)}return rows
+}
+function source(book,days,kind,X){if(book.Workbook?.WBProps?.date1904)fail('不支援1904日期系統');const useful=book.SheetNames.filter(n=>!['填寫說明','說明'].includes(n)).map(n=>({n,rows:X.utils.sheet_to_json(book.Sheets[n],{header:1,raw:true,defval:'',blankrows:true})})).filter(x=>x.rows.some(r=>r.some(c=>norm(c))));if(useful.length!==1)fail('檔案應有一份非空的原始名冊／班表工作表，請核對其餘工作表');return kind==='teacher'?parseTeacher(useful[0].rows,days):parseRoster(useful[0].rows,days,kind)}
+function merge(reg,day,after,teacher,dates,roster,cl,staff,aliases=[]){
+ const errors=[],warnings=[],out=[],staffRows=[],rBy=new Map(),dBy=new Map(),aBy=new Map(),seenChild=new Set();
+ const same=(a,b)=>dates.every(d=>a[d]===b[d]);
+ const originalGroup=c=>cl.find(x=>x.id===c.morning_class_id)?.name;
+ for(const r of reg){let hits=roster.filter(c=>c.active!==false&&norm(c.name)===r.name&&originalGroup(c)===r.group);
+  if(hits.length>1)hits=hits.filter(c=>Number(c.seat_no)===r.num);
+  if(hits.length!==1){errors.push('參加名冊無法唯一核對原班幼兒：'+r.name+'｜'+r.group+'｜第'+r.row+'列');continue}
+  const child=hits[0];if(child.seat_no!=null&&Number(child.seat_no)!==r.num)warnings.push('匯入編號與原座號不同（保留正式座號）：'+r.name+'｜'+r.group);if(seenChild.has(child.id)||rBy.has(r.name)){errors.push('參加名冊重複或同名：'+r.name);continue}seenChild.add(child.id);rBy.set(r.name,{...r,child});
+ }
+ function matchRows(rows,map,label){for(const r of rows){let m=rBy.get(r.name);if(!m){const p=r.name.match(/^([蘋櫻蜜白袋綿蝴企])([-－]?)(.*)$/);if(p){const proposed=rBy.get(p[3]);if(proposed&&proposed.group[0]===p[1]&&(p[2]||(Number(proposed.num)===r.num&&Number(proposed.child.seat_no)===r.num)))m=proposed}if(m)warnings.push(label+'原班級簡稱已核對：'+r.rawName+' → '+m.name)}
+  if(!m){errors.push(label+'無法與參加名冊唯一配對：'+r.rawName+'｜第'+r.row+'列');continue}
+  if(map.has(m.child.id)){errors.push(label+'重複：'+m.name);continue}map.set(m.child.id,r)
+ }}
+ matchRows(day,dBy,'加托名冊');matchRows(after,aBy,'課後名冊');
+ for(const r of rBy.values()){let d=dBy.get(r.child.id),a=aBy.get(r.child.id),expectedAfter=Object.fromEntries(dates.map(x=>[x,(r.days[x]||0)>16?r.days[x]:null]));
+  if(Object.values(r.days).some(Boolean)!==!!d||d&&!same(r.days,d.days))errors.push('參加／加托日期或接送時段不一致：'+r.name);
+  if(Object.values(expectedAfter).some(Boolean)!==!!a||a&&!same(expectedAfter,a.days))errors.push('參加／課後日期或接送時段不一致：'+r.name);
+  out.push({child_id:r.child.id,original_class_id:r.child.morning_class_id,name:r.name,days:dates.map(date=>({date,end:r.days[date],day_group:r.days[date]&&d?d.group:null,after_group:r.days[date]>16&&a?a.group:null}))})
+ }
+ const teacherIds=new Set(),slotSeen=new Set();for(const t of teacher){let sn=staff.filter(s=>s.active!==false&&norm(s.display_name).replace(/老師$/,'')===t.name);
+  if(!sn.length){const ids=new Set(aliases.filter(a=>a.active!==false&&norm(a.alias_name).replace(/老師$/,'')===t.name).map(a=>a.staff_id));sn=staff.filter(s=>s.active!==false&&ids.has(s.id))}
+  if(sn.length!==1){errors.push('教師無法唯一核對：'+t.name+'｜'+t.date);continue}
+  if(sn[0].role==='admin_viewer')warnings.push('教師為行政檢視身分，正式排班前請確認支援或權限：'+t.name);const sid=sn[0].id,k=t.date+'|'+t.mode+'|'+sid;if(slotSeen.has(k)){errors.push('教師同時段重複：'+t.name+'｜'+t.date);continue}slotSeen.add(k);teacherIds.add(sid);staffRows.push({...t,staff_id:sid,eligible:sn[0].role!=='admin_viewer'});
+ }
+ for(const c of out)for(const d of c.days){if(d.end==null)continue;if(!staffRows.some(t=>t.date===d.date&&t.mode==='day'&&t.group===d.day_group))errors.push('白天班級缺少教師：'+d.date+'｜'+d.day_group);if(d.end>16&&!staffRows.some(t=>t.date===d.date&&t.mode==='after'&&t.group===d.after_group&&(t.end>=d.end)))errors.push('課後班級缺少對應時段教師：'+d.date+'｜'+d.after_group+'｜'+d.end+':00')}
+ const missing=roster.filter(c=>c.active!==false&&!seenChild.has(c.id));const stats=dates.map(date=>{const rows=out.map(c=>c.days.find(d=>d.date===date));return {date,total:rows.filter(d=>d.end!=null).length,h16:rows.filter(d=>d.end===16).length,h17:rows.filter(d=>d.end===17).length,h18:rows.filter(d=>d.end===18).length,dayTeachers:staffRows.filter(t=>t.date===date&&t.mode==='day').length,afterTeachers:staffRows.filter(t=>t.date===date&&t.mode==='after').length}});
+ return {errors:[...new Set(errors)],warnings:[...new Set(warnings)],stats,children:out,shifts:staffRows,missing,counts:{registration:reg.length,day:day.length,after:after.length,teachers:teacherIds.size,shifts:staffRows.length}}
+}
+return {parseRoster,parseTeacher,source,merge}
+});
+
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.LeyeSeasonTheme=api})(globalThis,function(){
 'use strict';
 const allowed={guardian:['guardian'],teacher:['teacher','admin','admin_viewer'],admin:['admin','admin_viewer']};const modeSet=['ordinary','closed','vacation_service','vacation_closed'];
@@ -624,6 +673,54 @@ for(let k of ['vcKind','vcTitle','vcStart','vcEnd','vcTo17','vcTo18','vcExtend']
 el('vcDate').onchange=renderDaily;
 el('vcChild').onchange=()=>{let r=plan?.registrations[val('vcChild')];el('vcHour').value=String(r?.status==='enrolled'&&r.end<18?r.end:8);quote()};
 for(let k of ['vcHour','vcEndHour'])el(k).onchange=quote;
+// V33: four original-school workbooks. Standalone intake only, never publish or change operating plan.
+const F=globalThis.LeyeFourImport;
+const intake=h('details');intake.id='leyeFourIntake';intake.className='vcitem';
+intake.append(h('summary','📥 寒假四份 Excel 原檔｜匯入、核對與保存'),h('p','可直接使用園方原始工作表。先核對，再保存獨立匯入草稿；不收費、不通知、不切換營運。'),h('p','獨立匯入草稿保留每日是否參加、16/17/18接送時間與教師個別下班時間；尚未套用至一般寒假營運計畫。','vcnotice'));
+const dateRow=h('div',undefined,'vcgrid'),starts=h('input'),ends=h('input');starts.type=ends.type='date';starts.value='2027-01-25';ends.value='2027-01-29';
+function groupInput(label,node){const l=h('label',label);l.append(node);return l}
+dateRow.append(groupInput('服務開始日',starts),groupInput('服務結束日',ends));intake.append(dateRow);
+const inputs=['參加名冊','加托名冊（含全班）','寒假課後名冊','寒托教師排班'].map((label,i)=>{let f=h('input');f.type='file';f.accept='.xlsx,.xls';f.id='fourExcel'+i;intake.append(groupInput(label,f));return f});
+const result=h('div',undefined,'vcnotice'),savedList=h('select');result.id='fourIntakeResult';result.setAttribute('aria-live','polite');
+const actions=h('div',undefined,'vcrow');let gen=0,candidate=null,context=null,allRoster=[],allStaff=[],allClasses=[],allAliases=[];
+const preview=btn('核對四份 Excel',runFour),saveSource=btn('保存核對後匯入草稿',storeFour),loadSources=btn('載入已保存的匯入草稿',fetchFour),openSaved=btn('開啟選取的匯入草稿',restoreFour);preview.id='fourIntakePreview';saveSource.id='fourIntakeSave';saveSource.disabled=true;openSaved.disabled=true;
+actions.append(preview,saveSource,loadSources);intake.append(actions,groupInput('先前保存的匯入草稿',savedList),openSaved,result);
+el('vcLoad').before(intake);
+function clearFour(){gen++;candidate=null;context=null;allRoster=[];allStaff=[];allClasses=[];allAliases=[];saveSource.disabled=true;openSaved.disabled=true;savedList.replaceChildren();result.replaceChildren()}
+for(const f of [...inputs,starts,ends])f.onchange=()=>{gen++;candidate=null;saveSource.disabled=true;result.textContent='檔案或日期已變更，請重新核對。'};
+if(supabaseClient?.auth?.onAuthStateChange)supabaseClient.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT')clearFour()});
+async function fourContext(){await admin();
+ const [ctx,r,c,s,al,closedRows]=await Promise.all([rpc('leye_four_intake_context'),read('children','id,name,morning_class_id,seat_no,active'),read('classes','id,name,active'),read('staff','id,display_name,role,active'),read('staff_aliases','id,staff_id,alias_name,active'),read('school_closed_dates','closed_date,closed_type','closed_date')]);
+ if(!ctx||!Array.isArray(ctx.children)||!Array.isArray(ctx.staff)||!Array.isArray(ctx.batches))throw Error('未取得行政匯入範圍，請重新登入');
+ return {ctx,r,c,s,al,closedRows}
+}
+function setFourContext(x){context=x.ctx;allRoster=x.r;allStaff=x.s;allClasses=x.c;allAliases=x.al;options(savedList,[['','選擇匯入草稿'],...context.batches.map(b=>[b.id,b.dates[0]+'～'+b.dates.at(-1)+'｜'+b.children+'位幼兒｜'+b.shifts+'筆班表｜'+new Date(b.created_at).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'})])]);openSaved.disabled=context.batches.length===0}
+function fourScopeSummary(){const counts={test:0,excluded:0};for(const x of context.children)counts[x.kind]=(counts[x.kind]||0)+1;const scope=new Set(context.children.map(x=>x.id));const allowed=allRoster.filter(c=>c.active&&!scope.has(c.id));const box=h('details');box.append(h('summary','營運名冊範圍｜'+allowed.length+' 位｜測試 '+counts.test+' 位｜不使用 '+counts.excluded+' 位'),h('p','匯入預覽排除上述非營運帳號；不更改原始學籍或目前平日平台。'));const show=h('button','顯示測試帳號','btn btnGray');show.type='button';const detail=h('div');show.onclick=()=>{detail.replaceChildren();for(const x of context.children.filter(s=>s.kind==='test'))detail.append(h('p',allRoster.find(c=>c.id===x.id)?.name||'測試帳號'));show.disabled=true;};box.append(show,detail);return box}
+function renderFour(r,restored=false){result.replaceChildren(h('strong',r.errors.length?'有待核對項目，不可保存':'四份 Excel 交叉核對通過'+(restored?'（已保存匯入草稿）':'')),h('p','參加名冊 '+r.counts.registration+' 位｜有報名 '+r.counts.day+' 位｜課後 '+r.counts.after+' 位｜教師 '+r.counts.teachers+' 位（'+r.counts.shifts+' 筆班表）'));
+ result.append(fourScopeSummary());
+ for(const s of r.stats){result.append(h('p',s.date+'｜應到 '+s.total+'｜16:00 '+s.h16+'｜17:00 '+s.h17+'｜18:00 '+s.h18+'｜白天老師 '+s.dayTeachers+'｜課後老師 '+s.afterTeachers))}
+ if(r.errors.length){let d=h('details');d.open=true;d.append(h('summary','待修正 '+r.errors.length+' 項'));for(const x of r.errors)d.append(h('p',x));result.append(d)}
+ if(r.warnings.length){let d=h('details');d.open=true;d.append(h('summary','提醒 '+r.warnings.length+' 項'));for(const x of r.warnings)d.append(h('p',x));result.append(d)}
+ const details=h('details');details.append(h('summary','每日分班與接送時間明細'));for(const d of r.stats){let sub=h('details');sub.append(h('summary',d.date+'｜'+d.total+'人'));for(const c of r.children){const x=c.days.find(a=>a.date===d.date);if(x?.end!=null)sub.append(h('p',c.name+'｜'+x.day_group+(x.after_group?' → '+x.after_group:'')+'｜'+x.end+':00'))}details.append(sub)}result.append(details);
+ const shiftDetails=h('details');shiftDetails.append(h('summary','每日教師班表及個別下班時間'));for(const d of r.stats){let sub=h('details');sub.append(h('summary',d.date));for(const t of r.shifts.filter(x=>x.date===d.date))sub.append(h('p',t.name+'｜'+(t.mode==='day'?'白天':'課後')+' '+t.group+'｜'+t.end+':00'+(t.eligible===false?'（行政檢視，須確認）':'')));shiftDetails.append(sub)}result.append(shiftDetails);
+ result.append(h('small','此為原檔匯入專用草稿，尚未套用正式寒假名冊、排班、收費或 LINE。'));
+}
+async function runFour(){let version=++gen;candidate=null;saveSource.disabled=true;preview.disabled=true;result.textContent='讀取四份原檔並核對正式名冊…';
+ try{if(inputs.some(x=>!x.files[0]))throw Error('請選擇四份 Excel 檔案');if(typeof XLSX==='undefined')throw Error('Excel元件未載入，請重新開啟頁面');const x=await fourContext();if(version!==gen)return;setFourContext(x);
+ const days=C.defaultDays(starts.value,ends.value,x.closedRows.map(r=>r.closed_date));if(!days.length)throw Error('沒有有效托育服務日');
+ const parsed=await Promise.all(inputs.map(async(f,i)=>{const file=f.files[0];if(!/\.(xlsx|xls)$/i.test(file.name)||file.size>2*1024*1024)throw Error('僅支援2MB以內Excel');const book=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:false});return F.source(book,days,['registration','day','after','teacher'][i],XLSX)}));if(version!==gen)return;
+ const excluded=new Set(context.children.map(c=>c.id)),staffExcluded=new Set(context.staff.map(s=>s.id)),validRoster=allRoster.filter(c=>c.active&&!excluded.has(c.id)),validStaff=allStaff.filter(s=>s.active&&!staffExcluded.has(s.id));
+ const r=F.merge(...parsed,days,validRoster,allClasses,validStaff,allAliases);if(r.missing.length)r.errors.push('有 '+r.missing.length+' 位正式服務幼兒未出現在參加名冊，請補齊，不會自動停用。');renderFour(r);
+ if(!r.errors.length){const payload={schema:1,dates:days,children:r.children.map(({child_id,original_class_id,days})=>({child_id,original_class_id,days})),shifts:r.shifts.map(({staff_id,date,mode,group,end})=>({staff_id,date,mode,group,end}))};candidate={id:crypto.randomUUID(),payload};saveSource.disabled=false}
+ }catch(e){if(version===gen)result.textContent='核對未完成：'+(e.message||String(e))}finally{preview.disabled=false}
+}
+async function storeFour(){if(!candidate)return;const x=candidate;saveSource.disabled=true;try{await admin();if(x!==candidate)throw Error('資料已變更，請重新預覽');const r=await rpc('leye_four_intake_save',{p_id:x.id,p_payload:x.payload});if(!r?.saved||r.id!==x.id||r.formal_operation!==false)throw Error('無法確認保存結果');result.prepend(h('strong','✅ 已保存獨立匯入草稿；正式營運未更動。'));candidate=null;}catch(e){result.prepend(h('p','保存失敗：'+(e.message||String(e))));if(candidate===x)saveSource.disabled=false}}
+async function fetchFour(){try{let x=await fourContext();setFourContext(x);result.replaceChildren(h('p','已找到 '+context.batches.length+' 份匯入草稿。'),fourScopeSummary())}catch(e){result.textContent=e.message}}
+async function restoreFour(){try{let selected=savedList.value;if(!selected)throw Error('請先選擇匯入草稿');await admin();const p=await rpc('leye_four_intake_open',{p_id:selected});if(p?.schema!==1||!Array.isArray(p.dates)||!Array.isArray(p.children)||!Array.isArray(p.shifts))throw Error('草稿格式不正確');const children=p.children.map(c=>({...c,name:allRoster.find(a=>a.id===c.child_id)?.name||'幼兒資料已異動'})),shifts=p.shifts.map(t=>({...t,name:allStaff.find(a=>a.id===t.staff_id)?.display_name||'教師資料已異動',eligible:allStaff.find(a=>a.id===t.staff_id)?.role!=='admin_viewer'}));
+ const stats=p.dates.map(date=>{let ds=children.map(c=>c.days.find(d=>d.date===date));return {date,total:ds.filter(d=>d.end!=null).length,h16:ds.filter(d=>d.end===16).length,h17:ds.filter(d=>d.end===17).length,h18:ds.filter(d=>d.end===18).length,dayTeachers:shifts.filter(t=>t.date===date&&t.mode==='day').length,afterTeachers:shifts.filter(t=>t.date===date&&t.mode==='after').length}});
+ candidate=null;saveSource.disabled=true;renderFour({children,shifts,stats,counts:{registration:children.length,day:children.filter(c=>c.days.some(d=>d.end!=null)).length,after:children.filter(c=>c.days.some(d=>d.end>16)).length,teachers:new Set(shifts.map(t=>t.staff_id)).size,shifts:shifts.length},errors:[],warnings:[...new Set(shifts.filter(t=>!t.eligible).map(t=>'教師為行政檢視身分，正式排班前請確認：'+t.name))]},true)
+ }catch(e){result.textContent=e.message}}
+
 if(demo){el('leyeVacationPanel').open=true;load()}
 })();
 
