@@ -843,6 +843,8 @@ function fourScopeSummary(){const counts={test:0,excluded:0};for(const x of cont
 function renderFour(r,restored=false){renderPlanHeader();statusBox.replaceChildren(h('strong',r.errors.length?'⚠️ 有待核對項目，不可保存':restored?'✅ 四份 Excel 已整合至同一筆計畫':'✅ 四份 Excel 已核對；請保存至這份計畫'),h('small','不發送通知、不收費、不切換正式營運。'));if(restored){childUpload.open=false;teacherUpload.open=false}
  childSummary.replaceChildren(h('strong','全園 '+r.counts.registration+' 位｜報名 '+r.counts.day+' 位｜不參加 '+(r.counts.registration-r.counts.day)+' 位｜課後 '+r.counts.after+' 位'),fourScopeSummary());
  teacherSummary.replaceChildren(h('strong','教師 '+r.counts.teachers+' 位｜'+r.counts.shifts+' 筆班表'));
+ if(restored&&currentPlan?.plan?.four_intake_id){const a=h('a','📅 前往第二後台｜月排班／拖曳換班','btn btnGreen');a.href='admin.html?v=unified-month-20261228&scheduleMonth='+encodeURIComponent(currentPlan.plan.start.slice(0,7))+'&holiday=1#staff-management';a.style.cssText='display:inline-block;text-decoration:none;margin:9px 0';teacherSummary.append(a,h('small','所有日常換班、代課及下班時間調整統一至第二後台；此處保留原始教師班表的匯入及核對。'));}
+
  for(const s of r.stats){teacherSummary.append(h('p',s.date+'｜白天 '+s.dayTeachers+' 位｜課後 '+s.afterTeachers+' 位'))}
  const dailySummary=h('details');dailySummary.append(h('summary','查看每日到園與接送人數'));for(const s of r.stats)dailySummary.append(h('p',s.date+'｜應到 '+s.total+'｜16:00 '+s.h16+'｜17:00 '+s.h17+'｜18:00 '+s.h18));childSummary.append(dailySummary);
  if(r.errors.length){let d=h('details');d.open=true;d.append(h('summary','待修正 '+r.errors.length+' 項'));for(const x of r.errors)d.append(h('p',x));statusBox.append(d)}

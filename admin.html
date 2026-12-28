@@ -2447,6 +2447,8 @@ async function validateAdmin(){
   $("scheduleEntryStatus").textContent=canManageSchedules?"已確認行政管理權限，可直接開啟月排班及換班。":"目前登入身分為行政查看，沒有排班修改權限。請使用行政管理帳號登入。";
   void loadPortalAdminAnnouncements();
   await refreshAll();
+  const scheduleMonth=new URLSearchParams(location.search).get('scheduleMonth');
+  if(staff.role==='admin'&&/^20[2-9][0-9]-(0[1-9]|1[0-2])$/.test(scheduleMonth||'')){const [y,m]=scheduleMonth.split('-').map(Number);$('dbScheduleYear').value=String(y);$('dbScheduleMonth').value=String(m);openScheduleManagementDirect();}
 
   if(
     window.location.hash ===
@@ -7417,6 +7419,7 @@ function renderDatabaseScheduleTable(year,month,records){
 async function loadDatabaseScheduleView(yearArg,monthArg){
   const target=$('currentScheduleList');
   if(!target||!currentUser||!currentStaff)return;
+  if(window.LeyeUnifiedHolidaySchedule&&!window.LeyeUnifiedHolidaySchedule.beforeLoad(target))return;
   const serial=++scheduleDbQuerySerial;
   const nowTw=new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Taipei'}));
   const year=Number(yearArg||$('dbScheduleYear')?.value||nowTw.getFullYear());
@@ -7457,6 +7460,7 @@ async function loadDatabaseScheduleView(yearArg,monthArg){
   });
   rows.sort((a,b)=>a.date.localeCompare(b.date)||a.classId.localeCompare(b.classId)||Number(a.type!=='正式老師')-Number(b.type!=='正式老師')||a.name.localeCompare(b.name,'zh-Hant'));
   renderDatabaseScheduleTable(year,month,rows);
+  if(window.LeyeUnifiedHolidaySchedule)void window.LeyeUnifiedHolidaySchedule.mount(target,year,month,rows,serial);
 }
 
 
@@ -9534,5 +9538,6 @@ async function submitFamilyBatchReview(){
 }
 
 </script>
+<script src="leye-unified-holiday-schedule.js?v=20261228-unified-v1"></script>
 </body>
 </html>
