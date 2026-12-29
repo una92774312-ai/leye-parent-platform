@@ -1004,7 +1004,7 @@ const inputs=['1. 參加名冊','2. 加托名冊（含全班）','3. 寒暑假�
 });childUpload.append(fileGrid,teacherUpload);
 const statusBox=h('div',undefined,'vcnotice');statusBox.id='fourIntakeResult';statusBox.setAttribute('aria-live','polite');s3.append(statusBox);
 const results=h('div',undefined,'fourResultGrid'),childSummary=h('div',undefined,'vcnotice'),teacherSummary=h('div',undefined,'vcnotice');results.append(childSummary,teacherSummary);s3.append(results);
-const links=h('div',undefined,'vcrow');s3.append(links);
+const links=h('div',undefined,'vcrow');links.id='fourDirectLinks';unified.insertBefore(links,overview);
 let gen=0,candidate=null,context=null,currentPlan=null,allPlans=[],allRoster=[],allStaff=[],allClasses=[],allAliases=[],autoLoaded=false,autoBusy=false,closedRows=[],setupActive=false,setupPreparing=false,fourBusy=false,fourNeedsRefresh=false;const fileParseState=[null,null,null,null];
 const preview=btn('檢查資料（四份 Excel）',runFour),saveSource=btn('儲存名冊與班表草稿',storeFour);preview.id='fourIntakePreview';preview.className='btn btnBlue';saveSource.id='fourIntakeSave';saveSource.className='btn btnGreen';saveSource.disabled=true;preview.disabled=true;
 const actions=h('div',undefined,'vcrow');s2.append(preview);actions.append(saveSource);s3.append(actions,h('small','此處只儲存草稿；不產生實際出勤、收費或家長通知，也不啟用寒暑假營運。'));

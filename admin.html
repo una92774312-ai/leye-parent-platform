@@ -1685,7 +1685,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
 </div>
 <div class="adminHeaderActions">
 <a class="btn btnGray adminHeaderLink" href="teacher.html?v=20261229-journey-v1">← 教職員平台</a>
-<a class="btn btnGreen adminHeaderLink" href="admin-manage.html?v=20261229-journey-v1" id="manageAdminSettingsLink">⚙️ 園務／寒暑假設定</a>
+<a class="btn btnGreen adminHeaderLink" href="admin-manage.html?v=20261229-journey-v1" id="manageAdminSettingsLink">⚙️ 園務／學期／寒暑假設定</a>
 <button aria-controls="notificationCenterPanel" aria-expanded="false" class="btn btnGray" id="notificationCenterToggle" onclick="toggleNotificationCenter()" type="button">🔔 通知</button>
 <button class="btn btnBlue" onclick="refreshAll()" type="button">↻ 更新資料</button>
 </div>
@@ -1720,9 +1720,9 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
 </div>
 </div><nav aria-label="行政功能分類" class="adminSectionNav" id="leyeAdminQuickNav" hidden>
 <h2>📋 行政日常作業</h2><p>處理今日申請、收費及接送；名冊與月班表亦可直接前往。寒暑假／新學期的資料設定在「園務／寒暑假設定」。</p>
-<div class="adminNavLinks"><a id="portalAnnNav" hidden href="#portalAnnouncementAdmin">📢 家長公告</a><a href="#request-management">📝 申請處理</a><a data-admin-only href="#dailyCareFeePanel">💰 今日收費</a><a data-admin-only href="#crossDayCashPanel">💵 跨日帳務</a><a data-admin-only href="#latePickupAdminPanel">⏰ 逾時接送登記</a><a href="#semesterPickupPointsPanel">📋 本學期記點</a><a data-admin-only href="#fees">📊 每月統計</a></div>
+<h3 class="dailyNavCaption">今天要做</h3><div class="adminNavLinks"><a href="#request-management">📝 申請處理</a><a href="#todayPickupPanel">🚗 今日接送</a><a data-admin-only href="#dailyCareFeePanel">💰 今日收費</a><a data-admin-only href="#latePickupAdminPanel">⏰ 逾時接送登記</a></div><h3 class="dailyNavCaption">其他行政作業</h3><div class="adminNavLinks"><a id="portalAnnNav" hidden href="#portalAnnouncementAdmin">📢 家長公告</a><a data-admin-only href="#crossDayCashPanel">💵 跨日帳務</a><a href="#semesterPickupPointsPanel">📋 本學期記點</a><a data-admin-only href="#fees">📊 每月統計</a></div>
 <div id="leyeStaffQuickGroup" data-admin-only><h3>👩‍🏫 名冊與排班</h3><div class="adminNavLinks"><a data-admin-only href="#manageStaffSection">老師名單</a><a data-admin-only href="#manageLineSection">LINE 綁定</a><a data-admin-only href="#manageRosterSection">幼生名冊</a><a data-admin-only href="#manageScheduleSection">月排班／換班</a><a data-admin-only href="#substitutionPanel">臨時代課</a></div></div>
-<p id="leyeQuickAccessStatus" role="status" hidden></p></nav><style>#leyeAdminQuickNav[hidden],#leyeAdminQuickNav [hidden]{display:none!important}#leyeStaffQuickGroup h3{font-size:.9rem;color:#496a50;margin:13px 0 7px}#leyeStaffQuickGroup .adminNavLinks a{background:#f3f8f2;color:#265337;border:1px solid #dae8d9;grid-column:auto!important}</style>
+<p id="leyeQuickAccessStatus" role="status" hidden></p></nav><button id="leyeAdminReturnMenu" type="button" hidden class="btn btnGray" onclick="$('leyeAdminQuickNav').scrollIntoView({behavior:'smooth',block:'start'})">↑ 功能選單</button><style>.dailyNavCaption{font-size:.9rem;color:#496a50;margin:13px 0 7px}#leyeAdminReturnMenu[hidden],#requestOtherDates[hidden]{display:none!important}#leyeAdminReturnMenu{position:fixed;bottom:max(16px,env(safe-area-inset-bottom));right:14px;z-index:50;border-radius:24px;box-shadow:0 4px 16px #183d3030;font-size:.9rem}.requestLookup{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}.requestLookup input{flex:1 1 230px;min-width:0;max-width:100%;padding:10px;border:1px solid #d4e0d6;border-radius:9px;font:inherit}.requestLookup label{font-weight:800}@media(max-width:560px){.requestLookup label{width:100%}}#leyeAdminQuickNav[hidden],#leyeAdminQuickNav [hidden]{display:none!important}#leyeStaffQuickGroup h3{font-size:.9rem;color:#496a50;margin:13px 0 7px}#leyeStaffQuickGroup .adminNavLinks a{background:#f3f8f2;color:#265337;border:1px solid #dae8d9;grid-column:auto!important}</style>
 
 <style>
 #portalAnnouncementAdmin{margin:14px 0;padding:16px;border:1px solid #d7e3d5;border-radius:14px;background:#fffefa}
@@ -1820,7 +1820,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
       延長托育
     </button>
 </div>
-<div aria-live="polite" class="helper" id="requestScopeHint" style="display:none;margin:4px 0 12px;color:#4e6e82"></div>
+<div class="requestLookup"><label for="requestLookupInput">搜尋申請</label><input id="requestLookupInput" type="search" placeholder="幼兒姓名、班級或日期（例：12/29）" oninput="renderRequests()"><button type="button" class="btn btnGray" onclick="$('requestLookupInput').value='';renderRequests()">清除搜尋</button><button type="button" class="btn btnBlue" id="requestOtherDates" hidden onclick="setFilter(currentFilter.replace(/_today$/,''))">查看其他日期</button></div><div aria-live="polite" class="helper" id="requestScopeHint" style="display:none;margin:4px 0 12px;color:#4e6e82"></div>
 <div id="familyBatchToolbar" style="display:none;margin:10px 0 14px;padding:12px;border-radius:12px;background:#f2f7ef;border:1px solid #dce8d6">
   <button class="btn btnGreen" type="button" onclick="openFamilyBatchReview()" style="width:100%;margin:0">👪 批次審核／合併家長 LINE 通知</button>
   <div class="helper" style="margin-top:7px">同一收件人的兄弟姊妹、多日臨托可整合成一則通知；各日班級、費用及審核紀錄仍獨立。</div>
@@ -2071,7 +2071,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
 <!-- ====================================== -->
 <!-- 今日接送 -->
 <!-- ====================================== -->
-<div class="panel pickupPanel">
+<div class="panel pickupPanel" id="todayPickupPanel">
 <div class="panelTitle">
     🚗 接送提醒
   </div>
@@ -2546,6 +2546,7 @@ function leyeSyncAdminQuickNav(){
  const nav=$("leyeAdminQuickNav");if(!nav)return;
  const role=currentStaff?.role,valid=currentStaff?.active===true&&["admin","admin_viewer"].includes(role);
  nav.hidden=!valid;
+ const back=$("leyeAdminReturnMenu");if(back)back.hidden=!valid||window.scrollY<420;
  nav.querySelectorAll("a[data-admin-only]").forEach(node=>{node.title=role==="admin"?"":"此項目前需要行政管理權限";});
 }
 function leyeOpenAdminQuickTarget(hash,scroll=true){
@@ -2553,7 +2554,7 @@ function leyeOpenAdminQuickTarget(hash,scroll=true){
  const id=String(hash||"").replace(/^#/,"");
  const tabs={manageStaffSection:"staff",manageRosterSection:"roster",manageScheduleSection:"schedule",manageLineSection:"line"};
  const adminOnly=new Set(["staff-management",...Object.keys(tabs),"dailyCareFeePanel","crossDayCashPanel","latePickupAdminPanel","fees","substitutionPanel"]);
- const allowed=new Set(["request-management","portalAnnouncementAdmin","semesterPickupPointsPanel",...adminOnly]);
+ const allowed=new Set(["request-management","todayPickupPanel","portalAnnouncementAdmin","semesterPickupPointsPanel",...adminOnly]);
  const status=$("leyeQuickAccessStatus");if(status){status.hidden=true;status.textContent="";}
  if(!allowed.has(id))return false;
  if(role!=="admin"&&adminOnly.has(id)){if(status){status.hidden=false;status.textContent="此項目前需要行政管理權限才能查看或操作；您的行政查看帳號仍可查看已開放的申請、接送及記點。";}return false;}
@@ -2563,11 +2564,14 @@ function leyeOpenAdminQuickTarget(hash,scroll=true){
  if(panel.tagName==="DETAILS")panel.open=true;
  if(panel.classList.contains("panelAutoCollapsed"))setPanelCollapsed(panel,false,0);
  if(tabs[id])setManageTab(tabs[id]);
+ if(id==="todayPickupPanel"&&$("pickupDateFilter").value!==getTaiwanDateString()){$("pickupDateFilter").value=getTaiwanDateString();void refreshPickupRecords();}
+ if(id==="dailyCareFeePanel"&&$("dailyCareFeeDate").value!==getTaiwanDateString()){$("dailyCareFeeDate").value=getTaiwanDateString();void refreshDailyCareFees();}
  if(scroll)target.scrollIntoView({behavior:"smooth",block:"start"});
  return true;
 }
 function leyeInstallAdminQuickNav(){
  const nav=$("leyeAdminQuickNav");if(!nav||nav.dataset.quickReady)return;nav.dataset.quickReady="1";
+ window.addEventListener("scroll",()=>{const b=$("leyeAdminReturnMenu");if(b)b.hidden=nav.hidden||window.scrollY<420;},{passive:true});
  nav.addEventListener("click",e=>{const link=e.target.closest('a[href^="#"]');if(!link||link.hidden)return;const hash=link.getAttribute("href");e.preventDefault();if(leyeOpenAdminQuickTarget(hash)){if(location.hash!==hash)history.pushState(null,"",hash);}});
 }
 function leyeInitialQuickHash(){
@@ -4416,6 +4420,7 @@ function openRequestView(filter){
   const panel=$("request-management");
   if(!panel) return;
 
+  if($("requestLookupInput"))$("requestLookupInput").value="";
   setFilter(filter);
   // 點上方摘要卡是使用者明確要求查看該份清單。
   if(filter==="pending")$("requestList")?.querySelectorAll("details[data-request-date-section]").forEach(d=>d.open=true);
@@ -4600,6 +4605,13 @@ function adminGroupedRequestHtml(list,today){
     return `<details class="requestCard"><summary style="cursor:pointer;font-weight:900">${escapeHtml(child?pilotChildShortName(child.name):"幼兒")}｜連續請假 ${dates.length} 天 · ${escapeHtml(dates[0])}～${escapeHtml(dates[dates.length-1])}</summary><div class="helper">展開查看每日申請與操作</div>${g.map(requestCardHtml).join("")}</details>`;
   }).join("");
 }
+function requestMatchesLookup(r,raw){
+ const keyword=String(raw||"").normalize("NFKC").trim().toLowerCase();if(!keyword)return true;
+ const child=childrenMap[r.child_id]||{},date=String(r.request_date||r.leave_date||"");
+ const shortDate=/^\d{4}-\d{2}-\d{2}$/.test(date)?date.slice(5).split("-").map(Number).join("/"):"";
+ const fields=[child.name,child.morning_class_id,CLASS_MAP[child.morning_class_id],date,date.replaceAll("-","/"),shortDate];
+ return keyword.split(/\s+/).every(k=>fields.some(v=>String(v||"").normalize("NFKC").toLowerCase().includes(k)));
+}
 function renderRequests(){
   if($("familyBatchToolbar"))$("familyBatchToolbar").style.display=currentStaff?.role==="admin"?"":"none";
   const today=getTaiwanDateString();
@@ -4609,27 +4621,31 @@ function renderRequests(){
   if(filter==="pending")list=list.filter(r=>r.status==="pending"&&["temporary","extended"].includes(r.request_type));
   else if(["leave","temporary","extended"].includes(filter))list=list.filter(r=>r.request_type===filter);
   if(todayOnly)list=list.filter(r=>r.request_date===today&&r.status!=="rejected");
-  const aftercareRows=["all","leave"].includes(filter)?todayAdminAftercareLeaves():[];
+  const keyword=$("requestLookupInput")?.value.trim()||"";
+  if(keyword)list=list.filter(r=>requestMatchesLookup(r,keyword));
+  const aftercareRows=["all","leave"].includes(filter)?todayAdminAftercareLeaves().filter(r=>requestMatchesLookup(r,keyword)):[];
   const aftercareCards=aftercareRows.map(adminAftercareLeaveCardHtml).join("");
   const aftercareError=["all","leave"].includes(filter)&&adminAftercareLeaveReadFailed?'<div class="helper">課後請假資料暫時讀取失敗，請重新整理。</div>':"";
   const current=list.filter(r=>r.request_date===today);
   const future=list.filter(r=>r.request_date>today);
   const past=list.filter(r=>r.request_date<today);
   const scopeHint=$("requestScopeHint");
+  if($("requestOtherDates")) $("requestOtherDates").hidden=!todayOnly;
   if(scopeHint){
     scopeHint.style.display="block";
     scopeHint.textContent=todayOnly?`📅 今日（${today}）共 ${current.length+aftercareRows.length} 筆。查看其他日期請點上方對應分頁。`:
       "依實際服務日期排列：今日優先、未來由近到遠、歷史由新到舊。";
   }
+  if(keyword&&scopeHint)scopeHint.textContent="搜尋結果："+(list.length+aftercareRows.length)+" 筆"+(todayOnly?"（僅今日）":"")+"。";
   const empty='<div class="empty">目前沒有符合條件的申請。</div>';
   const todayHtml=aftercareError+aftercareCards+adminGroupedRequestHtml(current,today);
   const section=(label,count,html,kind,expanded)=>`<details class="requestDateSection" data-request-date-section="${kind}" ${expanded?"open":""} style="border:1px solid #e3eae4;border-radius:12px;padding:9px;margin:8px 0"><summary style="cursor:pointer;font-weight:800">${label}｜${count} 筆</summary><div style="margin-top:8px">${html||empty}</div></details>`;
   // 所有日期清單預設收合；歷史待處理數量直接顯示於標題。
   const opened=new Set([...$("requestList").querySelectorAll('details[data-request-date-section][open]')].map(d=>d.dataset.requestDateSection));
   const pastPending=past.filter(r=>r.status==="pending").length;
-  $("requestList").innerHTML=section(`今日 ${today}`,current.length+aftercareRows.length,todayHtml,"today",opened.has("today"))
-    +(todayOnly?"":section("未來申請",future.length,adminGroupedRequestHtml(future,today),"future",opened.has("future"))
-    +section("歷史紀錄（點選查看）"+(pastPending?"｜待處理 "+pastPending+" 筆":""),past.length,adminGroupedRequestHtml(past,today),"past",opened.has("past")));
+  $("requestList").innerHTML=section(`今日 ${today}`,current.length+aftercareRows.length,todayHtml,"today",keyword?current.length+aftercareRows.length>0:opened.has("today"))
+    +(todayOnly?"":section("未來申請",future.length,adminGroupedRequestHtml(future,today),"future",keyword?future.length>0:opened.has("future"))
+    +section("歷史紀錄（點選查看）"+(pastPending?"｜待處理 "+pastPending+" 筆":""),past.length,adminGroupedRequestHtml(past,today),"past",keyword?past.length>0:opened.has("past")));
 }
 
 /*
