@@ -2305,7 +2305,7 @@ async function saveLeYeTeacherAction(){
       if(!data?.ok)throw Error(data?.error||"未能確認逾時登記");
       if(data.notification==="already_counted"){document.getElementById("leyeTeacherDialog").close();alert("今日已記1點，不重複計點或通知；原課後老師繼續照顧。");await loadTeacherRoster();return;}
       const sent=["sent","already_sent"].includes(data.notification);
-      const txt="已登記逾時（同日1點）\n目前照顧："+data.destination+"\n"+(data.fee==null?"費用依實際臨托及本園核算":"目前應收：NT$ "+data.fee)+"\n"+(data.fee_record_state==="accounting_review"?"⚠️ 延托收費紀錄需行政核對，勿重複收費。\n":data.fee_record_state==="created"||data.fee_record_state==="already_created"?"延托收費已列入接收班級的「課後照顧安排」。\n":"")+(sent?"家長 LINE 已通知":data.notification==="test_suppressed"?"測試幼兒：未發送 LINE":"家長 LINE 尚未送出，請由原登記老師重新選擇逾時接送重試（不重複記點）。");
+      const txt="已登記逾時（同日1點）\n目前照顧："+data.destination+"\n"+(data.fee==null?"費用依實際臨托及本園核算":"目前應收：NT$ "+data.fee)+"\n"+(data.fee_record_state==="accounting_review"?"⚠️ 延托收費紀錄需行政核對，勿重複收費。\n":data.fee_record_state==="supplement_pending"?"原臨托50元已收，剩餘50元已列入行政待補收及接收班級提示。\n":data.fee_record_state==="created"||data.fee_record_state==="already_created"?"延托收費已列入接收班級的「課後照顧安排」。\n":"")+(sent?"家長 LINE 已通知":data.notification==="test_suppressed"?"測試幼兒：未發送 LINE":"家長 LINE 尚未送出，請由原登記老師重新選擇逾時接送重試（不重複記點）。");
       if(sent||data.notification==="test_suppressed"){document.getElementById("leyeTeacherDialog").close(); alert(txt);}
       else {errorBox.textContent=txt;alert(txt);}
       await loadTeacherRoster();
@@ -3248,6 +3248,9 @@ function appendCareFeeControls(
     return;
   }
 
+  if(item?.fee_status==="collected" && item?.request_type==="temporary" && amount===100 && Number(item?.fee_collected_amount)===50){
+    box.classList.add("warning");box.textContent="已收50元｜尚需補收50元，請交行政核對，不可重收100元。";card.appendChild(box);return;
+  }
   if(
     item?.fee_status==="collected"
   ){
@@ -4164,6 +4167,9 @@ function historyCardHtml(item){
           ⚠️ 已收費後又取消／請假｜請交行政老師處理退款
         </div>
       `;
+    }
+    else if(item?.fee_status==="collected" && item?.request_type==="temporary" && feeAmount===100 && Number(item?.fee_collected_amount)===50){
+      feeHtml=`<div class="feeCollectBox warning">已收50元｜尚需補收50元，請交行政核對，不可重收100元。</div>`;
     }
     else if(
       item?.fee_status==="collected"
