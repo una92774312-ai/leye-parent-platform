@@ -1274,6 +1274,15 @@ window.leyeUiMessage=leyeUiMessage;
 .rosterChildActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px 12px 12px;border-top:1px solid #e4ebe3}
 .rosterChildActions .leyeActionBtn{width:100%;min-width:0;min-height:44px;margin:0;padding:8px 5px;font-size:12px;line-height:1.35}
 .rosterChildActions .leyeCurrentBadge{grid-column:1/-1;justify-self:start}
+.rosterBadge.pointCount{background:#fff0de;color:#8a471f;border:1px solid #edc6a1;font-weight:700}
+.rosterBadge.pointClear{background:#f1f4ee;color:#52614d;border:1px solid #dce6d8;font-weight:500}
+.rosterPointHistory{padding:10px 12px;border-top:1px solid #e4ebe3;background:#fffdf9;overflow-wrap:anywhere}
+.rosterPointHistory h4{font-size:13px;color:#675448;margin:0 0 6px}
+.rosterPointHistory ul{padding:0;margin:0;list-style:none}
+.rosterPointHistory li{padding:6px 0;border-top:1px solid #eee5db;font-size:13px;line-height:1.55}
+.rosterPointHistory small{display:block;color:#726a61;font-size:12px}
+.rosterPointHistory p{font-size:12px;color:#726a61;margin:4px 0}
+
 .rosterNoActions{font-size:12px;color:#6f7c71;grid-column:1/-1}
 .todayCounts{gap:7px;margin-bottom:10px}
 .countCard{min-height:56px;padding:7px 6px;border-radius:11px}
@@ -2425,6 +2434,36 @@ function rosterAftercareExpectedCount(children,fallback=0){
       pickedUpForBadge(status,child) || rosterEarlyBeforeAftercare(status));
   }).length;
 }
+// Expand the existing child card to view point history; never create or modify a point here.
+let rosterPointTerm=null;
+function rosterPointInfo(child){
+  if(child?.is_test_account===true)return null;
+  const key=String(child?.child_id||"");
+  const map=rosterPointTerm?.children;
+  if(!map||!Object.prototype.hasOwnProperty.call(map,key))return null;
+  const info=map[key];
+  return info&&Number.isSafeInteger(info.total)&&info.total>=0&&Array.isArray(info.history)?info:null;
+}
+function rosterPointBadge(child){
+  const info=rosterPointInfo(child);
+  if(!info)return "";
+  return rosterBadgeHtml(info.total>0?"本學期 "+info.total+" 點":"本學期 0 點",info.total>0?"pointCount":"pointClear");
+}
+function rosterPointHistoryHtml(child){
+  if(child?.is_test_account===true)return "";
+  const info=rosterPointInfo(child);
+  if(!info)return '<section class="rosterPointHistory"><h4>本學期記點</h4><p>點數尚未取得，請重新整理。</p></section>';
+  const dateRange=[rosterPointTerm.start,rosterPointTerm.end].map(v=>String(v||"").replace(/-/g,"/")).join("－");
+  const list=info.history.map(row=>{
+    const date=String(row.date||"").replace(/-/g,"/");
+    const slot=row.slot?"｜接回登記時段 "+row.slot:"";
+    let clock=row.time?String(row.time):"未記錄";
+    // A registered range is not a verified exact pickup minute.
+    const time=row.slot&&row.time_label==="實際接回"?"接回時間以登記時段為準":(row.time_label||"時間")+" "+clock;
+    return '<li><strong>'+escapeHtmlText(date+"｜"+Number(row.points)+" 點｜"+(row.reason||"記點紀錄"))+'</strong><small>'+escapeHtmlText(time+slot)+'</small></li>';
+  }).join("");
+  return '<section class="rosterPointHistory"><h4>本學期記點：'+info.total+' 點</h4><p>'+escapeHtmlText(dateRange)+'</p>'+(list?'<ul>'+list+'</ul>':'<p>本學期尚無記點紀錄。</p>')+'</section>';
+}
 function rosterChildHtml(
   child,
   mode,
@@ -2438,6 +2477,8 @@ function rosterChildHtml(
   const suppressCareBadge=isPriority || pickedUpForBadge(todayStatus,child);
 
   const badges=[];
+  const pointBadge=rosterPointBadge(child);
+  if(pointBadge)badges.push(pointBadge);
   if(child?.is_test_account===true)badges.push(rosterBadgeHtml("測試帳號","rosterTestBadge"));
   const pickupMarker="｜🔔 接送人異動：";
   const statusText=String(todayStatus?.status_text||"");
@@ -2624,6 +2665,7 @@ function rosterChildHtml(
         <span class="rosterChildSummaryBadges">${badges.join("")}</span>
         <span class="rosterChildChevron" aria-hidden="true"></span>
       </summary>
+      ${rosterPointHistoryHtml(child)}
       <div class="rosterChildActions">${pickupControl || '<span class="rosterNoActions">目前無需操作</span>'}</div>
     </details>
   `;
@@ -2712,6 +2754,7 @@ async function removeAdminMorningSupportSlot(id){
  await loadTeacherRoster();
 }
 function renderTeacherRoster(data,todayScope={}){
+  rosterPointTerm=data?.term_points||null;
   currentRosterStaffRole=data?.staff?.role||"";
   const content=el("rosterContent");
   const summary=el("rosterSummary");

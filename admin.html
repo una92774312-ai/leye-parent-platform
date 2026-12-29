@@ -1886,7 +1886,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
 <div class="pickupToolbar" style="align-items:end;flex-wrap:wrap">
 <label>幼兒<br/><select id="latePickupChild" onchange="fillLatePickupEditor()" style="min-width:160px"><option value="">請選擇幼兒</option></select></label>
 <label>原訂接送<br/><select id="latePickupScheduled" onchange="recalcLatePickupSuggestion()"><option value="16:00">16:00</option><option value="17:00">17:00</option><option value="18:00">18:00</option></select></label>
-<label>實際接走<br/><input id="latePickupActual" onchange="recalcLatePickupSuggestion()" type="time" value="18:00"/></label>
+<label>實際接走<br/><input id="latePickupActual" onchange="recalcLatePickupSuggestion()" type="time" value=""/></label>
 </div>
 <div class="pickupToolbar" style="align-items:end;flex-wrap:wrap">
 <label>是否延遲／逾時<br/><select id="latePickupIsLate" onchange="recalcLatePickupSuggestion(false)"><option value="false">正常接送</option><option value="true">延遲／逾時接送</option></select></label>
@@ -8940,18 +8940,45 @@ function fillLatePickupEditor(){
   const r=lateGetRecord(lateVal("latePickupChild"));
   if(r){
     document.getElementById("latePickupScheduled").value=lateTime(r.scheduled_pickup_time);
-    document.getElementById("latePickupActual").value=lateActualTime(r.actual_pickup_at)||lateTime(r.scheduled_pickup_time);
+    document.getElementById("latePickupActual").value=lateActualTime(r.actual_pickup_at)||"";
     document.getElementById("latePickupIsLate").value=["delayed_pickup","late_pickup"].includes(r.pickup_status)?"true":"false";
     document.getElementById("latePickupUnexcused").value=String(!!r.unexcused_late);
     document.getElementById("latePickupFee").value=Number(r.fee_amount||0);
     document.getElementById("latePickupEditHint").textContent="已有紀錄；此操作會保留變更前後內容。";
   }else{
     document.getElementById("latePickupScheduled").value="17:00";
-    document.getElementById("latePickupActual").value="17:00";
+    document.getElementById("latePickupActual").value="";
     document.getElementById("latePickupUnexcused").value="false";
     recalcLatePickupSuggestion();
   }
   document.getElementById("latePickupReason").value="";
+}
+function pointReasonEditButton(row,refresh){
+  if(currentStaff?.role!=="admin"||!row?.id)return null;
+  const b=document.createElement("button");b.type="button";b.className="btn btnBlue";b.style.marginTop="6px";b.style.minHeight="40px";b.textContent="修改原因";
+  b.addEventListener("click",async()=>{
+    const reason=window.prompt("修改記點原因（不變更點數、接送日期或收費）",row.reason||"");
+    if(reason===null)return;
+    const cleaned=reason.trim();
+    if(!cleaned||cleaned.length>500){alert("請輸入1至500字的記點原因。");return;}
+    if(cleaned===row.reason)return;
+    b.disabled=true;b.textContent="儲存中…";
+    try{
+      const {data,error}=await supabaseClient.rpc("admin_update_pickup_point_reason_v1",{p_point_id:row.id,p_expected_reason:row.reason??null,p_reason:cleaned});
+      if(error)throw error;
+      if(!data?.ok)throw new Error("記點原因尚未儲存，請重新核對。");
+      await refresh();
+    }catch(e){alert("無法修改："+leyeUiMessage(e));}
+    finally{b.disabled=false;b.textContent="修改原因";}
+  });
+  return b;
+}
+function appendManualPointDetail(div,row,refresh){
+  if(!row)return;
+  const info=document.createElement("div");info.className="helper";
+  info.textContent="已記1點｜"+(row.reason||"原因待補")+(row.created_at?"｜登記 "+lateActualTime(row.created_at):"");
+  div.append(info);
+  const btn=pointReasonEditButton(row,refresh);if(btn)div.append(btn);
 }
 async function loadLatePickupAdmin(){
   if(!currentStaff||currentStaff.role!=="admin")return;
@@ -8959,11 +8986,13 @@ async function loadLatePickupAdmin(){
   const summary=document.getElementById("latePickupSummary"),list=document.getElementById("latePickupList");
   if(!summary||!list)return;
   summary.textContent="正在查詢……";list.replaceChildren();
-  const [recordResult,childResult,slotResult]=await Promise.all([
+  const [recordResult,childResult,slotResult,pointResult]=await Promise.all([
     supabaseClient.from("pickup_records").select("id,child_id,pickup_date,scheduled_pickup_time,actual_pickup_at,pickup_status,fee_amount,fee_status,fee_collected_at,fee_collected_amount,unexcused_late,correction_reason").eq("pickup_date",date).order("created_at",{ascending:false}),
     supabaseClient.from("children").select("id,name,morning_class_id,active").eq("active",true).order("morning_class_id").order("name"),
-    supabaseClient.rpc("admin_pickup_slots_v1",{p_day:date})
+    supabaseClient.rpc("admin_pickup_slots_v1",{p_day:date}),
+    supabaseClient.from("pickup_manual_unexcused_points").select("id,child_id,violation_date,points,reason,created_at").eq("violation_date",date).eq("status","active").gt("points",0)
   ]);
+  if(date!==(lateVal("latePickupDate")||getTaiwanDateString()))return;
   if(recordResult.error||childResult.error){summary.textContent="查詢失敗："+leyeUiMessage(recordResult.error||childResult.error);return;}
   latePickupRows=recordResult.data||[];latePickupChildren=childResult.data||[];
   const select=document.getElementById("latePickupChild");
@@ -8972,12 +9001,36 @@ async function loadLatePickupAdmin(){
   if(latePickupChildren.some(c=>c.id===old))select.value=old;
   const completed=latePickupRows.filter(r=>r.actual_pickup_at);
   const late=completed.filter(r=>["late_pickup","delayed_pickup"].includes(r.pickup_status));
-  summary.textContent=`已登記 ${completed.length} 筆（非實際接走總人數）｜延遲／逾時 ${late.length} 筆｜逾時費用紀錄 NT$${late.reduce((s,r)=>s+Number(r.fee_amount||0),0)}（非收款總額）`;
-  const reviews=(slotResult.data||[]).filter(x=>x.fee_review_required);
-  if(slotResult.error)summary.textContent+="｜⚠️ 接送時段核對讀取失敗";
+  const slots=Array.isArray(slotResult.data)?slotResult.data:[];
+  const reviews=slots.filter(x=>x.fee_review_required);
+  const points=Array.isArray(pointResult.data)?pointResult.data:[];
+  const pointMap=new Map(points.map(r=>[r.child_id,r]));
+  const completedIds=new Set(completed.map(r=>r.child_id));
+  const slotIds=new Set(slots.map(r=>r.child_id));
+  const actualIds=new Set([...completedIds,...slotIds]);
+  const pointIds=new Set([...points.map(r=>r.child_id),...latePickupRows.filter(r=>r.unexcused_late).map(r=>r.child_id)]);
+  const pointOnly=points.filter(r=>!actualIds.has(r.child_id));
+  summary.textContent=`已登記接回 ${actualIds.size} 筆（非實際接走總人數）｜延遲／逾時接回紀錄 ${late.length} 筆｜${pointResult.error?"記點讀取失敗":"已記點 "+pointIds.size+" 人"}｜逾時費用紀錄 NT$${late.reduce((s,r)=>s+Number(r.fee_amount||0),0)}（非收款總額）`;
+  if(slotResult.error)summary.textContent+="｜接送時段讀取失敗";
   if(reviews.length)summary.textContent+="｜待行政核對 "+reviews.length+" 筆";
-  if(!completed.length&&!reviews.length){list.textContent="當日尚無已登記的精確接送紀錄；正常接送無須補登。";return;}
   const names=new Map(latePickupChildren.map(c=>[c.id,c]));
+  const refreshPoint=async()=>{await loadLatePickupAdmin();if(document.getElementById("pointSemesterSelect")?.value)await loadSemesterPickupPoints();};
+  if(!completed.length&&!slots.length&&!points.length){
+    list.textContent=pointResult.error||slotResult.error?"部分資料讀取失敗，請重新查詢。":"當日尚無已登記的接回或記點紀錄；正常接送無須補登。";return;
+  }
+  for(const r of pointOnly){
+    const c=names.get(r.child_id)||{};
+    const div=document.createElement("div");div.className="staffRow";
+    const header=document.createElement("div");header.style.fontWeight="700";header.textContent=(c.morning_class_id||"未分班")+"｜"+(c.name||"幼兒")+"｜已記點";
+    const info=document.createElement("div");info.className="helper";info.textContent=slotResult.error?"接回時段未能讀取，請重新查詢。":"接回時間／時段尚未登記（不代表幼兒仍在園內）。";
+    div.append(header,info);appendManualPointDetail(div,r,refreshPoint);list.append(div);
+  }
+  for(const r of slots.filter(x=>!x.fee_review_required&&!completedIds.has(x.child_id))){
+    const c=names.get(r.child_id)||{},div=document.createElement("div");div.className="staffRow";
+    const header=document.createElement("div");header.style.fontWeight="700";header.textContent=(c.morning_class_id||"未分班")+"｜"+(c.name||"幼兒")+"｜已登記接回時段";
+    const info=document.createElement("div");info.className="helper";info.textContent=lateTime(r.slot_start)+"－"+lateTime(r.slot_end)+"（未登記精確接回時間）";
+    div.append(header,info);appendManualPointDetail(div,pointMap.get(r.child_id),refreshPoint);list.append(div);
+  }
   for(const r of reviews){
     const c=names.get(r.child_id)||{};
     const div=document.createElement("div");div.className="staffRow";
@@ -8985,7 +9038,7 @@ async function loadLatePickupAdmin(){
     const info=document.createElement("div");info.className="helper";info.textContent="原訂 "+lateTime(r.effective_due_at_confirmation)+"｜已確認接回 "+(r.actual_minute||"時間待核對")+"｜請核對原托育與收款紀錄，不可重複收費。";
     const btn=document.createElement("button");btn.type="button";btn.className="btn btnBlue";btn.textContent="核對接送";
     btn.addEventListener("click",()=>{select.value=r.child_id;fillLatePickupEditor();if(r.effective_due_at_confirmation)document.getElementById("latePickupScheduled").value=lateTime(r.effective_due_at_confirmation);if(r.actual_minute)document.getElementById("latePickupActual").value=r.actual_minute;document.getElementById("latePickupFee").value=0;document.getElementById("latePickupIsLate").value="true";document.getElementById("latePickupEditHint").textContent="待核對原托育及實收金額，費用預設0，請只填正確差額並留下原因。";document.getElementById("latePickupEditFold").open=true;document.getElementById("latePickupEditFold").scrollIntoView({behavior:"smooth",block:"center"});});
-    div.append(header,info,btn);list.append(div);
+    div.append(header,info,btn);appendManualPointDetail(div,pointMap.get(r.child_id),refreshPoint);list.append(div);
   }
 
   for(const r of completed){
@@ -8998,6 +9051,7 @@ async function loadLatePickupAdmin(){
     const btn=document.createElement("button");btn.type="button";btn.className="btn btnBlue";btn.textContent="編輯";
     btn.addEventListener("click",()=>{select.value=r.child_id;fillLatePickupEditor();document.getElementById("latePickupEditFold").open=true;document.getElementById("latePickupEditFold").scrollIntoView({behavior:"smooth",block:"center"});});
     div.append(header,info,btn);
+    appendManualPointDetail(div,pointMap.get(r.child_id),refreshPoint);
     if(["late_pickup","delayed_pickup"].includes(r.pickup_status)&&Number(r.fee_amount)>0&&["none","unpaid"].includes(r.fee_status)&&!r.fee_collected_at&&r.fee_collected_amount==null){
       div.append(adminLateFeeButton(r));
     }
@@ -9604,7 +9658,7 @@ async function readAllSemesterPoints(table,fields,dateColumn,start,end,extra){
   }
   throw new Error('記點資料超過查詢上限，請聯絡管理員。');
 }
-async function loadSemesterPickupPoints(){
+async function loadSemesterPickupPoints(openChildId=null){
   const target=document.getElementById('pointSemesterList');if(!target)return;
   if(!currentStaff||!['admin','admin_viewer'].includes(currentStaff.role)){target.textContent='僅行政人員可以查看記點名單。';return;}
   setupSemesterPointSelect();const val=document.getElementById('pointSemesterSelect').value;
@@ -9613,7 +9667,7 @@ async function loadSemesterPickupPoints(){
   try{
     const [auto,manual]=await Promise.all([
       readAllSemesterPoints('pickup_records','id,child_id,pickup_date,scheduled_pickup_time,actual_pickup_at,correction_reason,children(name,morning_class_id)', 'pickup_date',start,end,q=>q.eq('unexcused_late',true)),
-      readAllSemesterPoints('pickup_manual_unexcused_points','id,child_id,violation_date,points,reason,parent_notice_status,children(name,morning_class_id)','violation_date',start,end,q=>q.eq('status','active'))
+      readAllSemesterPoints('pickup_manual_unexcused_points','id,child_id,violation_date,points,reason,created_at,parent_notice_status,children(name,morning_class_id)','violation_date',start,end,q=>q.eq('status','active'))
     ]);
     const childIds=[...new Set([...auto,...manual].map(r=>r.child_id).filter(Boolean))];
     const classIds=[...new Set([...auto,...manual].map(r=>r.children?.morning_class_id).filter(Boolean))];
@@ -9623,13 +9677,13 @@ async function loadSemesterPickupPoints(){
     for(const r of auto){
       const child=r.children||{};const key=`${r.child_id}|${r.pickup_date}`;
       if(!grouped.has(key))grouped.set(key,{childId:r.child_id,name:child.name||'未命名幼兒',className:classMap[child.morning_class_id]||child.morning_class_id||'未分類',date:r.pickup_date,points:1,sources:[]});
-      grouped.get(key).sources.push('接送紀錄'+(r.correction_reason?'（曾更正）':''));
+      grouped.get(key).sources.push('接送紀錄'+(r.actual_pickup_at?'｜接回 '+lateActualTime(r.actual_pickup_at):'')+(r.correction_reason?'（曾更正）':''));
     }
     for(const r of manual){
       if(Number(r.points||0)<=0)continue;
       const child=r.children||{};const key=`${r.child_id}|${r.violation_date}`;
       if(!grouped.has(key))grouped.set(key,{childId:r.child_id,name:child.name||'未命名幼兒',className:classMap[child.morning_class_id]||child.morning_class_id||'未分類',date:r.violation_date,points:1,sources:[]});
-      const info='人工記點'+(r.reason?'：'+r.reason:'（原因待補）');grouped.get(key).sources.push(info);
+      const info='人工記點'+(r.reason?'：'+r.reason:'（原因待補）')+(r.created_at?'｜登記 '+lateActualTime(r.created_at):'');grouped.get(key).sources.push(info);grouped.get(key).manualPoint=r;
     }
     const byChild=new Map();
     for(const row of grouped.values()){
@@ -9640,6 +9694,7 @@ async function loadSemesterPickupPoints(){
     const total=semesterPointRows.reduce((n,r)=>n+r.points,0),three=semesterPointRows.filter(r=>r.points>=3).length;
     document.getElementById('pointSemesterStats').innerHTML=`<span class="pickupStat">記點幼兒 ${semesterPointRows.length} 人</span><span class="pickupStat">本學期 ${total} 點</span><span class="pickupStat waiting">達 3 點 ${three} 人</span><span class="pickupStat">${start} ～ ${end}</span>`;
     renderSemesterPickupPoints();
+    if(openChildId)for(const card of target.querySelectorAll("details[data-point-child]"))if(card.dataset.pointChild===openChildId)card.open=true;
   }catch(e){target.textContent='讀取失敗：'+(leyeUiMessage(e));}
 }
 function renderSemesterPickupPoints(){
@@ -9648,7 +9703,12 @@ function renderSemesterPickupPoints(){
   const filter=document.getElementById('pointSemesterFilter')?.value||'all';
   const rows=semesterPointRows.filter(r=>(r.name+' '+r.className).toLowerCase().includes(search)&&(filter==='all'||(filter==='3'?r.points>=3:r.points===Number(filter))));
   if(!rows.length){target.innerHTML='<div class="empty">這個條件下沒有記點幼兒。</div>';return;}
-  target.innerHTML=`<div style="display:grid;gap:9px">${rows.map(r=>`<details style="border:1px solid #dfe7e9;border-radius:12px;padding:12px;background:#fff"><summary style="cursor:pointer;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span><strong>${escapeHtml(r.name)}</strong> <span style="color:#78909c">${escapeHtml(r.className)}</span></span><strong style="color:${r.points>=3?'#b71c1c':'#1b5e20'}">${r.points} 點${r.points>=3?'｜待行政確認':''}</strong></summary><div style="margin-top:10px;border-top:1px solid #edf1f2">${r.records.sort((a,b)=>b.date.localeCompare(a.date)).map(x=>`<div style="padding:9px 0;border-bottom:1px solid #edf1f2;line-height:1.6"><strong>${escapeHtml(x.date)}</strong>｜1 點<div style="font-size:.82rem;color:#607d8b">${x.sources.map(escapeHtml).join('；')}</div></div>`).join('')}</div></details>`).join('')}</div>`;
+  target.innerHTML=`<div style="display:grid;gap:9px">${rows.map(r=>`<details data-point-child="${escapeHtml(r.childId)}" style="border:1px solid #dfe7e9;border-radius:12px;padding:12px;background:#fff"><summary style="cursor:pointer;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span><strong>${escapeHtml(r.name)}</strong> <span style="color:#78909c">${escapeHtml(r.className)}</span></span><strong style="color:${r.points>=3?'#b71c1c':'#1b5e20'}">${r.points} 點${r.points>=3?'｜待行政確認':''}</strong></summary><div style="margin-top:10px;border-top:1px solid #edf1f2">${r.records.sort((a,b)=>b.date.localeCompare(a.date)).map(x=>`<div style="padding:9px 0;border-bottom:1px solid #edf1f2;line-height:1.6"><strong>${escapeHtml(x.date)}</strong>｜1 點<div style="font-size:.82rem;color:#607d8b">${x.sources.map(escapeHtml).join('；')}</div>${x.manualPoint&&currentStaff?.role==='admin'?'<div data-point-edit="'+escapeHtml(x.manualPoint.id)+'"></div>':''}</div>`).join('')}</div></details>`).join('')}</div>`;
+  const manualMap=new Map(rows.flatMap(r=>r.records.filter(x=>x.manualPoint).map(x=>[x.manualPoint.id,{record:x.manualPoint,childId:r.childId}])));
+  for(const holder of target.querySelectorAll("[data-point-edit]")){
+    const item=manualMap.get(holder.dataset.pointEdit);
+    if(item){const button=pointReasonEditButton(item.record,async()=>{await loadSemesterPickupPoints(item.childId);if(document.getElementById("latePickupDate")?.value)await loadLatePickupAdmin();});if(button)holder.append(button);}
+  }
 }
 </script>
 <script id="family-batch-review-v14">

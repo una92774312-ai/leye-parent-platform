@@ -2086,7 +2086,9 @@ html[lang="en"] .todayPickupTimeSub{white-space:normal}
       id="pickerNotice"
       class="notice noticeOrange pickerNotice"
     >
-      🪪 非父母／阿公阿嬤接送時，請接送者攜帶接送卡，並依本園現場流程核對身分。
+      <label for="pickupOtherPerson" class="title">臨時接送者姓名及關係</label>
+      <input type="text" id="pickupOtherPerson" maxlength="44" placeholder="例如：王小明（舅舅）" autocomplete="off">
+      <p>🪪 請接送者攜帶接送卡，並依本園現場流程核對身分；線上通知不代表已核准交付。</p>
     </div>
 
   </div>
@@ -4641,13 +4643,14 @@ function pickupHomeLabel(time){
   return ({'16:00':'一般放學','17:00':'課後第一梯','18:00':'課後第二梯'})[time]||'本園排定';
 }
 function renderTodayPickupChild(child, scheduled, requests, notice, statusError){
-  const approvedLeave=requests.find(r=>r.request_type==='leave'&&r.status==='approved');
+  const approvedLeave=requests.find(r=>r.request_type==='leave'&&r.status==='approved'&&!r.requested_start_time&&!r.requested_end_time);
+  const partialLeave=requests.filter(r=>r.request_type==='leave'&&r.status==='approved'&&r.requested_start_time&&r.requested_end_time);
   const pendingLeave=requests.find(r=>r.request_type==='leave'&&['pending','submitted'].includes(r.status));
   const approvedCare=requests.find(r=>['extended','temporary'].includes(r.request_type)&&r.status==='approved');
   const pendingCare=requests.find(r=>['extended','temporary'].includes(r.request_type)&&['pending','submitted','waitlist'].includes(r.status));
   const approvedTime=approvedCare?pickupHomeClock(approvedCare.requested_end_time||approvedCare.scheduled_pickup_time):null;
-  const effectiveTime=approvedTime||scheduled;
-  const isPickedUp=!!notice?.actual_pickup_at;
+  const effectiveTime=scheduled;
+  const isPickedUp=!!notice?.actual_pickup_at||!!notice?.pickup_slot;
   const textTime=approvedLeave?'請假':effectiveTime;
   const notes=[];
   if(approvedLeave){
@@ -4657,6 +4660,7 @@ function renderTodayPickupChild(child, scheduled, requests, notice, statusError)
       const title=approvedCare.request_type==='extended'?'延托':'臨托';
       notes.push('✅ 今日'+title+'已核准'+(approvedTime?'，核准接回 '+approvedTime:'')+'。');
     }
+    for(const p of partialLeave) notes.push('✅ 今日部分時段請假：'+pickupHomeClock(p.requested_start_time)+'–'+pickupHomeClock(p.requested_end_time)+'，仍依實際接送安排。');
     if(pendingLeave) notes.push('⏳ 今日請假申請待本園確認，尚勿視為已核准。');
     if(pendingCare){
       const title=pendingCare.request_type==='extended'?'延托':'臨托';
@@ -4668,10 +4672,15 @@ function renderTodayPickupChild(child, scheduled, requests, notice, statusError)
       notes.push('📩 已通知可能晚到，預計抵達：'+pickupHomeClock(notice.expected_arrival_time)+'（原訂 '+scheduled+'）');
     }
   }
-  if(isPickedUp){
+  if(notice?.pickup_person&&!isPickedUp) notes.push('👤 已通知接送人：'+notice.pickup_person+'（仍須現場確認）');
+  if(notice?.actual_pickup_at){
     const actual=new Date(notice.actual_pickup_at);
     const tm=Number.isFinite(actual.getTime())?actual.toLocaleTimeString('zh-TW',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hour12:false}):'';
     notes.push('✅ 今日已完成接送'+(tm?'（'+tm+'）':'')+'。');
+  }
+  else if(notice?.pickup_slot){
+    const start=pickupHomeClock(notice.pickup_slot.slot_start),end=pickupHomeClock(notice.pickup_slot.slot_end);
+    notes.push('✅ 教師已登記接回時段'+(start&&end?'（'+start+'–'+end+'）':'')+'。');
   }
   if(statusError)notes.push('⚠️ 異動資訊暫時無法同步，請以老師確認為準。');
   const noteHtml=notes.length?'<div class="todayPickupNote">'+notes.map(n=>escapeHtml(n)).join('<br>')+'</div>':'';
@@ -4705,23 +4714,25 @@ async function refreshTodayPickupOverview(){
   }
   try{
     const ids=children.map(c=>c.id);
-    const [timeResults, noticeResult, requestsResult]=await Promise.all([
+    const [timeResults, noticeResult, requestsResult, slotResult]=await Promise.all([
       Promise.all(children.map(async c=>{
         try{return {id:c.id,time:await getOriginalPickupTime(c.id)};}
         catch(e){return {id:c.id,error:e};}
       })),
       supabaseClient.from('pickup_records')
-        .select('child_id,pickup_mode,expected_arrival_time,actual_pickup_at,updated_at')
+        .select('child_id,pickup_mode,pickup_person,expected_arrival_time,actual_pickup_at,updated_at')
         .eq('pickup_date',date).in('child_id',ids),
       supabaseClient.from('requests')
-        .select('child_id,request_type,status,requested_end_time,scheduled_pickup_time,updated_at')
-        .eq('request_date',date).in('child_id',ids).in('request_type',['leave','temporary','extended'])
+        .select('child_id,request_type,status,requested_start_time,requested_end_time,scheduled_pickup_time,updated_at')
+        .eq('request_date',date).in('child_id',ids).in('request_type',['leave','temporary','extended']),
+      supabaseClient.rpc('guardian_pickup_slot_status_v1',{p_day:date,p_child_ids:ids})
     ]);
     if(seq!==todayPickupOverviewSequence)return;
     const timeMap=new Map(timeResults.map(x=>[x.id,x]));
     const notices=(!noticeResult.error&&noticeResult.data)||[];
     const reqs=(!requestsResult.error&&requestsResult.data)||[];
-    const statusError=!!noticeResult.error||!!requestsResult.error;
+    const slotMap=new Map((!slotResult.error&&slotResult.data||[]).map(x=>[x.child_id,x]));
+    const statusError=!!noticeResult.error||!!requestsResult.error||!!slotResult.error;
     if(statusError)console.warn('今日接送異動狀態讀取失敗：',noticeResult.error,requestsResult.error);
     const html=children.map(c=>{
       const t=timeMap.get(c.id);
@@ -4731,7 +4742,8 @@ async function refreshTodayPickupOverview(){
       }
       const childRequests=reqs.filter(r=>r.child_id===c.id).sort((a,b)=>String(b.updated_at||'').localeCompare(String(a.updated_at||'')));
       const childNotice=notices.filter(r=>r.child_id===c.id).sort((a,b)=>String(b.updated_at||'').localeCompare(String(a.updated_at||'')))[0];
-      return renderTodayPickupChild(c,scheduled,childRequests,childNotice,statusError);
+      const effectiveNotice={...(childNotice||{}),pickup_slot:slotMap.get(c.id)};
+      return renderTodayPickupChild(c,scheduled,childRequests,effectiveNotice,statusError);
     }).join('');
     list.innerHTML=html;
   }catch(e){
@@ -4809,9 +4821,12 @@ async function submitPickup(){
   }
 
 
-  const picker =
-    $("picker").value;
-
+  let picker = $("picker").value;
+  if(picker==="其他接送者"){
+    const other=String($("pickupOtherPerson")?.value||"").trim();
+    if(!other){alert("請填寫臨時接送者姓名及關係，並提醒對方攜帶接送卡。");$("pickupOtherPerson")?.focus();return;}
+    picker="其他接送者："+other;
+  }
 
   let pickupModeCode =
     "";
@@ -5104,6 +5119,34 @@ async function submitPickup(){
     }
   }
 
+  // Before the existing confirmation dialog, show the latest plan and remember its revision.
+  // If another family member or teacher changes it before submission, the server rejects the stale revision.
+  let expectedVersions={},latestPickupText='';
+  const pickupDate=taipeiPickupToday();
+  try{
+    const ids=list.map(c=>c.id);
+    const [versions,slots]=await Promise.all([
+      supabaseClient.from('pickup_records').select('child_id,pickup_person,pickup_mode,expected_arrival_time,actual_pickup_at,updated_at').eq('pickup_date',pickupDate).in('child_id',ids),
+      supabaseClient.rpc('guardian_pickup_slot_status_v1',{p_day:pickupDate,p_child_ids:ids})
+    ]);
+    if(versions.error||slots.error)throw versions.error||slots.error;
+    if((slots.data||[]).length||(versions.data||[]).some(r=>r.actual_pickup_at)){
+      alert('所選幼兒包含今日已完成接送者，請重新選擇幼兒；如需更正請聯絡行政。'); return;
+    }
+    const byId=new Map((versions.data||[]).map(r=>[r.child_id,r]));
+    for(const c of list){
+      const r=byId.get(c.id);
+      expectedVersions[c.id]=r?.updated_at||null;
+      if(r){
+        const mode=r.pickup_mode==='early'?'原有提早接回':r.pickup_mode==='late_notice'?'原有晚到通知':'既有接送安排';
+        latestPickupText+='\n'+parentChildShortName(c.name)+'：'+mode+(pickupHomeClock(r.expected_arrival_time)?' '+pickupHomeClock(r.expected_arrival_time):'')+(r.pickup_person?'，接送人 '+r.pickup_person:'');
+      }
+    }
+  }catch(e){
+    alert('無法確認最新接送安排，請重新整理後再試或電話聯絡本園。');return;
+  }
+  if(currentPickupMode==='變更接送人'&&latestPickupText)latestPickupText+='\n（本次只更換接送人，原已通知的時間不變。）';
+
   /*
   ================================================
   家長最後確認
@@ -5119,7 +5162,7 @@ async function submitPickup(){
 
 接送方式：${displayText}
 
-接送人員：${picker}`
+接送人員：${picker}${latestPickupText?"\n\n目前安排："+latestPickupText:""}`
 
     )
   ){
@@ -5161,7 +5204,7 @@ async function submitPickup(){
     } =
       await supabaseClient
         .rpc(
-          "submit_pickup_notice",
+          "guardian_submit_pickup_notice_v2",
           {
             p_child_ids:
               list.map(
@@ -5170,7 +5213,7 @@ async function submitPickup(){
               ),
 
             p_pickup_date:
-              today(),
+              pickupDate,
 
             p_pickup_person:
               picker,
@@ -5185,7 +5228,8 @@ async function submitPickup(){
               expectedArrival,
 
             p_notice_reason:
-              noticeReason
+              noticeReason,
+            p_expected_versions:expectedVersions
           }
         );
 
@@ -6241,7 +6285,7 @@ async function submitTemporary(){
     });
     if(error)throw error;
     if(!Array.isArray(data)||data.length!==dates.length*list.length)throw new Error('申請結果暫時無法確認，請先至「我的申請」核對。');
-    const errors={REQUEST_DATE_IN_PAST:'不可申請過去日期。',SCHOOL_CLOSED_DATE:'當日為休園日',EXISTING_REQUEST_CONFLICT:'當日已有衝突的有效申請',TEMPORARY_ONLY_FOR_NO_FIXED_AFTERCARE:'當日不符合臨托資格',NOT_AUTHORIZED:'沒有申請權限',REQUEST_REJECTED:'當日未通過本園申請條件'};
+    const errors={REQUEST_DATE_IN_PAST:'不可申請過去日期。',SCHOOL_CLOSED_DATE:'當日為休園日',EXISTING_REQUEST_CONFLICT:'當日已有衝突的有效申請',TEMPORARY_ONLY_FOR_NO_FIXED_AFTERCARE:'當日不符合臨托資格',NOT_AUTHORIZED:'沒有申請權限',PICKUP_ALREADY_COMPLETED:'幼兒今日已完成接送，無法再申請臨托。',REQUEST_REJECTED:'當日未通過本園申請條件'};
     const ok=data.filter(r=>r.ok===true),failed=data.filter(r=>r.ok!==true);
     const lines=data.map(r=>`${r.ok===true?'✅':'❌'} ${r.date} ${requestChildName(r.child_id)}：${r.ok===true?'待本園確認':(errors[r.error]||'未成功，請聯繫本園')}`);
     showStatus(`臨托申請結果\n成功送出：${ok.length} 筆；未成功：${failed.length} 筆\n${lines.join('\n')}\n成功送出不代表已核准，請至「我的申請」查看。`);
