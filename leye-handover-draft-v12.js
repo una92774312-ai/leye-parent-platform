@@ -581,12 +581,44 @@ return {matrixToRows,preview}
 (function(root){'use strict';
 const by=id=>document.getElementById(id),host=()=>by('leyeHandoverMount');
 let panel=null,generation=0,busy=false;
-// Verified official PDF snapshot. Term administration dates and actual classes are distinct.
-// Do not guess dates for future/unpublished years or alter vacation service dates.
-const officialTerms=Object.freeze({
-  '115-1':Object.freeze({title:'115學年度第一學期',start:'2026-08-31',end:'2027-01-20'}),
-  '115-2':Object.freeze({title:'115學年度第二學期',start:'2027-02-11',end:'2027-06-30'})
-});
+// Official calendar catalog is read-only. Fallback only to the previously verified 115 snapshot.
+const verified115={academic_year:115,issued_on:'2026-06-15',document_number:'中市教小字第1150051624號函',source_url:'https://school.tc.edu.tw/open-message/064607/get-file/6a5dc5de530bf50b600b53ce',first_start:'2026-08-31',first_end:'2027-01-20',second_start:'2027-02-11',second_end:'2027-06-30'};
+function parseOfficialCatalog(rows){
+ if(!Array.isArray(rows)||rows.length>101)throw Error('官方行事曆格式有誤');
+ const terms=Object.create(null),years=new Set(),date=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x))&&new Date(x+'T00:00:00Z').toISOString().slice(0,10)===x;
+ for(const r of rows){
+  const y=r?.academic_year;
+  if(!Number.isInteger(y)||y<100||y>200||years.has(y)||!date(r.issued_on)||typeof r.document_number!=='string'||!r.document_number.trim()||typeof r.source_url!=='string'||!/^https:\/\/([a-zA-Z0-9-]+\.)*tc\.edu\.tw\/[^\s]+$/.test(r.source_url))throw Error('官方行事曆來源無法確認');
+  const g=y+1911;years.add(y);
+  for(const [i,start,end,min,max] of [[1,r.first_start,r.first_end,g+'-08-01',(g+1)+'-01-31'],[2,r.second_start,r.second_end,(g+1)+'-02-01',(g+1)+'-07-31']]){
+   if(!date(start)||!date(end)||start>end||start<min||end>max)throw Error('官方學期日期超出學年度');
+   terms[y+'-'+i]={title:y+'學年度第'+(i===1?'一':'二')+'學期',start,end,issued_on:r.issued_on,document_number:r.document_number,source_url:r.source_url};
+  }
+ }
+ return terms
+}
+let officialTerms=parseOfficialCatalog([verified115]),calendarTicket=0,calendarLoading=false;
+function renderOfficialInfo(period,message){
+ const info=by('leyeHandoverOfficialInfo');info.replaceChildren(document.createTextNode(message));
+ if(period){const link=document.createElement('a');link.href=period.source_url;link.textContent='查看正式公文';link.target='_blank';link.rel='noopener noreferrer';info.append(document.createTextNode(' ｜ '+period.issued_on+' '+period.document_number+' ｜ '),link)}
+}
+function renderOfficialSelect(message){
+ const sel=by('leyeHandoverOfficialTerm'),old=sel.value;sel.replaceChildren(new Option('選擇學期（手動輸入也可以）',''));
+ for(const key of Object.keys(officialTerms).sort((a,b)=>Number(b.split('-')[0])-Number(a.split('-')[0])||Number(a.split('-')[1])-Number(b.split('-')[1])))sel.add(new Option(officialTerms[key].title,key));
+ if(Object.hasOwn(officialTerms,old))sel.value=old;
+ renderOfficialInfo(officialTerms[sel.value],message);
+}
+async function refreshOfficial(){
+ if(calendarLoading)return;calendarLoading=true;const ticket=++calendarTicket;by('leyeHandoverCalendarRefresh').disabled=true;by('leyeHandoverApplyOfficial').disabled=true;
+ try{
+  const {data,error}=await supabaseClient.rpc('leye_official_calendar_list_v1');if(ticket!==calendarTicket)return;
+  if(error)throw Error('讀取失敗');
+  const rows=Array.isArray(data)?data:null;if(!rows)throw Error('格式有誤');
+  officialTerms=parseOfficialCatalog(rows.some(x=>x.academic_year===115)?rows:[...rows,verified115]);
+  renderOfficialSelect('已讀取正式公告；未公告年度不會預填。選擇學期後帶入課程日期，暑托日期另行設定。');
+ }catch(e){if(ticket===calendarTicket){officialTerms=parseOfficialCatalog([verified115]);renderOfficialSelect('官方資料暫時無法更新，仍可使用已核對的 115 學年度或手動輸入日期。')}}
+ finally{if(ticket===calendarTicket){calendarLoading=false;by('leyeHandoverCalendarRefresh').disabled=false;by('leyeHandoverApplyOfficial').disabled=false}}
+}
 function officialTitle(start,end){
  // Only prefill an unambiguous verified school-term range; leave unverified years blank.
  const matches=Object.values(officialTerms).filter(p=>start>=p.start&&end<=p.end);
@@ -604,8 +636,8 @@ function applyOfficial(){
 }
 
 function clear(){generation++;busy=false;panel?.invalidate();panel=null;host()?.replaceChildren();if(by('leyeHandoverLoad'))by('leyeHandoverLoad').disabled=false}
-function hide(){clear();by('leyeHandoverPanel').hidden=true;by('leyeHandoverLink').hidden=true}
-function show(){clear();by('leyeHandoverPanel').hidden=false;by('leyeHandoverLink').hidden=false;if(location.hash==='#leyeHandoverPanel'&&performance.getEntriesByType?.('navigation')?.[0]?.type!=='reload')by('leyeHandoverPanel').open=true}
+function hide(){calendarTicket++;calendarLoading=false;officialTerms=parseOfficialCatalog([verified115]);by('leyeHandoverCalendarRefresh').disabled=false;by('leyeHandoverApplyOfficial').disabled=false;renderOfficialSelect('尚未讀取；已核對的 115 學年度可使用。');clear();by('leyeHandoverPanel').hidden=true;by('leyeHandoverLink').hidden=true}
+function show(){clear();void refreshOfficial();by('leyeHandoverPanel').hidden=false;by('leyeHandoverLink').hidden=false;if(location.hash==='#leyeHandoverPanel'&&performance.getEntriesByType?.('navigation')?.[0]?.type!=='reload')by('leyeHandoverPanel').open=true}
 async function open(){
  if(busy)return;
  const a=by('leyeHandoverStart').value,b=by('leyeHandoverEnd').value,stat=by('leyeHandoverStatus');
@@ -627,5 +659,7 @@ async function open(){
 root.LeyeHandoverMount={show,hide};
 by('leyeHandoverLoad').addEventListener('click',open);
 by('leyeHandoverApplyOfficial').addEventListener('click',applyOfficial);
+by('leyeHandoverCalendarRefresh').addEventListener('click',refreshOfficial);
+by('leyeHandoverOfficialTerm').addEventListener('change',()=>renderOfficialInfo(officialTerms[by('leyeHandoverOfficialTerm').value],'選擇學期後按「帶入學期日期」；不會更動任何已儲存草稿。'));
 if(supabaseClient.auth?.onAuthStateChange)supabaseClient.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT'){hide();by('leyeHandoverStatus').textContent='已登出。'}if(event==='SIGNED_IN'&&panel){hide();by('leyeHandoverStatus').textContent='登入狀態已變更，請重新驗證。'}});
 })(globalThis);
