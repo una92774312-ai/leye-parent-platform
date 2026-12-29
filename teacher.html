@@ -1352,7 +1352,8 @@ window.leyeUiMessage=leyeUiMessage;
 .todayClassHeading,.todayTitle{font-size:18px;font-weight:900;line-height:1.5}
 @media(max-width:480px){.todayClassRosters .rosterClassDetails>summary,.rosterDetails>summary{font-size:14px;padding:10px;gap:6px}.todayClassRosters .rosterClassCount{font-size:11px}.rosterSummaryText{display:block;font-size:10px}#adminSupportToggle{font-size:14px}#adminSupportCurrent{font-size:13px}#todayItemsSection{padding:12px}}
 @media(max-width:350px){.rosterSummaryText{display:none}.todayClassRosters .rosterClassCount{white-space:normal;max-width:75px}}
-</style></head>
+</style><style>.rosterChildRow.rosterTestAccount{background:#e9edf0!important;border-color:#c5ccd1!important;color:#44515a!important}.rosterTestAccount .rosterChildName{color:#44515a}.rosterBadge.rosterTestBadge{background:#697782;color:white;white-space:nowrap}</style>
+</head>
 <body>
 <main class="wrap">
 <div class="brand">
@@ -2367,11 +2368,12 @@ function rosterEarlyBeforeAftercare(status){
   const time=String(status.status_text||"").split("｜")[0].match(/(?:^|\s)((?:[01]\d|2[0-3]):[0-5]\d)(?:$|\s)/);
   return !!time && time[1]<="16:00";
 }
+function rosterActualCount(children,fallback=0){return Array.isArray(children)?children.filter(c=>c.is_test_account!==true).length:Number(fallback||0)}
 function rosterAftercareExpectedCount(children,fallback=0){
   if(!Array.isArray(children))return Number(fallback||0);
   return children.filter(child=>{
     const status=leyeTodayChildStatus(child?.child_id);
-    return !(child?.is_leave===true || child?.aftercare_leave===true || status?.status_code==="leave" ||
+    return !(child?.is_test_account===true || child?.is_leave===true || child?.aftercare_leave===true || status?.status_code==="leave" ||
       pickedUpForBadge(status,child) || rosterEarlyBeforeAftercare(status));
   }).length;
 }
@@ -2388,6 +2390,7 @@ function rosterChildHtml(
   const suppressCareBadge=isPriority || pickedUpForBadge(todayStatus,child);
 
   const badges=[];
+  if(child?.is_test_account===true)badges.push(rosterBadgeHtml("測試帳號","rosterTestBadge"));
   const pickupMarker="｜🔔 接送人異動：";
   const statusText=String(todayStatus?.status_text||"");
   const markerAt=statusText.indexOf(pickupMarker);
@@ -2559,7 +2562,7 @@ function rosterChildHtml(
   }
 
   return `
-    <details class="rosterChildRow rosterChildDisclosure ${isPriority?"leavePriority":""}">
+    <details class="rosterChildRow rosterChildDisclosure ${isPriority?"leavePriority":""} ${child?.is_test_account===true?"rosterTestAccount":""}" data-roster-child-key="${escapeHtmlText(mode+":"+childKey)}">
       <summary class="rosterChildSummary">
         <span class="rosterChildIdentity">
           <span class="rosterChildName">${escapeHtmlText(seat+staffChildNickname(child?.name))}</span>
@@ -2587,7 +2590,7 @@ function rosterListHtml(
 
   return `
     <div class="rosterChildList">
-      ${children.map(child=>rosterChildHtml(child,mode,canConfirmPickup)).join("")}
+      ${[...children].sort((a,b)=>Number(a.is_test_account===true)-Number(b.is_test_account===true)).map(child=>rosterChildHtml(child,mode,canConfirmPickup)).join("")}
     </div>
   `;
 }
@@ -2704,13 +2707,14 @@ function renderTeacherRoster(data,todayScope={}){
   const ownAftercare=aftercare.filter(group=>aftercareIds.has(group.aftercare_class_id));
   // 首次進入預設收合；更新資料時保留老師已手動展開的班級。
   const todayBox=el("todayClassRosters");
+  const expandedTodayChildren=new Set([...todayBox.querySelectorAll(".rosterClassDetails[data-roster-key] .rosterChildDisclosure[data-roster-child-key][open]")].map(d=>d.closest(".rosterClassDetails").dataset.rosterKey+"|"+d.dataset.rosterChildKey));
   const expandedTodayClasses=new Set(
     Array.from(todayBox.querySelectorAll('.rosterClassDetails[open][data-roster-key]'))
       .map(details=>details.dataset.rosterKey)
   );
   const todayGroups=[];
   for(const group of ownMorning){
-    todayGroups.push('<details class="rosterClassDetails" data-roster-key="morning:'+escapeHtmlText(String(group.class_id||''))+'"><summary><span>🏫 '+escapeHtmlText(group.class_name||group.class_id)+'・班級幼兒</span><span class="rosterClassCount">'+Number(group.child_count||0)+' 人</span></summary><div class="rosterClassBody">'+rosterListHtml(group.children,"morning")+'</div></details>');
+    todayGroups.push('<details class="rosterClassDetails" data-roster-key="morning:'+escapeHtmlText(String(group.class_id||''))+'"><summary><span>🏫 '+escapeHtmlText(group.class_name||group.class_id)+'・班級幼兒</span><span class="rosterClassCount">'+rosterActualCount(group.children,group.child_count)+' 人</span></summary><div class="rosterClassBody">'+rosterListHtml(group.children,"morning")+'</div></details>');
   }
   for(const group of ownAftercare){
     todayGroups.push('<details class="rosterClassDetails" data-roster-key="aftercare:'+escapeHtmlText(String(group.aftercare_class_id||''))+'"><summary><span>🌙 '+escapeHtmlText(group.aftercare_class_name||group.aftercare_class_id)+'・今日課後班</span><span class="rosterClassCount">課後 '+rosterAftercareExpectedCount(group.regular_children,group.regular_count)+'｜臨托 '+rosterAftercareExpectedCount(group.temporary_children,group.temporary_count)+'｜延托 '+rosterAftercareExpectedCount(group.extended_children,group.extended_count)+'</span></summary><div class="rosterClassBody"><div class="rosterSubTitle">固定課後幼兒</div>'+rosterListHtml(group.regular_children,"regular",true)+(group.aftercare_leave_children?.length?'<div class="rosterSubTitle">課後請假（16:00接回）</div>'+rosterListHtml(group.aftercare_leave_children,"regular",false):'')+'<div class="rosterSubTitle">今日臨托</div>'+rosterListHtml(group.temporary_children,"temporary")+'<div class="rosterSubTitle">今日延托 '+rosterAftercareExpectedCount(group.extended_children,group.extended_count)+' 人</div>'+rosterListHtml(group.extended_children,"extended",true)+'</div></details>');
@@ -2718,10 +2722,13 @@ function renderTeacherRoster(data,todayScope={}){
   todayBox.innerHTML='<div class="todayClassHeading">🌿 今天的班級幼兒</div>'+(todayGroups.length?todayGroups.join(""):'<div class="rosterEmpty">今天沒有安排需要帶班的課程。</div>');
   todayBox.querySelectorAll('.rosterClassDetails[data-roster-key]').forEach(details=>{
     details.open=expandedTodayClasses.has(details.dataset.rosterKey);
+    details.querySelectorAll('.rosterChildDisclosure[data-roster-child-key]').forEach(child=>{child.open=expandedTodayChildren.has(details.dataset.rosterKey+"|"+child.dataset.rosterChildKey);});
   });
   const isAdmin=role==="admin"||role==="admin_viewer";
   el("rosterDetails").style.display=isAdmin?"":"none";
-  el("rosterDetails").open=false;
+  const expandedSchoolClasses=new Set([...content.querySelectorAll('.rosterClassDetails[data-roster-key][open]')].map(d=>d.dataset.rosterKey));
+  const expandedSchoolChildren=new Set([...content.querySelectorAll('.rosterClassDetails[data-roster-key] .rosterChildDisclosure[data-roster-child-key][open]')].map(d=>d.closest(".rosterClassDetails").dataset.rosterKey+"|"+d.dataset.rosterChildKey));
+  if(!isAdmin)el("rosterDetails").open=false;
   const parts=[];
 
   if(morning.length){
@@ -2731,10 +2738,10 @@ function renderTeacherRoster(data,todayScope={}){
 
     parts.push(
       morning.map((group,index)=>`
-        <details class="rosterClassDetails" ${morning.length===1?"open":""}>
+        <details class="rosterClassDetails" data-roster-key="morning:${escapeHtmlText(String(group.class_id||''))}">
           <summary>
             <span>${escapeHtmlText(group.class_name||group.class_id)}</span>
-            <span class="rosterClassCount">${Number(group.child_count||0)} 人</span>
+            <span class="rosterClassCount">${rosterActualCount(group.children,group.child_count)} 人</span>
           </summary>
           <div class="rosterClassBody">
             ${rosterListHtml(group.children,"morning")}
@@ -2751,7 +2758,7 @@ function renderTeacherRoster(data,todayScope={}){
 
     parts.push(
       aftercare.map((group,index)=>`
-        <details class="rosterClassDetails" ${aftercare.length===1?"open":""}>
+        <details class="rosterClassDetails" data-roster-key="aftercare:${escapeHtmlText(String(group.aftercare_class_id||''))}">
           <summary>
             <span>${escapeHtmlText(group.aftercare_class_name||group.aftercare_class_id)}</span>
             <span class="rosterClassCount">
@@ -2788,6 +2795,10 @@ function renderTeacherRoster(data,todayScope={}){
   }
 
   content.innerHTML=parts.join("");
+  content.querySelectorAll('.rosterClassDetails[data-roster-key]').forEach(details=>{
+    details.open=expandedSchoolClasses.has(details.dataset.rosterKey);
+    details.querySelectorAll('.rosterChildDisclosure[data-roster-child-key]').forEach(child=>{child.open=expandedSchoolChildren.has(details.dataset.rosterKey+"|"+child.dataset.rosterChildKey);});
+  });
 }
 
 async function refreshLeYeProvisional(){
@@ -2853,14 +2864,14 @@ async function loadTeacherLateFees(){
   const pane=el("teacherLateFeeFold"),summary=el("teacherLateFeeSummary"),list=el("teacherLateFeeRows"),count=el("teacherLateFeeCount");
   if(!pane||!summary||!list||!count)return;
   if(currentRosterStaffRole==="admin_viewer"){pane.classList.add("hidden");return;}
-  const seq=++teacherLateFeeSeq,wasHidden=pane.classList.contains("hidden");
+  const seq=++teacherLateFeeSeq;
   summary.textContent="正在讀取…";list.replaceChildren();
   try{
     const {data,error}=await teacherSupabase.rpc("staff_pending_late_pickup_fees");
     if(seq!==teacherLateFeeSeq)return;if(error)throw error;if(!Array.isArray(data))throw new Error("資料格式異常");
     count.textContent=String(data.length);
     if(!data.length && currentRosterStaffRole==="class_teacher"){pane.classList.add("hidden");return;}
-    pane.classList.remove("hidden");if(wasHidden&&data.length)pane.open=true;
+    pane.classList.remove("hidden");
     summary.textContent=data.length?"待核對 "+data.length+" 筆｜NT$"+data.reduce((n,r)=>n+Number(r.fee_amount||0),0):"目前沒有待核對的逾時費。";
     for(const r of data){
       const card=document.createElement("div");card.className="rosterChildRow";card.style.display="block";

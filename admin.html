@@ -1579,6 +1579,97 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
 @media(max-width:650px){#currentScheduleList .scheduleWorkspace{grid-template-columns:minmax(0,1fr)}.schedulePool{grid-row:1}.schedulePoolList{grid-template-columns:repeat(3,minmax(0,1fr));max-height:180px}.schedulePool h4{display:inline}.schedulePool input{width:auto;max-width:100%}}
 </style>
 <style>#currentScheduleList .schedulePoolTeacher[hidden]{display:none!important} #scheduleClearSelection{margin:5px 0} #schedulePoolSearch{margin-top:8px} .schedulePool{align-self:start;position:sticky;top:8px}</style><meta name="leye-admin-build" content="20261216-schedule-merge-1">
+<style id="leyeScheduleLayout20261229">
+/* Unified month: make the table the main focus; keep all existing controls. */
+#currentScheduleBox{background:#fff;border:1px solid #dce5e5;border-radius:16px;padding:16px;min-width:0}
+#currentScheduleBox>.manageCardTitle{font-size:1.06rem;color:#203e4b;margin-bottom:12px}
+#currentScheduleBox>.scheduleToolbar{grid-template-columns:minmax(90px,145px) minmax(105px,145px) auto;justify-content:start;gap:10px;margin:0 0 14px!important;align-items:end}
+#currentScheduleBox>.scheduleToolbar>div{min-width:0}
+#currentScheduleBox>.scheduleToolbar .helper{font-size:.8rem;color:#4f6975;font-weight:700;margin-bottom:4px}
+#currentScheduleBox>.scheduleToolbar input,#currentScheduleBox>.scheduleToolbar select{width:100%;min-width:0;min-height:44px}
+#currentScheduleBox>.scheduleToolbar>.btn{min-height:44px;margin:0;white-space:nowrap;padding:10px 16px;width:auto}
+#currentScheduleList:has(>.scheduleSheetToolbar),#currentScheduleList:has(>#unifiedHolidaySchedule){padding:0;border:0;border-radius:0;background:transparent;color:#29444e;text-align:left;line-height:1.5;min-width:0}
+#currentScheduleList>#unifiedHolidaySchedule{border:1px solid #cbdfe8;border-radius:12px;margin:0 0 12px;padding:10px 14px;background:#f0f7fa;min-width:0}
+#unifiedHolidaySchedule .holidayScheduleHeader{display:flex;align-items:center;justify-content:space-between;gap:10px 18px;flex-wrap:wrap}
+#unifiedHolidaySchedule .holidayScheduleSummary{min-width:0;flex:1 1 210px}
+#unifiedHolidaySchedule .holidayScheduleSummary>strong{display:block;line-height:1.35;font-size:.9rem;color:#284e61;font-weight:850}
+#unifiedHolidaySchedule .holidayScheduleSummary>p{margin:3px 0 0;font-size:.8rem;line-height:1.45;color:#526e7d}
+#unifiedHolidaySchedule .holidayScheduleSummary>p small{display:block;color:#915029;line-height:1.5;margin-top:2px}
+#unifiedHolidaySchedule .holidayScheduleQuick{flex:0 1 auto;margin:0;gap:6px}
+#unifiedHolidaySchedule .holidayScheduleQuick>.btn{margin:0;min-height:40px;padding:8px 14px;font-size:.85rem;background:#365e77;border-color:#365e77;color:#fff;white-space:nowrap}
+#unifiedHolidaySchedule .holidayScheduleQuick>.btn:disabled{opacity:.55}
+#unifiedHolidaySchedule>.holidayScheduleTools{margin-top:10px;gap:7px}
+#unifiedHolidaySchedule>.holidayScheduleTools>.btn{min-height:40px;margin:0;padding:8px 12px;width:auto}
+#unifiedHolidaySchedule>.holidayScheduleTools>select{max-width:100%;width:auto;min-height:40px}
+#currentScheduleList .scheduleSheetToolbar{background:#fff;border:0;border-radius:0;margin:0 0 10px;padding:6px 0 10px;border-bottom:1px solid #e2eaeb;gap:8px 14px}
+#currentScheduleList .scheduleSheetToolbar>div:first-child{min-width:0;flex:1 1 230px}
+#currentScheduleList .scheduleSheetToolbarTitle{font-size:1rem;font-weight:850;color:#213f4c;line-height:1.35}
+#currentScheduleList .scheduleSheetToolbarHelp{font-size:.78rem;line-height:1.55;color:#56707b;margin-top:4px}
+#currentScheduleList .scheduleDbControls{gap:6px}
+#currentScheduleList .scheduleDbControls .scheduleSheetFilter{min-height:38px;padding:8px 12px;font-size:.82rem;border-color:#d2e0e7;background:#f7fafb;color:#315a72;white-space:nowrap}
+#currentScheduleList .scheduleDbControls .scheduleSheetFilter[aria-pressed="true"]{color:#fff;background:#285f80;border-color:#285f80}
+#currentScheduleList .scheduleDbControls .scheduleSheetFilter:focus-visible,#currentScheduleList .scheduleInteractionStrip button:focus-visible,#unifiedHolidaySchedule button:focus-visible{outline:2px solid #2f729c;outline-offset:2px}
+#currentScheduleList .scheduleInteractionStrip{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:0 0 10px;border:1px solid #dce6ec;background:#f5f8fa;border-radius:10px;padding:7px 9px}
+#currentScheduleList .scheduleInteractionStrip .scheduleEditBar{border:0;background:transparent;margin:0;padding:3px 2px;color:#36566a;font-size:.8rem;flex:1 1 0;min-width:0;overflow-wrap:anywhere}
+#currentScheduleList .scheduleInteractionStrip #scheduleClearSelection{margin:0;min-height:36px;white-space:nowrap;padding:7px 10px;background:#fff;border-color:#d2e0e7;color:#315a72;font-size:.79rem}
+#currentScheduleList .scheduleWorkspace,#leyeVacationScheduleBoard .holidayScheduleWorkspace{grid-template-columns:minmax(0,1fr) minmax(176px,205px);gap:10px;min-width:0}
+#currentScheduleList .scheduleWorkspace .scheduleSheetFrame,#leyeVacationScheduleBoard .scheduleSheetFrame{min-width:0;border:1px solid #d7e4e8;border-radius:10px;background:#fff;max-height:600px;scrollbar-color:#9cb6c1 #eef3f5}
+#currentScheduleList .scheduleExcelTable th,#currentScheduleList .scheduleExcelTable td{padding:6px 5px;border-right-color:#e0e9eb;border-bottom-color:#e0e9eb}
+#currentScheduleList .scheduleExcelTable thead tr:first-child th{background:#e5eff3;font-size:.82rem;color:#294d5e;border-right-color:#c5d9e0;height:38px;top:0}
+#currentScheduleList .scheduleExcelTable thead tr:nth-child(2) th{height:31px;top:38px;background:#f2f7f9;color:#496b7a}
+#currentScheduleList .scheduleExcelTable .scheduleDateHeader,#currentScheduleList .scheduleExcelTable .scheduleDateCell{width:76px;min-width:76px;max-width:76px;left:0}
+#currentScheduleList .scheduleExcelTable .scheduleWeekHeader,#currentScheduleList .scheduleExcelTable .scheduleWeekCell{width:40px;min-width:40px;max-width:40px;left:76px}
+#currentScheduleList .scheduleExcelTable td.scheduleTeacherCell{min-width:102px;width:102px;max-width:102px}
+#currentScheduleList td.scheduleClassEnd{border-right:2px solid #c4d7de}
+#currentScheduleList .scheduleExcelTable td.scheduleDateCell,#currentScheduleList .scheduleExcelTable td.scheduleWeekCell{color:#2f5264}
+#currentScheduleList .scheduleExcelTable .scheduleDbEmptyDate td{background:#f8fafb!important;color:#8698a1}
+#currentScheduleList .scheduleExcelTable .scheduleDbEmptyDate .scheduleDateCell,#currentScheduleList .scheduleExcelTable .scheduleDbEmptyDate .scheduleWeekCell{color:#6b808b}
+#currentScheduleList .scheduleExcelTable tr[data-today="1"] td.scheduleDateCell,#currentScheduleList .scheduleExcelTable tr[data-today="1"] td.scheduleWeekCell{color:#2b6542;background:#e3f1e7!important}
+#currentScheduleList .scheduleDbPerson.isFormal{padding:7px 4px;font-size:.82rem;border-radius:6px}
+#currentScheduleList .schedulePool,#leyeVacationScheduleBoard .holidaySchedulePool{position:sticky;top:8px;border:1px solid #d7e4e8;border-radius:11px;padding:12px;background:#f7fafb;color:#2e4955;min-width:0}
+#currentScheduleList .schedulePool h4,#leyeVacationScheduleBoard .holidaySchedulePool h4{display:block;font-size:.96rem;line-height:1.35;margin:0 0 8px;font-weight:850;color:#233f4b}
+#currentScheduleList .schedulePool label{display:block;margin-bottom:4px}
+#currentScheduleList .schedulePool label,#currentScheduleList .schedulePool .helper,#leyeVacationScheduleBoard .holidaySchedulePool small{font-size:.75rem;line-height:1.45;color:#526d7b}
+#currentScheduleList .schedulePool input,#leyeVacationScheduleBoard .holidaySchedulePool input,#leyeVacationScheduleBoard .holidaySchedulePool select{width:100%;min-width:0;background:#fff;min-height:39px;padding:7px;font-size:.83rem;border-color:#d3e1e5;border-radius:8px}
+#currentScheduleList .schedulePoolStatus,#leyeVacationScheduleBoard .holidaySchedulePool>p{color:#456674;font-size:.78rem;line-height:1.55;background:#eaf2f5;border-radius:7px;padding:6px 8px;margin:8px 0;overflow-wrap:anywhere}
+#currentScheduleList .scheduleSheetLegend{padding:9px 4px;background:transparent;color:#536f7b;border:0;gap:9px 12px}
+#currentScheduleList .scheduleDbInfo{background:#f6f9fa;border-radius:9px;padding:10px 12px;line-height:1.6}
+#currentScheduleList>#unifiedHolidaySchedule:has(#leyeVacationScheduleBoard){background:#fff}
+#leyeVacationScheduleBoard{margin-top:12px;border-top:1px solid #dae5e9;padding-top:10px;min-width:0}
+#leyeVacationScheduleBoard>summary{font-size:.92rem;color:#294d5e;font-weight:800;cursor:pointer}
+#leyeVacationScheduleBoard .scheduleSheetToolbar{padding-top:10px}
+#leyeVacationScheduleBoard>.scheduleDbControls>.btnGray{background:#f7fafb;color:#315a72;border:1px solid #d2e0e7;font-size:.82rem;padding:8px 12px}
+#leyeVacationScheduleBoard>.scheduleDbControls>.btnGray:disabled{opacity:.5}
+#leyeVacationScheduleBoard>.scheduleDbControls{gap:7px;flex-wrap:wrap}
+#leyeVacationScheduleBoard .holidaySchedulePool>small{display:block;margin-bottom:7px}
+#leyeVacationScheduleBoard .scheduleSheetToolbar>div:first-child{flex:1 1 100%}
+@media(max-width:760px){
+ #currentScheduleBox{padding:12px}
+ #currentScheduleBox>.scheduleToolbar{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+ #currentScheduleBox>.scheduleToolbar>.btn{grid-column:1/-1;justify-self:start;width:auto}
+ #currentScheduleList>#unifiedHolidaySchedule{padding:10px 11px}
+ #unifiedHolidaySchedule .holidayScheduleHeader{align-items:flex-start;gap:8px}
+ #unifiedHolidaySchedule .holidayScheduleSummary{flex:1 1 150px}
+ #unifiedHolidaySchedule>.holidayScheduleTools[style*="display: flex"]{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #unifiedHolidaySchedule>.holidayScheduleTools>.btn,#unifiedHolidaySchedule>.holidayScheduleTools>select{width:100%;min-width:0;white-space:normal;font-size:.8rem;padding:8px 6px}
+ #currentScheduleList .scheduleSheetToolbar{padding:4px 0 8px}
+ #currentScheduleList .scheduleDbControls{width:100%}
+ #currentScheduleList .scheduleDbControls .scheduleSheetFilter{font-size:.78rem;padding:7px 9px;min-height:38px}
+ #currentScheduleList .scheduleInteractionStrip{flex-wrap:wrap;gap:4px}
+ #currentScheduleList .scheduleInteractionStrip .scheduleEditBar{flex:1 1 100%;padding:0 2px}
+ #currentScheduleList .scheduleInteractionStrip #scheduleClearSelection{margin-left:auto}
+}
+@media(max-width:650px){
+ #currentScheduleList .scheduleWorkspace,#leyeVacationScheduleBoard .holidayScheduleWorkspace{grid-template-columns:minmax(0,1fr)}
+ #currentScheduleList .schedulePool,#leyeVacationScheduleBoard .holidaySchedulePool{grid-row:auto;position:static;padding:10px}
+ #currentScheduleList .scheduleWorkspace .scheduleSheetFrame,#leyeVacationScheduleBoard .scheduleSheetFrame{max-height:420px}
+ #currentScheduleList .scheduleExcelTable .scheduleDateHeader,#currentScheduleList .scheduleExcelTable .scheduleDateCell{width:58px;min-width:58px;max-width:58px;left:0}
+ #currentScheduleList .scheduleExcelTable .scheduleWeekHeader,#currentScheduleList .scheduleExcelTable .scheduleWeekCell{width:34px;min-width:34px;max-width:34px;left:58px}
+ #currentScheduleList .scheduleExcelTable td.scheduleTeacherCell{width:98px;min-width:98px;max-width:98px}
+ #currentScheduleList .schedulePoolList,#leyeVacationScheduleBoard .holidaySchedulePoolList{grid-template-columns:repeat(3,minmax(0,1fr));max-height:168px}
+}
+</style>
+<style>.leyeTestAccount{background:#e9edf0!important;border-color:#c5ccd1!important;color:#44515a!important}.leyeTestBadge,.leyeTestCount{display:inline-block;background:#697782;color:white;font-size:11px;padding:3px 7px;border-radius:999px;line-height:1.35;vertical-align:middle;font-weight:650;white-space:nowrap}.leyeTestCount{background:#e3e7ea;color:#4a5962}.leyeTestAccount .helper{color:#53616a!important}</style>
 </head>
 <body>
 <div class="app">
@@ -4298,6 +4389,9 @@ function openRequestView(filter){
   if(!panel) return;
 
   setFilter(filter);
+  // 點上方摘要卡是使用者明確要求查看該份清單。
+  if(filter==="pending")$("requestList")?.querySelectorAll("details[data-request-date-section]").forEach(d=>d.open=true);
+  else $("requestList")?.querySelector('[data-request-date-section="today"]')?.setAttribute("open","");
 
   const panels=
     [...document.querySelectorAll(".panel")]
@@ -4502,11 +4596,12 @@ function renderRequests(){
   const empty='<div class="empty">目前沒有符合條件的申請。</div>';
   const todayHtml=aftercareError+aftercareCards+adminGroupedRequestHtml(current,today);
   const section=(label,count,html,kind,expanded)=>`<details class="requestDateSection" data-request-date-section="${kind}" ${expanded?"open":""} style="border:1px solid #e3eae4;border-radius:12px;padding:9px;margin:8px 0"><summary style="cursor:pointer;font-weight:800">${label}｜${count} 筆</summary><div style="margin-top:8px">${html||empty}</div></details>`;
-  // Keep historical pending approvals visible; non-actionable history is collapsed by default.
-  const oldOpen=!!$("requestList")?.querySelector('[data-request-date-section="past"][open]');
-  $("requestList").innerHTML=section(`今日 ${today}`,current.length+aftercareRows.length,todayHtml,"today",true)
-    +(todayOnly?"":section("未來申請",future.length,adminGroupedRequestHtml(future,today),"future",true)
-    +section("歷史紀錄（點選查看）",past.length,adminGroupedRequestHtml(past,today),"past",filter==="pending"||oldOpen||past.some(r=>r.status==="pending")));
+  // 所有日期清單預設收合；歷史待處理數量直接顯示於標題。
+  const opened=new Set([...$("requestList").querySelectorAll('details[data-request-date-section][open]')].map(d=>d.dataset.requestDateSection));
+  const pastPending=past.filter(r=>r.status==="pending").length;
+  $("requestList").innerHTML=section(`今日 ${today}`,current.length+aftercareRows.length,todayHtml,"today",opened.has("today"))
+    +(todayOnly?"":section("未來申請",future.length,adminGroupedRequestHtml(future,today),"future",opened.has("future"))
+    +section("歷史紀錄（點選查看）"+(pastPending?"｜待處理 "+pastPending+" 筆":""),past.length,adminGroupedRequestHtml(past,today),"past",opened.has("past")));
 }
 
 /*
@@ -6175,11 +6270,11 @@ async function loadFixedCareRoster(){
   const seq=++fixedCareSeq,requested=date.value;
   closeFixedCareEditor();
   fixedCareDate="";
-  $("rosterList").replaceChildren();$("rosterCounts").replaceChildren();
+  rememberFixedCareFolds();$("rosterList").replaceChildren();$("rosterCounts").replaceChildren();
   $("rosterStatus").textContent="讀取固定課後名單中…";
   try{
     const {data,error}=await supabaseClient.rpc("admin_fixed_aftercare_roster",{p_date:requested});
-    if(seq!==fixedCareSeq)return;if(error)throw error;
+    if(seq!==fixedCareSeq)return;if(error)throw error;if(!Array.isArray(data?.children)||data.children.some(c=>typeof c.is_test_account!=="boolean"))throw Error("測試帳號分類尚未取得");
     fixedCareRoster={children:data?.children||[],classes:data?.classes||[]};fixedCareDate=requested;
     const select=$("rosterMorning"),prev=select.value;
     select.replaceChildren(new Option("全部原班",""));
@@ -6193,15 +6288,24 @@ async function loadFixedCareRoster(){
     renderFixedCareRoster();return true;
   }catch(e){if(seq===fixedCareSeq)$("rosterStatus").textContent="名單讀取失敗，請稍後更新；若尚未安裝後端功能，請聯繫管理員。";}
 }
+// 班級開合只保存於目前頁面；重新整理不保留。
+const leyeRosterExpanded=new Set();
+function rememberFixedCareFolds(){
+  $("rosterList")?.querySelectorAll('details[data-roster-key]').forEach(d=>{
+    if(d.open)leyeRosterExpanded.add(d.dataset.rosterKey);else leyeRosterExpanded.delete(d.dataset.rosterKey);
+  });
+}
 function renderFixedCareRoster(){
   if(!fixedCareDate)return;
-  const list=$("rosterList"),counts=$("rosterCounts");list.replaceChildren();counts.replaceChildren();
+  const list=$("rosterList"),counts=$("rosterCounts");rememberFixedCareFolds();list.replaceChildren();counts.replaceChildren();
   const morning=$("rosterMorning").value,shift=$("rosterShift").value,careClass=$("rosterCareClass").value,keyword=$("rosterSearch").value.trim();
   const all=fixedCareRoster.children;
+  const actual=all.filter(c=>c.is_test_account!==true),testCount=all.length-actual.length;
   const visible=rosterView==="after"?all.filter(c=>["17:00","18:00"].includes(fixedCareClock(c))):all;
-  for(const [label,n] of [["全園",all.length],["16:00",all.filter(c=>fixedCareClock(c)==="16:00").length],["17:00",all.filter(c=>fixedCareClock(c)==="17:00").length],["18:00",all.filter(c=>fixedCareClock(c)==="18:00").length]]){
+  for(const [label,n] of [["全園",actual.length],["16:00",actual.filter(c=>fixedCareClock(c)==="16:00").length],["17:00",actual.filter(c=>fixedCareClock(c)==="17:00").length],["18:00",actual.filter(c=>fixedCareClock(c)==="18:00").length]]){
     const count=document.createElement("span");count.className="staffStatBox";count.textContent=label+"："+n+" 人";counts.append(count);
   }
+  if(testCount){const note=document.createElement("span");note.className="staffStatBox leyeTestAccount";note.textContent="測試帳號："+testCount+"（不計人數）";counts.append(note);}
   const filtered=visible.filter(c=>(!morning||c.morning_class_id===morning)&&(!shift||fixedCareClock(c)===shift)&&(!careClass||c.aftercare_class_id===careClass)&&(!keyword||c.name.includes(keyword)));
   if(!filtered.length){list.textContent="沒有符合條件的幼兒。";return;}
   const grouped=new Map();for(const c of filtered){
@@ -6209,12 +6313,12 @@ function renderFixedCareRoster(){
     if(!grouped.has(key))grouped.set(key,[]);grouped.get(key).push(c);
   }
   for(const [key,children] of grouped){
-   const group=document.createElement("details");group.className="manageCard";group.open=true;
-   const heading=document.createElement("summary");heading.textContent=key+"｜"+children.length+" 人";heading.style.fontWeight="800";group.append(heading);list.append(group);
-   for(const c of children){
+   const group=document.createElement("details");group.className="manageCard";group.dataset.rosterKey=rosterView+":"+key;group.open=leyeRosterExpanded.has(group.dataset.rosterKey);group.addEventListener("toggle",()=>{if(group.isConnected){if(group.open)leyeRosterExpanded.add(group.dataset.rosterKey);else leyeRosterExpanded.delete(group.dataset.rosterKey);}});
+   const heading=document.createElement("summary");heading.textContent=key+"｜"+children.filter(c=>c.is_test_account!==true).length+" 人";const tests=children.filter(c=>c.is_test_account===true).length;if(tests){const tag=document.createElement("small");tag.className="leyeTestCount";tag.textContent="＋ "+tests+" 測試";heading.append(" ",tag);}heading.style.fontWeight="800";group.append(heading);list.append(group);
+   for(const c of [...children].sort((a,b)=>Number(a.is_test_account===true)-Number(b.is_test_account===true))){
     const row=document.createElement("div");row.className="manageCard";row.style.cssText="margin-top:8px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap";
     const desc=document.createElement("div"),name=document.createElement("strong"),info=document.createElement("div");
-    name.textContent=c.name;info.className="helper";info.textContent=fixedCareSummary(c)+(c.next_change?"｜另有 "+c.next_change+" 生效方案":"")+(Number(c.plan_count)>1?"｜方案重疊，需核對":"");
+    name.textContent=c.name;if(c.is_test_account===true){row.classList.add("leyeTestAccount");const badge=document.createElement("span");badge.className="leyeTestBadge";badge.textContent="測試帳號";name.append(" ",badge);}info.className="helper";info.textContent=fixedCareSummary(c)+(c.next_change?"｜另有 "+c.next_change+" 生效方案":"")+(Number(c.plan_count)>1?"｜方案重疊，需核對":"");
     desc.append(name,info);const btn=document.createElement("button");btn.type="button";btn.className="btn btnBlue";btn.textContent="調整";btn.disabled=Number(c.plan_count)>1||fixedCareBusy;btn.onclick=()=>openFixedCareEditor(c.id);row.append(desc,btn);group.append(row);
    }
   }
@@ -7500,7 +7604,7 @@ function renderDatabaseScheduleTable(year,month,records){
         <div class="scheduleSheetToolbarHelp">${lastDay} 個日曆日・其中 ${scheduledDays} 日已有排班・${records.length} 筆老師／支援紀錄；未排班日顯示「—」。</div></div>
       <div class="scheduleDbControls">${buttons}<button id="scheduleDbFilledBtn" type="button" class="scheduleSheetFilter" aria-pressed="false" onclick="setScheduleDbOnlyFilled(!scheduleDbOnlyFilled)">只看有排班日期</button></div>
     </div>
-    ${canEdit?'<div class="scheduleEditBar" id="schedEditPreview" aria-live="polite">同日正式教師與支援人員可換班；身分與時段保留。</div><button type="button" id="scheduleClearSelection" class="scheduleSheetFilter">取消選取（Esc）</button>':''}
+    ${canEdit?'<div class="scheduleInteractionStrip"><div class="scheduleEditBar" id="schedEditPreview" aria-live="polite">同日正式教師與支援人員可換班；身分與時段保留。</div><button type="button" id="scheduleClearSelection" class="scheduleSheetFilter">取消選取（Esc）</button></div>':''}
     <div class="scheduleWorkspace" style="${canEdit?'':'grid-template-columns:minmax(0,1fr)'}"><div class="scheduleSheetFrame" role="region" tabindex="0" aria-label="目前資料庫六班排班表，可左右及上下捲動">
       <table class="scheduleExcelTable"><thead><tr><th class="scheduleDateHeader" rowspan="2" scope="col">日期</th><th class="scheduleWeekHeader" rowspan="2" scope="col">星期</th>${groupHeads}</tr><tr>${slotHeads}</tr></thead><tbody>${dateRows}</tbody></table>
     </div>
@@ -8777,7 +8881,7 @@ function installPanelCollapsers(){
 
     title.appendChild(btn);
 
-    setPanelCollapsed(panel,panel.id!=="crossDayCashPanel",index);
+    setPanelCollapsed(panel,true,index);
     if(panel.id==="crossDayCashPanel"){
       document.querySelector('a[href="#crossDayCashPanel"]')?.addEventListener("click",()=>setPanelCollapsed(panel,false,index));
     }
@@ -9639,6 +9743,6 @@ async function submitFamilyBatchReview(){
 }
 
 </script>
-<script src="leye-unified-holiday-schedule.js?v=20261228-roster-v1"></script>
+<script src="leye-unified-holiday-schedule.js?v=20261229-roster-fold-ui-v1"></script>
 </body>
 </html>
