@@ -33,6 +33,7 @@ const dict={
  PICKUP_ALREADY_COMPLETED:'幼兒已完成接送，請由行政老師協助更正。',
  CLASS_CHANGE_EVENT_MISSING:'班級異動尚未完成，請重新核對，不要重複送出。',
  PARENT_SAME_DAY_CUTOFF_1500:'今日線上申請已截止，請聯絡班級導師。',
+ HOMEROOM_PHONE_WINDOW:'15:00–16:00 為班級接送忙碌時段，請致電班級導師代辦。',
  PAST_DATE_CANNOT_CANCEL:'超過期限的請假請聯繫本園協助更正。',
  PAST_LEAVE_CANNOT_CANCEL:'超過期限的請假請聯繫本園協助更正。',
  AFTERCARE_1700_PLAN_REQUIRED:'所選日期沒有適用的固定課後照顧資格。',
@@ -2343,6 +2344,7 @@ html[lang="en"] .todayPickupTimeSub{white-space:normal}
 
   </div>
 
+  <div id="cutoff-leave" class="cutoffPanel" hidden aria-live="polite"></div>
   <button
     id="leaveSubmitBtn"
     class="btn btnOrange"
@@ -2353,7 +2355,7 @@ html[lang="en"] .todayPickupTimeSub{white-space:normal}
   </button>
   </div>
   <div id="leyeAftercareLeaveForm" style="display:none">
-    <div class="notice noticeBlue">僅取消指定日期的課後照顧，正常上課不受影響。固定17:00或18:00接回的幼兒均可申請，請假日改為16:00接回。</div>
+    <div class="notice noticeBlue">僅取消指定日期的課後照顧，正常上課不受影響。固定17:00或18:00接回的幼兒均可申請，請假日改為16:00接回。當日15:00起請電話聯繫班級導師；其他服務日仍可提前申請。</div>
     <div class="group"><label class="title">👶 選擇幼兒</label><div id="aftercareLeaveChildren" class="childList"></div></div>
     <div class="group"><label class="title">📅 課後請假日期</label>
       <div style="display:flex;gap:16px;flex-wrap:wrap;margin:8px 0"><label><input type="radio" name="leyeAftercareMode" value="single" checked onchange="leyeToggleAftercareMode()"> 單日</label><label><input type="radio" name="leyeAftercareMode" value="multi" onchange="leyeToggleAftercareMode()"> 連續多日</label></div>
@@ -3982,7 +3984,7 @@ function updateExperienceNotice(){
     const type=button.id==='extendedSubmitBtn'?'extended':button.id==='temporarySubmitBtn'?'temporary':null;
     const unavailable=type && (!restrictedCareServicesReady || !hasCareTimeResult(type) ||
       (children.length>0 && !hasUnrestrictedCareChild(type)));
-    button.disabled=Boolean(leyeCutoffApplies(button.id==='pickupSubmitBtn'?'pickup':button.id==='temporarySubmitBtn'?'temporary':button.id==='leyeAftercareSubmitBtn'?'aftercareLeave':'other',button.id==='temporarySubmitBtn'?leyeCutoffDates('temporary'):button.id==='leyeAftercareSubmitBtn'?leyeCutoffDates('aftercareLeave'):[])||isPreview||unavailable||(button.id==='pickupSubmitBtn' && !currentPickupMode)||(button.id==='temporarySubmitBtn' && temporarySubmitting));
+    button.disabled=Boolean(leyeCutoffApplies(button.id==='pickupSubmitBtn'?'pickup':button.id==='temporarySubmitBtn'?'temporary':button.id==='leyeAftercareSubmitBtn'?'aftercareLeave':button.id==='leaveSubmitBtn'?'leave':'other',button.id==='temporarySubmitBtn'?leyeCutoffDates('temporary'):button.id==='leyeAftercareSubmitBtn'?leyeCutoffDates('aftercareLeave'):button.id==='leaveSubmitBtn'?leyeCutoffDates('leave'):[])||isPreview||unavailable||(button.id==='pickupSubmitBtn' && !currentPickupMode)||(button.id==='temporarySubmitBtn' && temporarySubmitting));
     button.title=isPreview?'12/1 起開放正式送出；目前僅供瀏覽與練習':
       unavailable?'目前沒有符合本服務時段的幼兒，或正在核對日期與接回時間':'';
   }
@@ -4574,16 +4576,24 @@ function leyeAfter15(now=new Date()){
  const time=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now);
  return time >= '15:00';
 }
+function leyeHomeroomPhoneWindow(now=new Date()){
+ const time=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now);
+ return time>='15:00'&&time<'16:00';
+}
 function leyeCutoffApplies(prefix, dates){
- return leyeAfter15() && (prefix==='pickup' ? currentPickupMode==='提早接孩子' : Array.isArray(dates) && dates.includes(taipeiPickupToday()));
+ const sameDay=Array.isArray(dates)&&dates.includes(taipeiPickupToday());
+ if(prefix==='pickup')return leyeAfter15()&&currentPickupMode==='提早接孩子';
+ if(prefix==='leave')return sameDay&&leyeHomeroomPhoneWindow();
+ if(prefix==='temporary'||prefix==='aftercareLeave')return sameDay&&leyeAfter15();
+ return false;
 }
 function leyeCutoffDates(prefix){
- try{return prefix==='temporary'?getTemporaryDates():prefix==='aftercareLeave'?leyeAftercareDates():[taipeiPickupToday()];}
+ try{return prefix==='temporary'?getTemporaryDates():prefix==='aftercareLeave'?leyeAftercareDates():prefix==='leave'?getSelectedLeaveDates():[taipeiPickupToday()];}
  catch(_){return [];}
 }
-function leyeRenderCutoff(prefix){
+function leyeRenderCutoff(prefix,force=false){
  const panel=$('cutoff-'+prefix);if(!panel)return false;
- const blocked=leyeCutoffApplies(prefix,leyeCutoffDates(prefix));
+ const blocked=force||leyeCutoffApplies(prefix,leyeCutoffDates(prefix));
  panel.hidden=!blocked;
  if(!blocked){panel.textContent='';delete panel.dataset.rendered;return false;}
  const en=document.documentElement.lang==='en';
@@ -4605,9 +4615,9 @@ function leyeCutoffGuard(prefix,dates){
  return true;
 }
 function leyeUpdateCutoff(){
- for(const prefix of ['pickup','temporary','aftercareLeave']){
+ for(const prefix of ['pickup','temporary','aftercareLeave','leave']){
  const blocked=leyeRenderCutoff(prefix);
- const id={pickup:'pickupSubmitBtn',temporary:'temporarySubmitBtn',aftercareLeave:'leyeAftercareSubmitBtn'}[prefix];
+ const id={pickup:'pickupSubmitBtn',temporary:'temporarySubmitBtn',aftercareLeave:'leyeAftercareSubmitBtn',leave:'leaveSubmitBtn'}[prefix];
  const btn=$(id);if(!btn)continue;
  if(blocked){btn.disabled=true;btn.dataset.cutoffDisabled='1';}
  else if(btn.dataset.cutoffDisabled){delete btn.dataset.cutoffDisabled;
@@ -5073,6 +5083,12 @@ async function submitPickup(){
   }
 
 
+  if(leyeHomeroomPhoneWindow() && scheduledTime==='16:00'){
+    leyeRenderCutoff('pickup',true);
+    alert('15:00–16:00 班級導師正在準備接送，原訂16:00接回的異動請直接電話聯繫班級導師。');
+    return;
+  }
+
   // 一般接送必須與本園原訂時段相同，避免當日誤選導致後續逾時統計錯誤。
   if(['normal_1600','first_1700','second_1800'].includes(pickupModeCode)){
     try{
@@ -5371,6 +5387,7 @@ async function submitLeave(){
   if(!dates.length){alert("請選擇請假日期。");return;}
   const todayYmd=today();
   if(dates.some(d=>d<todayYmd)){alert("不可申請過去日期。");return;}
+  if(leyeCutoffGuard('leave',dates))return;
   const date=dates[0];
 
   const partialTime=! (document.querySelector('input[name="leaveMode"]:checked')?.value==="multi")

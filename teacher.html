@@ -1451,11 +1451,14 @@ window.leyeUiMessage=leyeUiMessage;
 <div id="leyeDialogTypeWrap"><label for="leyeDialogType">操作類別</label>
 <select id="leyeDialogType" onchange="updateLeYeActionFields()">
 <option value="leave">🌿　一般請假</option><option value="aftercare_leave">🏡　課後照顧請假（僅課後時段）</option><option value="early">🚗　提早接送</option>
-<option value="extended">🌙　延長托育（17:00→18:00）</option>
-<option value="temporary">🧸　臨時托育</option>
-<option value="phone_late_notice">☎　17:00 晚到電話通知</option>
+<option value="extended">🌙　延托（固定或已核准臨托 17:00 → 18:00）</option>
+<option value="temporary">🧸　臨托（原訂16:00 → 17:00／18:00）</option>
+<option value="proxy_person">👤　更換接送人</option>
+<option value="proxy_late">🕓　晚到通知（填預計接回時間）</option>
+<option value="phone_late_notice">☎　17:00 提前晚到電話通知</option>
 <option value="overdue">⏰　逾時接送（記點1次）</option>
 </select></div>
+<div id="leyeProxyPersonWrap" style="display:none"><label for="leyeProxyPerson">接送人員</label><input id="leyeProxyPerson" type="text" maxlength="50" placeholder="例：爸爸、阿嬤（請核對家長身分）"></div><div id="leyeProxyArrivalWrap" style="display:none"><label for="leyeProxyArrival">預計接回時間</label><input id="leyeProxyArrival" type="time" step="60"></div>
 <div id="leyeDialogTimeWrap"><label for="leyeDialogTime">時間或時段</label><select id="leyeDialogTime"></select></div>
 <div id="leyeDialogDateWrap"><label for="leyeDialogDate">開始日期（老師代辦可選未來 30 天）</label><input id="leyeDialogDate" type="date" onchange="updateLeYeCallTimeField()"/></div>
 <div id="leyeCallTimeWrap" style="display:none"><label for="leyeParentCallTime">家長實際來電／提出需求時間（必填）</label><input id="leyeParentCallTime" type="time" step="60"/><p id="leyeCallTimeHint" style="font-size:12px;color:#647367">請填實際提出需求的時間，不是老師儲存時間。</p></div>
@@ -2140,8 +2143,8 @@ function leyeLongLeaveDates(start,end){
 }
 function updateLeYeCallTimeField(){
  const type=document.getElementById("leyeDialogType").value;
- const show=leyeDialogAction==="proxy" && (type==="temporary"||type==="phone_late_notice") && document.getElementById("leyeDialogDate").value===leyeTaipeiDay();
- document.getElementById("leyeCallTimeHint").textContent=type==="phone_late_notice"?"請填家長實際電話通知時間；16:30 前才符合提前通知。請在接回或記點前登記。":"請填實際提出需求的時間，不是老師儲存時間。超過15:30才提出當日臨托需求，依規則記點。";
+ const show=leyeDialogAction==="proxy" && (["temporary","extended","phone_late_notice","proxy_person","proxy_late"].includes(type)) && document.getElementById("leyeDialogDate").value===leyeTaipeiDay();
+ document.getElementById("leyeCallTimeHint").textContent=type==="proxy_person"||type==="proxy_late"?"請填家長實際電話通知時間。只變更接送資訊，不變更既有托育費用。":type==="phone_late_notice"?"請填家長實際電話通知時間；16:30 前才符合提前通知。請在接回或記點前登記。":type==="extended"?"填實際提出延托需求時間。16:30後由行政核對記點；17:05起依逾時作業處理。":"請填實際提出需求的時間，不是老師儲存時間。超過15:30才提出當日臨托需求，依規則記點。";
  document.getElementById("leyeCallTimeWrap").style.display=show?"":"none";
 }
 function updateLeYeActionFields(){
@@ -2154,9 +2157,13 @@ function updateLeYeActionFields(){
  document.getElementById("leyeAftercareLeaveInfo").style.display=type==="aftercare_leave"?"":"none";
  timeWrap.style.display=(type==="leave"||type==="aftercare_leave")?"none":"";
  const now=leyeTaipeiClock();
- if(type==="phone_late_notice"){timeWrap.style.display="none";dateWrap.style.display="none";document.getElementById("leyeDialogDate").value=leyeTaipeiDay();updateLeYeCallTimeField();document.getElementById("leyeDialogHint").textContent="僅原訂17:00接回。登記實際電話通知時間，避免誤記點；16:30起不算提前通知。";}
+ const phoneProxy=type==="proxy_person"||type==="proxy_late";
+ document.getElementById("leyeProxyPersonWrap").style.display=type==="proxy_person"?"":"none";
+ document.getElementById("leyeProxyArrivalWrap").style.display=type==="proxy_late"?"":"none";
+ if(phoneProxy){timeWrap.style.display="none";dateWrap.style.display="none";document.getElementById("leyeDialogDate").value=leyeTaipeiDay();updateLeYeCallTimeField();document.getElementById("leyeDialogHint").textContent=type==="proxy_person"?"只記錄更換接送人，不改原定接回時間。請依本園流程核對接送者身分。":"填寫實際通知時間及預計接回時間；超出服務時段請選臨托／延托／逾時。";}
+ else if(type==="phone_late_notice"){timeWrap.style.display="none";dateWrap.style.display="none";document.getElementById("leyeDialogDate").value=leyeTaipeiDay();updateLeYeCallTimeField();document.getElementById("leyeDialogHint").textContent="僅原訂17:00接回。登記實際電話通知時間，避免誤記點；16:30起不算提前通知。";}
  else if(type==="overdue"){timeWrap.style.display="none";dateWrap.style.display="none";document.getElementById("leyeDialogDate").value=leyeTaipeiDay();document.getElementById("leyeDialogHint").textContent="原訂16:00且無臨托的幼兒，16:10起確認尚未接回即可登記；15:30後當日臨托送出即記點。原訂17:00：16:30前無晚到通知且17:05仍未接回才登記。原訂18:00：超過18:05仍未接回，原照顧班負責。同一幼兒每日最多1點。";}
- else if(leyeDialogAction==="proxy")document.getElementById("leyeDialogHint").textContent="紀錄操作老師，托育申請仍須依本園規定審核。";
+ else if(leyeDialogAction==="proxy")document.getElementById("leyeDialogHint").textContent="15:00後仍可代辦；請依家長實際來電時間登記。托育申請依原規則審核。";
  if(type==="slot"){
    timeWrap.style.display="";
  }else if(type==="early"){
@@ -2167,25 +2174,29 @@ function updateLeYeActionFields(){
    if(upcoming)document.getElementById("leyeDialogTime").value=upcoming[0];
  }else if(type==="temporary"){fillLeYeTimeOptions([["17:00","16:00～17:00"],["18:00","16:00～18:00"]]);document.getElementById("leyeDialogHint").textContent="依家長實際提出臨托需求時間判定；超過15:30才提出今日臨托，依規定記點。臨托仍需行政審核。";}
  else if(type==="late"||type==="late18")fillLeYeTimeOptions([["17:00","暫列 17:00"],["18:00","暫列 18:00"]]);
- else if(type==="extended")fillLeYeTimeOptions([["18:00","17:00～18:00"]]);
+ else if(type==="extended"){fillLeYeTimeOptions([["18:00","17:00～18:00"]]);document.getElementById("leyeDialogHint").textContent="固定17:00或已核准臨托17:00均可延至18:00。原訂16:00且尚未臨托，請選臨托。";}
 }
 async function openLeYeTeacherAction(childId,action){
   if(action==="slot" && leyeTodayChildStatus(childId)?.status_code==="picked_up"){alert("這位幼兒已登記接送，無須重複操作。");return;}
-  const directOverdue=action==="overdue";
-  if(directOverdue)action="proxy";
+  const directOverdue=action==="overdue",directCare=action==="proxyCare";
+  if(directOverdue||directCare)action="proxy";
   leyeDialogChild=childId;leyeDialogAction=action;
   const dlg=document.getElementById("leyeTeacherDialog");
   document.getElementById("leyeDialogError").textContent="";
   document.getElementById("leyeDialogReason").value="";
   document.getElementById("leyeParentCallTime").value="";
+  document.getElementById("leyeProxyPerson").value="";document.getElementById("leyeProxyArrival").value="";
   document.getElementById("leyeDialogDate").value=leyeTaipeiDay();
   document.getElementById("leyeDialogLeaveEnd").value=leyeTaipeiDay();
   document.getElementById("leyeDialogLeaveMode").value="single";
   updateLeYeLongLeaveMode();
   document.getElementById("leyeDialogTypeWrap").style.display=action==="proxy"?"":"none";
   document.getElementById("leyeDialogTitle").textContent=action==="slot"?"選擇已接送時段":action==="proxy"?"老師代家長登記":"16:00 未接回安排";
-  document.getElementById("leyeDialogHint").textContent=action==="slot"?"時段開始前5分鐘即可選擇；請確認幼兒實際離園後再儲存。時段供接送核對；跨17:05或18:05時須確認實際接回分鐘。符合逾時規定將記點，但不自動產生或修改費用。":action==="proxy"?"紀錄操作老師，托育申請仍須依本園規定審核。":"先暫列17:00；確認後可改為18:00。未經確認不視為托育核准。";
-  if(directOverdue)document.getElementById("leyeDialogType").value="overdue";
+  document.getElementById("leyeDialogHint").textContent=action==="slot"?"時段開始前5分鐘即可選擇；請確認幼兒實際離園後再儲存。時段供接送核對；跨17:05或18:05時須確認實際接回分鐘。符合逾時規定將記點，但不自動產生或修改費用。":action==="proxy"?"15:00後仍可代辦；請依家長實際來電時間登記。托育申請依原規則審核。":"先暫列17:00；確認後可改為18:00。未經確認不視為托育核准。";
+  const typeSelect=document.getElementById("leyeDialogType");
+  if(directOverdue)typeSelect.value="overdue";
+  else if(directCare){const x=leyeTodayChildStatus(childId),due=String(x?.original_pickup_time||"").slice(0,5);typeSelect.value=(due==="17:00"||x?.status_code==="temporary"&&String(x?.status_text||"").startsWith("今日臨托 17:00"))?"extended":"temporary";}
+  else if(action==="proxy")typeSelect.value="leave";
   updateLeYeActionFields();
   if(action==="slot"){
     const {data,error}=await teacherSupabase.rpc("leye_pickup_slot_options");
@@ -2255,6 +2266,18 @@ async function saveLeYeTeacherAction(){
   }else if(leyeDialogAction==="proxy"){
     rpc="teacher_proxy_child_request";
     const type=document.getElementById("leyeDialogType").value;
+    if(type==="proxy_person"||type==="proxy_late"){
+      const call=document.getElementById("leyeParentCallTime").value,person=document.getElementById("leyeProxyPerson").value.trim(),arrival=document.getElementById("leyeProxyArrival").value;
+      if(!call||call>leyeTaipeiClock())throw Error("請填寫實際來電時間，不可晚於現在。");
+      if(type==="proxy_person"&&!person)throw Error("請填寫接送人員。");
+      if(type==="proxy_late"&&!arrival)throw Error("請填寫預計接回時間。");
+      if(!confirm("確認依家長電話通知代辦"+(type==="proxy_person"?"更換接送人":"晚到通知")+"？"))return;
+      await ensureTeacherWriteSession();
+      const {data,error}=await teacherSupabase.rpc("teacher_proxy_pickup_change_v1",{p_child_id:leyeDialogChild,p_action:type==="proxy_person"?"person":"late",p_pickup_person:type==="proxy_person"?person:null,p_arrival:type==="proxy_late"?arrival:null,p_reason:reason||null,p_called_at:leyeTaipeiDay()+"T"+call+":00+08:00"});
+      if(error||!data?.ok)throw Error(error?.message||"未能保存接送異動");
+      document.getElementById("leyeTeacherDialog").close();alert("接送異動已登記。請依現場流程完成交接。");
+      await loadTeacherRoster();if(typeof loadTeacherWeekItems==="function")await loadTeacherWeekItems();return;
+    }
     if(type==="phone_late_notice"){
       const call=document.getElementById("leyeParentCallTime").value;
       if(!call||call>leyeTaipeiClock())throw Error("請填寫實際來電時間，不可晚於現在。");
@@ -2331,14 +2354,15 @@ async function saveLeYeTeacherAction(){
       return;
     }
     let parentNoticeAt=null;
-    if(type==="temporary" && date===leyeTaipeiDay()){
+    if((type==="temporary"||type==="extended") && date===leyeTaipeiDay()){
       const call=document.getElementById("leyeParentCallTime").value;
       if(!call || call>leyeTaipeiClock())throw Error("請填寫家長實際來電時間（不可晚於目前時間）。");
-      if(call>"15:30" && !confirm("家長於"+call+"才提出今日臨托需求，將依逾時接送規則記點。確認代辦？"))return;
+      if(type==="temporary" && call>"15:30" && !confirm("家長於"+call+"才提出今日臨托需求，將依逾時接送規則記點。確認代辦？"))return;
       parentNoticeAt=date+"T"+call+":00+08:00";
     }
     args={p_child_id:leyeDialogChild,p_request_date:date,p_type:type,p_end_or_early_time:type==="leave"?null:type==="extended"?"18:00":time,p_reason:reason||null};
     if(type==="temporary"){rpc="teacher_proxy_child_request_with_notice_time";args.p_parent_notice_at=parentNoticeAt;}
+    if(type==="extended"){rpc="teacher_proxy_care_extension_v2";args={p_child_id:leyeDialogChild,p_request_date:date,p_reason:reason||null,p_parent_notice_at:parentNoticeAt};}
   }else{
     rpc="teacher_provisional_late_pickup";
     args={p_child_id:leyeDialogChild,p_pickup_date:leyeTaipeiDay(),p_end_time:time,p_reason:reason||null};
@@ -2346,6 +2370,9 @@ async function saveLeYeTeacherAction(){
   await ensureTeacherWriteSession();
   const {data,error}=await teacherSupabase.rpc(rpc,args);
   if(error){
+    if(error.message==="EXTENDED_REQUIRES_1700_PLAN")throw Error("原訂16:00且未核准17:00臨托，請改選臨托；如已臨托17:00，請重新整理後再延托。");
+    if(error.message==="TEMPORARY_ONLY_NO_FIXED_PLAN")throw Error("已有固定課後照顧資格，請改選延托。");
+    if(error.message==="ACTIVE_CARE_REQUEST_ALREADY_EXISTS")throw Error("已有托育申請，請查看原申請狀態，不要重複送出。");
     if(error.message==="EXACT_PICKUP_MINUTE_REQUIRED")throw Error("此時段跨越逾時界線，請更新教師頁面後填寫實際接回分鐘。");
     if(error.message==="INVALID_ACTUAL_PICKUP_MINUTE")throw Error("實際接回時間必須在所選時段內且不可晚於現在。");
     if(/permission denied for function/i.test(error.message||""))
@@ -2566,7 +2593,11 @@ function rosterChildHtml(
       if(effectiveDue==="17:00"&&!alreadyPoint&&leyeTaipeiClock()>="17:05")pickupControl+=leyeTeacherActionButton(childKey,"overdue","登記逾時接送（17:05起）",true);
       if(effectiveDue==="18:00"&&leyeTaipeiClock()>"18:05")pickupControl+=leyeTeacherActionButton(childKey,"overdue",alreadyPoint?"18:05後未接（同日不重複記點）":"登記逾時接送（18:05後）",true);
     }
-    if(!pickedUp)pickupControl+=leyeTeacherActionButton(childKey,"proxy","協助家長登記");
+    if(!pickedUp){
+      const statusText=String(todayStatus?.status_text||"");
+      if((effectiveDue==="16:00"&&todayStatus?.status_code==="normal")||(effectiveDue==="17:00"&&todayStatus?.status_code==="aftercare")||statusText.startsWith("今日臨托 17:00"))pickupControl+=leyeTeacherActionButton(childKey,"proxyCare","代辦臨托／延托");
+      pickupControl+=leyeTeacherActionButton(childKey,"proxy","其他家長登記");
+    }
   }
 
   return `
