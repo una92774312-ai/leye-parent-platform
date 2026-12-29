@@ -1466,7 +1466,7 @@ window.leyeUiMessage=leyeUiMessage;
 <dialog class="leyeTeacherDialog" id="pickupContactDialog" aria-labelledby="pickupContactTitle">
  <form method="dialog" onsubmit="return false">
   <h3 id="pickupContactTitle">記錄電話聯絡</h3>
-  <p style="font-size:13px;color:#647367">請先確認幼兒仍未接回，再實際撥電話。聯絡紀錄不會代替接回登記或變更點數／費用。</p>
+  <p style="font-size:13px;color:#647367">請先確認幼兒仍未接回，再實際撥電話。聯絡紀錄不會代替接回登記或變更點數／費用。僅填接送所需事由，勿填診斷、身分證字號或電話號碼。</p>
   <label for="pickupContactStage">原訂接回時段</label><select id="pickupContactStage"></select>
   <label for="pickupContactTime">實際通話時間（多通填最後一通時間）</label><input id="pickupContactTime" type="time" step="60">
   <label for="pickupContactWho">聯絡對象</label><input id="pickupContactWho" maxlength="80" placeholder="例如：媽媽、爸爸、阿嬤（勿填電話號碼）">
@@ -2218,6 +2218,7 @@ function updateLeYeActionFields(){
  pickupContactOverdueLink();
 }
 async function openLeYeTeacherAction(childId,action){
+  if(!rosterOrdinaryServiceDay&&action!=="proxy"){alert("今日休園，無須登記接送。若有特殊照顧請先聯絡行政。");return;}
   if(action==="slot" && leyeTodayChildStatus(childId)?.status_code==="picked_up"){alert("這位幼兒已登記接送，無須重複操作。");return;}
   const directOverdue=action==="overdue",directCare=action==="proxyCare";
   if(directOverdue||directCare)action="proxy";
@@ -2448,6 +2449,7 @@ function rosterEarlyBeforeAftercare(status){
 }
 function rosterActualCount(children,fallback=0){return Array.isArray(children)?children.filter(c=>c.is_test_account!==true).length:Number(fallback||0)}
 function rosterAftercareExpectedCount(children,fallback=0){
+  if(!rosterOrdinaryServiceDay)return 0;
   if(!Array.isArray(children))return Number(fallback||0);
   return children.filter(child=>{
     const status=leyeTodayChildStatus(child?.child_id);
@@ -2545,6 +2547,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)loadPickup
 
 // Expand the existing child card to view point history; never create or modify a point here.
 let rosterPointTerm=null;
+let rosterOrdinaryServiceDay=true;
 function rosterPointInfo(child){
   if(child?.is_test_account===true)return null;
   const key=String(child?.child_id||"");
@@ -2579,11 +2582,13 @@ function rosterChildHtml(
   canConfirmPickup=false
 ){
   const todayStatus=leyeTodayChildStatus(child?.child_id);
-  const isLeave=child?.is_leave===true || todayStatus?.status_code==="leave";
+  const custodyComplete=pickedUpForBadge(todayStatus,child);
+  const isClosed=!rosterOrdinaryServiceDay&&!custodyComplete;
+  const isLeave=!isClosed&&!custodyComplete&&(child?.is_leave===true || todayStatus?.status_code==="leave");
   const isEarly=!isLeave && todayStatus?.status_code==="early" && !pickedUpForBadge(todayStatus,child);
   const isAftercareLeave=!isLeave && child?.aftercare_leave===true;
   const isPriority=isLeave || isEarly || isAftercareLeave;
-  const suppressCareBadge=isPriority || pickedUpForBadge(todayStatus,child);
+  const suppressCareBadge=isPriority || isClosed || pickedUpForBadge(todayStatus,child);
 
   const badges=[];
   const pointBadge=rosterPointBadge(child);
@@ -2594,7 +2599,9 @@ function rosterChildHtml(
   const markerAt=statusText.indexOf(pickupMarker);
   const ordinaryStatusText=markerAt<0?statusText:statusText.slice(0,markerAt);
   const changedPickupPerson=markerAt<0?"":statusText.slice(markerAt+pickupMarker.length);
-  if(isEarly){
+  if(isClosed){
+    badges.push(rosterBadgeHtml("今日休園","pointClear"));
+  }else if(isEarly){
     badges.push(rosterBadgeHtml(ordinaryStatusText||"今日早退","leave"));
   }else if(isAftercareLeave && !pickedUpForBadge(todayStatus,child)){
     badges.push(rosterBadgeHtml("課後請假（16:00接回）","leave"));
@@ -2728,7 +2735,7 @@ function rosterChildHtml(
   const pickedUp=todayStatus?.status_code==="picked_up" || completedPilotPickupIds.has(childKey);
   const isWaitingLater=todayStatus?.status_code==="provisional";
   let pickupControl="";
-  if(!isLeave && /^[0-9a-f-]{36}$/i.test(childKey)){
+  if(!isClosed && !isLeave && /^[0-9a-f-]{36}$/i.test(childKey)){
     if(pickedUp)pickupControl='<span class="leyeCurrentBadge">✓ 已接送</span>';
     else if(isEarly){
       pickupControl+=leyeTeacherActionButton(childKey,"slot","必要時登記實際接送");
@@ -2764,6 +2771,7 @@ function rosterChildHtml(
     }
   }
 
+  if(isClosed&&/^[0-9a-f-]{36}$/i.test(childKey))pickupControl=leyeTeacherActionButton(childKey,"proxy","未來日期代辦");
   return `
     <details class="rosterChildRow rosterChildDisclosure ${isPriority?"leavePriority":""} ${child?.is_test_account===true?"rosterTestAccount":""}" data-roster-child-key="${escapeHtmlText(mode+":"+childKey)}">
       <summary class="rosterChildSummary">
@@ -2863,6 +2871,7 @@ async function removeAdminMorningSupportSlot(id){
  await loadTeacherRoster();
 }
 function renderTeacherRoster(data,todayScope={}){
+  rosterOrdinaryServiceDay=data?.service_day!==false;
   rosterPointTerm=data?.term_points||null;
   currentRosterStaffRole=data?.staff?.role||"";
   const content=el("rosterContent");
@@ -2924,7 +2933,7 @@ function renderTeacherRoster(data,todayScope={}){
   for(const group of ownAftercare){
     todayGroups.push('<details class="rosterClassDetails" data-roster-key="aftercare:'+escapeHtmlText(String(group.aftercare_class_id||''))+'"><summary><span>🌙 '+escapeHtmlText(group.aftercare_class_name||group.aftercare_class_id)+'・今日課後班</span><span class="rosterClassCount">課後 '+rosterAftercareExpectedCount(group.regular_children,group.regular_count)+'｜臨托 '+rosterAftercareExpectedCount(group.temporary_children,group.temporary_count)+'｜延托 '+rosterAftercareExpectedCount(group.extended_children,group.extended_count)+'</span></summary><div class="rosterClassBody"><div class="rosterSubTitle">固定課後幼兒</div>'+rosterListHtml(group.regular_children,"regular",true)+(group.aftercare_leave_children?.length?'<div class="rosterSubTitle">課後請假（16:00接回）</div>'+rosterListHtml(group.aftercare_leave_children,"regular",false):'')+'<div class="rosterSubTitle">今日臨托</div>'+rosterListHtml(group.temporary_children,"temporary")+'<div class="rosterSubTitle">今日延托 '+rosterAftercareExpectedCount(group.extended_children,group.extended_count)+' 人</div>'+rosterListHtml(group.extended_children,"extended",true)+'</div></details>');
   }
-  todayBox.innerHTML='<div class="todayClassHeading">🌿 今天的班級幼兒</div>'+(todayGroups.length?todayGroups.join(""):'<div class="rosterEmpty">今天沒有安排需要帶班的課程。</div>');
+  todayBox.innerHTML='<div class="todayClassHeading">'+(rosterOrdinaryServiceDay?'🌿 今天的班級幼兒':'🌿 今日休園・名冊供查閱')+'</div>'+ (todayGroups.length?todayGroups.join(""):'<div class="rosterEmpty">今天沒有安排需要帶班的課程。</div>');
   todayBox.querySelectorAll('.rosterClassDetails[data-roster-key]').forEach(details=>{
     details.open=expandedTodayClasses.has(details.dataset.rosterKey);
     details.querySelectorAll('.rosterChildDisclosure[data-roster-child-key]').forEach(child=>{child.open=expandedTodayChildren.has(details.dataset.rosterKey+"|"+child.dataset.rosterChildKey);});
