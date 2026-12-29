@@ -44,6 +44,17 @@ const dict={
  NOT_1700_PICKUP:'僅適用於原訂17:00接回的幼兒。',
  ALREADY_REGISTERED_CONTACT_ADMIN:'已有接回或記點紀錄，請聯繫行政老師。',
  EXACT_PICKUP_MINUTE_REQUIRED:'請填寫實際接回分鐘。',
+ STAFF_REQUIRED:'僅目前有操作權限的老師可登記接送。',
+ CHILD_ON_LEAVE:'幼兒目前已有請假紀錄，請先核對出席狀態。',
+ PICKUP_SLOT_IN_FUTURE:'所選接送時段尚未開始，請在實際接回後登記。',
+ SLOT_ALREADY_REGISTERED:'這位幼兒已完成時段登記，請重新整理。',
+ ALREADY_EXACTLY_COMPLETED:'幼兒已有實際接回紀錄，不能重複登記。',
+ MORNING_TEACHER_ONLY:'請由當日原班導師或行政老師登記。',
+ PICKUP_ACCESS_DENIED:'請由當日負責照顧的老師操作。',
+ NORMAL_1600_DOES_NOT_REQUIRE_PICKUP_CONFIRMATION:'一般16:00放學不需逐一登記接送。',
+ INVALID_PICKUP_SLOT:'請重新選擇正確接送時段。',
+ ONLY_TODAY:'只能登記今日接送，過去日期請由行政核對。',
+
  INVALID_ACTUAL_PICKUP_MINUTE:'實際接回時間必須在所選時段內，不可晚於現在。',
  CORRECTION_WINDOW_EXPIRED:'已超過可撤銷時間，請由行政老師協助更正。',
  FEE_ALREADY_PROCESSED:'此筆費用已處理，請重新整理確認。',
@@ -2192,7 +2203,7 @@ async function openLeYeTeacherAction(childId,action){
   updateLeYeLongLeaveMode();
   document.getElementById("leyeDialogTypeWrap").style.display=action==="proxy"?"":"none";
   document.getElementById("leyeDialogTitle").textContent=action==="slot"?"選擇已接送時段":action==="proxy"?"老師代家長登記":"16:00 未接回安排";
-  document.getElementById("leyeDialogHint").textContent=action==="slot"?"時段開始前5分鐘即可選擇；請確認幼兒實際離園後再儲存。時段供接送核對；跨17:05或18:05時須確認實際接回分鐘。符合逾時規定將記點，但不自動產生或修改費用。":action==="proxy"?"15:00後仍可代辦；請依家長實際來電時間登記。托育申請依原規則審核。":"先暫列17:00；確認後可改為18:00。未經確認不視為托育核准。";
+  document.getElementById("leyeDialogHint").textContent=action==="slot"?"時段開始前5分鐘即可選擇；請確認幼兒實際離園後再儲存。時段供接送核對；可能逾時的時段須填實際接回分鐘；系統只核算尚未被臨托／延托涵蓋的費用，已收款不得重複收。":action==="proxy"?"15:00後仍可代辦；請依家長實際來電時間登記。托育申請依原規則審核。":"先暫列17:00；確認後可改為18:00。未經確認不視為托育核准。";
   const typeSelect=document.getElementById("leyeDialogType");
   if(directOverdue)typeSelect.value="overdue";
   else if(directCare){const x=leyeTodayChildStatus(childId),due=String(x?.original_pickup_time||"").slice(0,5);typeSelect.value=(due==="17:00"||x?.status_code==="temporary"&&String(x?.status_text||"").startsWith("今日臨托 17:00"))?"extended":"temporary";}
@@ -2255,9 +2266,10 @@ async function saveLeYeTeacherAction(){
     rpc="teacher_record_pickup_slot";
     let note=reason;
     const due=String(leyeTodayChildStatus(leyeDialogChild)?.original_pickup_time||"").slice(0,5);
-    const crosses=(due==="17:00"&&parts[0]<="17:05"&&parts[1]>"17:05")||(["17:00","18:00"].includes(due)&&parts[0]<="18:05"&&parts[1]>"18:05");
+    const threshold=({"16:00":"16:10","17:00":"17:05","18:00":"18:05"})[due];
+    const crosses=(parts[0]<"16:00"&&parts[1]>"16:00")||(threshold&&parts[1]>threshold);
     if(crosses){
-      const minute=prompt("請輸入幼兒實際接回時間（24小時制 HH:MM），不可填老師操作時間。",leyeTaipeiClock());
+      const minute=prompt("請輸入幼兒實際接回時間（24小時制 HH:MM），不可填老師操作時間。","");
       if(minute===null)return;
       if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(minute)||minute<parts[0]||minute>=parts[1]||minute>leyeTaipeiClock())throw Error("請填寫所選時段內且已發生的實際接回時間。");
       note="[實際接回 "+minute+"] "+reason;
@@ -2373,7 +2385,7 @@ async function saveLeYeTeacherAction(){
     if(error.message==="EXTENDED_REQUIRES_1700_PLAN")throw Error("原訂16:00且未核准17:00臨托，請改選臨托；如已臨托17:00，請重新整理後再延托。");
     if(error.message==="TEMPORARY_ONLY_NO_FIXED_PLAN")throw Error("已有固定課後照顧資格，請改選延托。");
     if(error.message==="ACTIVE_CARE_REQUEST_ALREADY_EXISTS")throw Error("已有托育申請，請查看原申請狀態，不要重複送出。");
-    if(error.message==="EXACT_PICKUP_MINUTE_REQUIRED")throw Error("此時段跨越逾時界線，請更新教師頁面後填寫實際接回分鐘。");
+    if(error.message==="EXACT_PICKUP_MINUTE_REQUIRED")throw Error("此時段可能逾時，請更新教師頁面後填寫實際接回分鐘。");
     if(error.message==="INVALID_ACTUAL_PICKUP_MINUTE")throw Error("實際接回時間必須在所選時段內且不可晚於現在。");
     if(/permission denied for function/i.test(error.message||""))
       throw new Error("一般請假函式拒絕執行：登入身分未正確傳遞。請將此訊息回報管理員，勿重複送出。");
@@ -2381,9 +2393,10 @@ async function saveLeYeTeacherAction(){
   }
   if(!data?.ok)throw Error("登記未完成");
   document.getElementById("leyeTeacherDialog").close();
-  alert(leyeDialogAction==="slot"?(data.late_point_rule_matched?"✓ 已登記接送時段，符合逾時規則（同日最多1點）。":"✓ 已登記接送時段。"):"✓ 已儲存。需要審核的托育申請請由行政確認。");
+  alert(leyeDialogAction==="slot"?("✓ 已登記接送時段。"+(data.late_point_rule_matched?"符合逾時規則（同日最多1點）。":"")+(data.accounting_review?"費用需由行政核對，請勿重複收費。":data.affects_fees?(Number(data.fee_amount)>0?"待核對逾時／差額費 NT$"+data.fee_amount+"，請至逾時費確認收款。":"本次無新增費用。"):"")):"✓ 已儲存。需要審核的托育申請請由行政確認。");
   await loadTeacherRoster();
   if(typeof loadTeacherWeekItems==="function")await loadTeacherWeekItems();
+  if(leyeDialogAction==="slot"&&typeof loadTeacherLateFees==="function")await loadTeacherLateFees();
  }catch(err){errorBox.textContent="無法儲存："+(leyeUiMessage(err));}
  finally{btn.disabled=false;}
 }

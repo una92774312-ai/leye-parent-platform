@@ -3187,9 +3187,14 @@ async function refreshPickupRecords(){
   }
 
 
-  const slotResponse=await supabaseClient.from("pickup_slot_confirmations").select("child_id,pickup_date,slot_start,slot_end,confirmed_at").eq("pickup_date",targetDate);
+  const slotResponse=await supabaseClient.rpc("admin_pickup_slots_v1",{p_day:targetDate});
   const slotMap=new Map((slotResponse.data||[]).map(s=>[String(s.child_id),s]));
   pickupRecords=(records||[]).map(row=>({...row,pickup_slot:slotMap.get(String(row.child_id))||null,pickup_slot_unknown:!!slotResponse.error}));
+  // Interval-only confirmation is a real record but is not an exact pickup timestamp.
+  const recordChildren=new Set(pickupRecords.map(row=>String(row.child_id)));
+  for(const slot of slotResponse.data||[]){
+    if(!recordChildren.has(String(slot.child_id)))pickupRecords.push({id:null,child_id:slot.child_id,pickup_date:slot.pickup_date,scheduled_pickup_time:slot.effective_due_at_confirmation||null,pickup_status:"slot_confirmed",pickup_slot:slot,actual_pickup_at:null,fee_amount:0,fee_status:"none",slot_only:true});
+  }
   if(slotResponse.error){console.warn("接送時段讀取失敗",slotResponse.error);}
 
 
@@ -3674,7 +3679,7 @@ function renderPickupCard(
 
 
   if(row.pickup_slot && !row.actual_pickup_at){
-    completionHtml=`<div class="pickupResult">✅ 已接送：<b>${escapeHtml(String(row.pickup_slot.slot_start).slice(0,5)+"–"+String(row.pickup_slot.slot_end).slice(0,5))}</b><br>時段紀錄，未自動計算費用。</div>`;
+    completionHtml=`<div class="pickupResult">✅ 已接送：<b>${escapeHtml(String(row.pickup_slot.slot_start).slice(0,5)+"–"+String(row.pickup_slot.slot_end).slice(0,5))}</b><br>${row.pickup_slot.fee_review_required?"⚠️ 已記錄實際接回分鐘，費用需由行政核對。":"時段紀錄，未自動計算費用。"} </div>`;
   }else if(
     isDone
   ){
@@ -3816,9 +3821,7 @@ function renderPickupCard(
 
 
         <div>
-          ${pickupStatusBadge(
-            row.pickup_status
-          )}
+          ${row.pickup_slot&&!row.actual_pickup_at?'<span class="badge badgeApproved">已登記接送時段</span>':pickupStatusBadge(row.pickup_status)}
         </div>
 
       </div>
@@ -8956,9 +8959,10 @@ async function loadLatePickupAdmin(){
   const summary=document.getElementById("latePickupSummary"),list=document.getElementById("latePickupList");
   if(!summary||!list)return;
   summary.textContent="正在查詢……";list.replaceChildren();
-  const [recordResult,childResult]=await Promise.all([
+  const [recordResult,childResult,slotResult]=await Promise.all([
     supabaseClient.from("pickup_records").select("id,child_id,pickup_date,scheduled_pickup_time,actual_pickup_at,pickup_status,fee_amount,fee_status,fee_collected_at,fee_collected_amount,unexcused_late,correction_reason").eq("pickup_date",date).order("created_at",{ascending:false}),
-    supabaseClient.from("children").select("id,name,morning_class_id,active").eq("active",true).order("morning_class_id").order("name")
+    supabaseClient.from("children").select("id,name,morning_class_id,active").eq("active",true).order("morning_class_id").order("name"),
+    supabaseClient.rpc("admin_pickup_slots_v1",{p_day:date})
   ]);
   if(recordResult.error||childResult.error){summary.textContent="查詢失敗："+leyeUiMessage(recordResult.error||childResult.error);return;}
   latePickupRows=recordResult.data||[];latePickupChildren=childResult.data||[];
@@ -8969,8 +8973,21 @@ async function loadLatePickupAdmin(){
   const completed=latePickupRows.filter(r=>r.actual_pickup_at);
   const late=completed.filter(r=>["late_pickup","delayed_pickup"].includes(r.pickup_status));
   summary.textContent=`已登記 ${completed.length} 筆（非實際接走總人數）｜延遲／逾時 ${late.length} 筆｜逾時費用紀錄 NT$${late.reduce((s,r)=>s+Number(r.fee_amount||0),0)}（非收款總額）`;
-  if(!completed.length){list.textContent="當日尚無已登記的接送紀錄；正常接送無須補登，若有異常或必要更正再使用下方功能。";return;}
+  const reviews=(slotResult.data||[]).filter(x=>x.fee_review_required);
+  if(slotResult.error)summary.textContent+="｜⚠️ 接送時段核對讀取失敗";
+  if(reviews.length)summary.textContent+="｜待行政核對 "+reviews.length+" 筆";
+  if(!completed.length&&!reviews.length){list.textContent="當日尚無已登記的精確接送紀錄；正常接送無須補登。";return;}
   const names=new Map(latePickupChildren.map(c=>[c.id,c]));
+  for(const r of reviews){
+    const c=names.get(r.child_id)||{};
+    const div=document.createElement("div");div.className="staffRow";
+    const header=document.createElement("div");header.textContent=(c.morning_class_id||"未分班")+"｜"+(c.name||"幼兒")+"｜⚠️ 費用待行政核對";header.style.fontWeight="700";
+    const info=document.createElement("div");info.className="helper";info.textContent="原訂 "+lateTime(r.effective_due_at_confirmation)+"｜已確認接回 "+(r.actual_minute||"時間待核對")+"｜請核對原托育與收款紀錄，不可重複收費。";
+    const btn=document.createElement("button");btn.type="button";btn.className="btn btnBlue";btn.textContent="核對接送";
+    btn.addEventListener("click",()=>{select.value=r.child_id;fillLatePickupEditor();if(r.effective_due_at_confirmation)document.getElementById("latePickupScheduled").value=lateTime(r.effective_due_at_confirmation);if(r.actual_minute)document.getElementById("latePickupActual").value=r.actual_minute;document.getElementById("latePickupFee").value=0;document.getElementById("latePickupIsLate").value="true";document.getElementById("latePickupEditHint").textContent="待核對原托育及實收金額，費用預設0，請只填正確差額並留下原因。";document.getElementById("latePickupEditFold").open=true;document.getElementById("latePickupEditFold").scrollIntoView({behavior:"smooth",block:"center"});});
+    div.append(header,info,btn);list.append(div);
+  }
+
   for(const r of completed){
     const c=names.get(r.child_id)||{};
     const div=document.createElement("div");div.className="staffRow";
