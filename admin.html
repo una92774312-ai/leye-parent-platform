@@ -2160,11 +2160,12 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
 <div class="manageTabs" id="rosterViewTabs" style="margin-bottom:12px;flex-wrap:wrap">
 <button type="button" class="manageTab active" id="rosterViewDay" onclick="setRosterView('day')">幼生名冊</button>
 <button type="button" class="manageTab" id="rosterViewAfter" onclick="setRosterView('after')">課後照顧班</button>
+<button type="button" class="manageTab" id="rosterViewNextTerm" onclick="setRosterView('nextTerm')">下學期課後名冊</button>
 <button type="button" class="manageTab" id="rosterViewVacationDay" disabled onclick="setRosterView('vacationDay')">寒托幼生名冊（加托）</button>
 <button type="button" class="manageTab" id="rosterViewVacationAfter" disabled onclick="setRosterView('vacationAfter')">寒托課後名冊</button>
 </div>
 <div class="helper" id="holidayRosterAvailability"></div>
-<div id="holidayRosterContainer" hidden></div><style>#manageRosterSection [hidden]{display:none!important} #rosterViewTabs button:disabled{opacity:.45;cursor:not-allowed}</style>
+<div id="holidayRosterContainer" hidden></div><div id="nextTermRosterContainer" class="manageCard" hidden></div><style>#manageRosterSection [hidden]{display:none!important} #rosterViewTabs button:disabled{opacity:.45;cursor:not-allowed}</style>
 <div class="manageCard" id="ordinaryRosterContainer">
 <div class="manageCardTitle" id="ordinaryRosterTitle">🎒 幼生名冊</div>
 <p class="helper">新增、退出、換班或變更 17:00／18:00 梯次。選擇生效日後保存；原班與已完成紀錄不變。當天 16:00 後須從次日開始生效。</p>
@@ -2656,11 +2657,12 @@ async function validateAdmin(){
   void loadPortalAdminAnnouncements();
   await refreshAll();
   const directParams=new URLSearchParams(location.search),scheduleMonth=directParams.get('scheduleMonth'),vacationRoster=directParams.get('vacationRoster'),rosterPlan=directParams.get('rosterPlan'),rosterDate=directParams.get('rosterDate');
-  if(staff.role==='admin'&&['day','after'].includes(vacationRoster)&&/^[0-9a-f-]{36}$/i.test(rosterPlan||'')){await openHolidayRosterDirect(vacationRoster,rosterPlan,/^\d{4}-\d{2}-\d{2}$/.test(rosterDate||'')?rosterDate:null);}
+  if(staff.role==='admin'&&directParams.get('termRoster')==='1'){await setManageTab('roster');await setRosterView('nextTerm',null,directParams.get('termDraft'));}
+  else if(staff.role==='admin'&&['day','after'].includes(vacationRoster)&&/^[0-9a-f-]{36}$/i.test(rosterPlan||'')){await openHolidayRosterDirect(vacationRoster,rosterPlan,/^\d{4}-\d{2}-\d{2}$/.test(rosterDate||'')?rosterDate:null);}
   else if(staff.role==='admin'&&/^20[2-9][0-9]-(0[1-9]|1[0-2])$/.test(scheduleMonth||'')){const [y,m]=scheduleMonth.split('-').map(Number);$('dbScheduleYear').value=String(y);$('dbScheduleMonth').value=String(m);openScheduleManagementDirect();}
 
   // Explicit deep links open their target; ordinary reloads retain the default collapsed state.
-  if(!vacationRoster&&!scheduleMonth)leyeInitialQuickHash();
+  if(!vacationRoster&&!scheduleMonth&&directParams.get('termRoster')!=='1')leyeInitialQuickHash();
 
 
   return true;
@@ -6278,6 +6280,9 @@ function setManageTab(tab){
 let fixedCareRoster={children:[],classes:[]},fixedCareEdit=null,fixedCareSeq=0,fixedCareDate="",fixedCareBusy=false,rosterView="day";
 function setRosterView(view,initialDate=null,requestedPlanId=null){
  if(currentStaff?.role!=="admin"||fixedCareBusy)return;
+ const nextTerm=view==="nextTerm";$("nextTermRosterContainer").hidden=!nextTerm;
+ if(nextTerm){rosterView=view;closeFixedCareEditor();fixedCareSeq++;window.LeyeUnifiedHolidaySchedule?.clearRoster();$("ordinaryRosterContainer").hidden=true;$("holidayRosterContainer").hidden=true;for(const e of $("rosterViewTabs").querySelectorAll("button"))e.classList.toggle("active",e.id==="rosterViewNextTerm");return window.LeyeNextTermCare?.mountSecond(supabaseClient,$("nextTermRosterContainer"),requestedPlanId);}
+ $("rosterViewNextTerm").classList.remove("active");
  const holiday=view==="vacationDay"||view==="vacationAfter";
  if(holiday&&$(view==="vacationDay"?"rosterViewVacationDay":"rosterViewVacationAfter").disabled)return;
  rosterView=view;closeFixedCareEditor();
@@ -9764,5 +9769,6 @@ async function submitFamilyBatchReview(){
 
 </script>
 <script src="leye-unified-holiday-schedule.js?v=20261229-journey-v1"></script>
+<script src="leye-next-term-care-v1.js?v=20261229-next-care"></script>
 </body>
 </html>
