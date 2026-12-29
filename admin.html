@@ -1880,6 +1880,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
 </div>
 <div aria-live="polite" class="helper" id="latePickupSummary">選擇日期後查詢。</div>
 <div id="latePickupList" style="display:grid;gap:8px;margin:12px 0"></div>
+<style>#latePickupEditFold .pickupToolbar>label{min-width:0;max-width:100%}#latePickupEditFold input[type="time"]{width:100%;min-width:0;max-width:100%;box-sizing:border-box;-webkit-appearance:none;appearance:none;font-size:16px}</style>
 <details id="latePickupEditFold" style="border-top:1px solid #dfe7e9;padding-top:12px">
 <summary style="cursor:pointer;font-weight:800">✏️ 登記／修正接送紀錄</summary>
 <div class="helper" style="margin:10px 0">選擇幼兒後，可補登當日紀錄或更正既有資料。費用需依本園核定標準確認。</div>
@@ -8916,6 +8917,7 @@ function installPanelCollapsers(){
 // === 行政逾時管理（須由具 admin 權限的 RPC 執行修改） ===
 let latePickupRows=[];
 let latePickupChildren=[];
+let latePickupCareMap=new Map();
 const lateVal=id=>document.getElementById(id)?.value||"";
 const lateTime=v=>String(v||"").slice(0,5);
 function lateActualTime(iso){return iso?new Date(iso).toLocaleTimeString("en-GB",{timeZone:"Asia/Taipei",hour:"2-digit",minute:"2-digit",hour12:false}):"";}
@@ -8926,15 +8928,23 @@ function lateFeeSuggestion(s,t){
   if(s==="17:00")return t>"18:05"?65:t>"17:05"?35:0;
   return t>"18:05"?30:0;
 }
+function lateCoveredFeeCap(childId,act){
+  const care=latePickupCareMap.get(childId)||[];
+  const tempEnd=care.filter(x=>x.request_type==="temporary").map(x=>lateTime(x.requested_end_time||x.scheduled_pickup_time)).sort().at(-1);
+  const ext=care.some(x=>x.request_type==="extended");
+  const exempt=care.some(x=>x.fee_status==="waived");
+  return (tempEnd||ext)&&act?(exempt?0:tempEnd==="17:00"&&!ext&&act>"17:05"?50:0)+(act>"18:05"?30:0):null;
+}
 function recalcLatePickupSuggestion(updateDecision=true){
   const sch=lateVal("latePickupScheduled"),act=lateVal("latePickupActual");
-  const fee=lateFeeSuggestion(sch,act);
+  const cap=lateCoveredFeeCap(lateVal("latePickupChild"),act),covered=cap!==null;
+  const fee=covered?cap:lateFeeSuggestion(sch,act);
   const status=lateVal("latePickupIsLate");
   if(updateDecision)document.getElementById("latePickupIsLate").value=fee>0?"true":"false";
   const isLate=updateDecision?fee>0:status==="true";
   document.getElementById("latePickupFee").value=isLate?fee:0;
   if(!isLate)document.getElementById("latePickupUnexcused").value="false";
-  document.getElementById("latePickupEditHint").textContent="系統費用建議：NT$"+fee+"；人工調整時請填寫原因。逾時與無故遲接分別判定。";
+  document.getElementById("latePickupEditHint").textContent=(covered?"已核准托育費用另有紀錄；本筆只可收取尚未涵蓋的差額。":"")+"系統差額建議：NT$"+fee+"；逾時與無故遲接分別判定。";
 }
 function fillLatePickupEditor(){
   const r=lateGetRecord(lateVal("latePickupChild"));
@@ -8986,15 +8996,18 @@ async function loadLatePickupAdmin(){
   const summary=document.getElementById("latePickupSummary"),list=document.getElementById("latePickupList");
   if(!summary||!list)return;
   summary.textContent="正在查詢……";list.replaceChildren();
-  const [recordResult,childResult,slotResult,pointResult]=await Promise.all([
+  const [recordResult,childResult,slotResult,pointResult,contactResult,careResult]=await Promise.all([
     supabaseClient.from("pickup_records").select("id,child_id,pickup_date,scheduled_pickup_time,actual_pickup_at,pickup_status,fee_amount,fee_status,fee_collected_at,fee_collected_amount,unexcused_late,correction_reason").eq("pickup_date",date).order("created_at",{ascending:false}),
     supabaseClient.from("children").select("id,name,morning_class_id,active").eq("active",true).order("morning_class_id").order("name"),
     supabaseClient.rpc("admin_pickup_slots_v1",{p_day:date}),
-    supabaseClient.from("pickup_manual_unexcused_points").select("id,child_id,violation_date,points,reason,created_at").eq("violation_date",date).eq("status","active").gt("points",0)
+    supabaseClient.from("pickup_manual_unexcused_points").select("id,child_id,violation_date,points,reason,created_at").eq("violation_date",date).eq("status","active").gt("points",0),
+    supabaseClient.rpc("teacher_pickup_contact_overview_v1",{p_day:date,p_child_ids:null}),
+    supabaseClient.from("requests").select("child_id,request_type,status,requested_end_time,scheduled_pickup_time,fee_status").eq("request_date",date).in("request_type",["temporary","extended"]).in("status",["approved","completed"])
   ]);
   if(date!==(lateVal("latePickupDate")||getTaiwanDateString()))return;
   if(recordResult.error||childResult.error){summary.textContent="查詢失敗："+leyeUiMessage(recordResult.error||childResult.error);return;}
   latePickupRows=recordResult.data||[];latePickupChildren=childResult.data||[];
+  latePickupCareMap=new Map();for(const row of careResult.data||[]){if(!latePickupCareMap.has(row.child_id))latePickupCareMap.set(row.child_id,[]);latePickupCareMap.get(row.child_id).push(row);}
   const select=document.getElementById("latePickupChild");
   const old=select.value;select.replaceChildren(new Option("請選擇幼兒",""));
   for(const child of latePickupChildren)select.add(new Option((child.morning_class_id||"未分班")+"｜"+child.name,child.id));
@@ -9010,13 +9023,16 @@ async function loadLatePickupAdmin(){
   const actualIds=new Set([...completedIds,...slotIds]);
   const pointIds=new Set([...points.map(r=>r.child_id),...latePickupRows.filter(r=>r.unexcused_late).map(r=>r.child_id)]);
   const pointOnly=points.filter(r=>!actualIds.has(r.child_id));
+  const contacts=Array.isArray(contactResult.data?.rows)?contactResult.data.rows.filter(x=>x.logs?.length):[];
   summary.textContent=`已登記接回 ${actualIds.size} 筆（非實際接走總人數）｜延遲／逾時接回紀錄 ${late.length} 筆｜${pointResult.error?"記點讀取失敗":"已記點 "+pointIds.size+" 人"}｜逾時費用紀錄 NT$${late.reduce((s,r)=>s+Number(r.fee_amount||0),0)}（非收款總額）`;
   if(slotResult.error)summary.textContent+="｜接送時段讀取失敗";
   if(reviews.length)summary.textContent+="｜待行政核對 "+reviews.length+" 筆";
+  if(careResult.error)summary.textContent+="｜核准托育資料讀取失敗，收費前務必重新查詢";
+  if(contactResult.error)summary.textContent+="｜電話紀錄讀取失敗";else if(contacts.length)summary.textContent+="｜電話聯絡 "+contacts.length+" 人";
   const names=new Map(latePickupChildren.map(c=>[c.id,c]));
   const refreshPoint=async()=>{await loadLatePickupAdmin();if(document.getElementById("pointSemesterSelect")?.value)await loadSemesterPickupPoints();};
-  if(!completed.length&&!slots.length&&!points.length){
-    list.textContent=pointResult.error||slotResult.error?"部分資料讀取失敗，請重新查詢。":"當日尚無已登記的接回或記點紀錄；正常接送無須補登。";return;
+  if(!completed.length&&!slots.length&&!points.length&&!contacts.length){
+    list.textContent=pointResult.error||slotResult.error||contactResult.error?"部分資料讀取失敗，請重新查詢。":"當日尚無已登記的接回或記點紀錄；正常接送無須補登。";return;
   }
   for(const r of pointOnly){
     const c=names.get(r.child_id)||{};
@@ -9053,9 +9069,24 @@ async function loadLatePickupAdmin(){
     div.append(header,info,btn);
     appendManualPointDetail(div,pointMap.get(r.child_id),refreshPoint);
     if(["late_pickup","delayed_pickup"].includes(r.pickup_status)&&Number(r.fee_amount)>0&&["none","unpaid"].includes(r.fee_status)&&!r.fee_collected_at&&r.fee_collected_amount==null){
-      div.append(adminLateFeeButton(r));
+      const cap=lateCoveredFeeCap(r.child_id,lateActualTime(r.actual_pickup_at));
+      if(careResult.error||(cap!==null&&Number(r.fee_amount)>cap)){
+        const hint=document.createElement("p");hint.className="helper";hint.textContent="原托育費用可能已涵蓋，請先核對接送差額，不可重複收費。";div.append(hint);
+      }else div.append(adminLateFeeButton(r));
     }
     list.append(div);
+  }
+  if(contacts.length){
+    const section=document.createElement("section"),title=document.createElement("h4");
+    title.textContent="☎ 電話聯絡紀錄";section.append(title);
+    contacts.forEach(row=>{
+      const card=document.createElement("details");card.className="staffRow";
+      const summary=document.createElement("summary"),logs=row.logs||[];
+      summary.style.cursor="pointer";summary.textContent=(row.class_id||"未分班")+"｜"+row.name+"｜聯絡 "+logs.reduce((n,x)=>n+Number(x.call_count||0),0)+" 通";
+      card.append(summary);
+      for(const x of logs){const entry=document.createElement("div"),head=document.createElement("strong"),info=document.createElement("p");entry.style.padding="8px 0";head.textContent=x.stage+":00｜"+x.called_at+"｜"+x.recipient+"｜"+x.call_count+" 通｜"+(x.outcome==="connected"?"已接通":"未接通")+(x.teacher?"｜"+x.teacher+"老師":"");info.className="helper";info.textContent=[x.reason?"家長說明："+x.reason:"",x.note?"備註："+x.note:""].filter(Boolean).join("｜")||"無其他備註";entry.append(head,info);card.append(entry);}
+      section.append(card);
+    });list.append(section);
   }
 }
 async function saveLatePickupAdmin(){
@@ -9074,7 +9105,7 @@ async function saveLatePickupAdmin(){
       p_unexcused:lateVal("latePickupUnexcused")==="true",p_fee:fee,p_reason:reason
     });
     if(error)throw error;
-    alert("已儲存接送更正，修改紀錄已保留。");
+    alert(data?.fee_adjusted?"已儲存接送更正。原核准托育費用不重複收取，本筆可收差額 NT$"+Number(data.fee||0)+"。":"已儲存接送更正，修改紀錄已保留。");
     await Promise.all([loadLatePickupAdmin(),refreshDailyCareFees()]);
     if(typeof refreshPickupRecords==="function")await refreshPickupRecords();
   }catch(e){alert("儲存失敗："+(leyeUiMessage(e)));}
@@ -9112,12 +9143,13 @@ async function refreshDailyCareFees(){
     if(error)throw error;
     if(!Array.isArray(data?.items)||!Array.isArray(data?.late_items)||!Array.isArray(data?.late_pending_dates))throw new Error("收費資料格式不完整，請確認後台版本。");
     const items=[...data.items,...data.late_items];
-    const approved=items.filter(x=>["approved","completed"].includes(x.status)&&x.fee_status!=="waived");
+    const accountingReviews=items.filter(x=>x.accounting_review===true);
+    const approved=items.filter(x=>["approved","completed"].includes(x.status)&&x.fee_status!=="waived"&&x.accounting_review!==true);
     const received=approved.filter(x=>x.fee_status==="collected");
     const pending=approved.filter(x=>!["collected","refund_required","refunded","waived"].includes(x.fee_status));
     const refunds=items.filter(x=>x.fee_status==="refund_required");
     const sum=(arr,key)=>arr.reduce((v,x)=>v+Number(x[key]||0),0);
-    summary.textContent="應收 "+approved.length+" 筆 NT$"+sum(approved,"expected_amount")+"｜已收 "+received.length+" 筆 NT$"+sum(received,"collected_amount")+"｜待收／待核對 "+pending.length+" 筆 NT$"+sum(pending,"expected_amount")+"｜待退款 "+refunds.length+" 筆｜已退款 "+items.filter(x=>x.fee_status==="refunded").length+" 筆｜免收費 "+items.filter(x=>x.fee_status==="waived"&&["approved","completed"].includes(x.status)).length+" 筆";
+    summary.textContent="應收 "+approved.length+" 筆 NT$"+sum(approved,"expected_amount")+"｜已收 "+received.length+" 筆 NT$"+sum(received,"collected_amount")+"｜待收／待核對 "+pending.length+" 筆 NT$"+sum(pending,"expected_amount")+"｜待退款 "+refunds.length+" 筆｜已退款 "+items.filter(x=>x.fee_status==="refunded").length+" 筆｜免收費 "+items.filter(x=>x.fee_status==="waived"&&["approved","completed"].includes(x.status)).length+" 筆"+(accountingReviews.length?"｜差額待行政核對 "+accountingReviews.length+" 筆（不可重複收款）":"");
     items.sort((a,b)=>String(a.morning_class||"").localeCompare(String(b.morning_class||""),"zh-TW")||String(a.child_name||"").localeCompare(String(b.child_name||""),"zh-TW")||String(a.type).localeCompare(String(b.type)));
     if(!items.length)list.textContent="本日沒有臨托、延托或逾時收費紀錄。";
     for(const x of items){
@@ -9127,7 +9159,7 @@ async function refreshDailyCareFees(){
       const kind=late?(x.auto_overdue?"逾時自動延托":"逾時費"):x.type==="temporary"?(x.auto_overdue?"臨托（逾時轉至18:00）":"臨托"):"延托";
       line.textContent=(x.morning_class||"未分班")+"｜"+pilotChildShortName(x.child_name)+"｜"+kind;
       const state=document.createElement("div");state.className="helper";
-      const label=x.fee_status==="collected"?"✅ 已收款 NT$"+x.collected_amount:x.fee_status==="refund_required"?"⚠️ 待退款 NT$"+x.collected_amount:x.fee_status==="refunded"?"✓ 已退款 NT$"+x.collected_amount:x.fee_status==="waived"?"💚 免收費（不須登記收款）":eligible?(late?"⏳ 待核對 NT$":"⏳ 待收 NT$")+x.expected_amount:"申請狀態："+x.status;
+      const label=x.accounting_review===true?"⚠️ 核准托育可能已涵蓋此費用，待行政核對（不可收款）":x.fee_status==="collected"?"✅ 已收款 NT$"+x.collected_amount:x.fee_status==="refund_required"?"⚠️ 待退款 NT$"+x.collected_amount:x.fee_status==="refunded"?"✓ 已退款 NT$"+x.collected_amount:x.fee_status==="waived"?"💚 免收費（不須登記收款）":eligible?(late?"⏳ 待核對 NT$":"⏳ 待收 NT$")+x.expected_amount:"申請狀態："+x.status;
       state.textContent=label+(late&&x.care_exempt&&x.expected_amount>0?"｜臨托／延托免收，逾時費仍適用":"")+(x.collected_at?"｜"+new Date(x.collected_at).toLocaleString("zh-TW",{timeZone:"Asia/Taipei"}):"");
       el.append(line);
       if(late){const detail=document.createElement("div");detail.className="helper";detail.textContent="原訂 "+lateTime(x.scheduled_pickup_time)+"｜實際 "+lateActualTime(x.actual_pickup_at);el.append(detail);}
