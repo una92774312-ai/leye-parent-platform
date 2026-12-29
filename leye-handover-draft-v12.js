@@ -529,6 +529,12 @@ function mount(container,{api,refs,registrySource,practice=false,referencePeriod
   top.open=!r; saving.hidden=!r; if(!r)return;title.value=r.bundle.term.title;start.value=r.bundle.term.start;end.value=r.bundle.term.end;
   meta.append(h('h2',r.bundle.term.title),h('p',r.bundle.term.start+' ～ '+r.bundle.term.end),h('p','第 '+r.revision+' 版｜'+(r.status==='cancelled'?'已取消':state.dirty?'有未儲存異動':'已儲存')+'｜名冊批次異動尚未開放'));
   if(r.status!=='draft')return;
+  if(!practice&&root.LeyeFeeExemptionUI){
+   const box=h('section');box.hidden=true;box.className='termStep';const result=h('p','正在核對本學期免收費名單…');box.append(h('h3','每學期必須核對：免收費名單'),result);meta.append(box);
+   const go=b('核對／設定本學期名單',()=>{const t=root.LeyeFeeExemption.termForDate(r.bundle.term.start);root.LeyeFeeExemptionUI.jump(t.year,t.semester)});go.className='btn btnBlue';box.append(go);
+   const update=()=>{root.LeyeFeeExemptionUI.statusForTerm(r.bundle.term.start).then(x=>{if(box.isConnected){box.hidden=!x.billing_enabled;result.textContent=x.state==='confirmed'?'已核對 '+x.count+' 位'+(x.billing_enabled?'（自動免收費已啟用）':'（尚未啟用自動免收費）'):x.state==='draft'?'已暫存 '+x.count+' 位，請完成確認。':'尚未核對本學期名單；舊學期不會直接沿用。'}}).catch(()=>{if(box.isConnected)result.textContent='免收費名單狀態未能讀取，請重新核對。'})};
+   update();const refresh=b('更新核對狀態',update);box.append(refresh);
+  }
   mountTransitionPanel(editor,{C,refs,referencePeriod,field,h,b,err,stat,show});
   if(r.bundle.transition?.decision==='none'){if(state.review){report.append(h('h3',state.review.sourceChanged?'營運來源已變動，需重新核對':'來源指紋未變，仍不可正式生效'),h('p','待核對項目：'+state.review.unknowns.length))}return;}
   const transition=r.bundle.transition,chosen=transition?new Set(Object.keys(transition.items)):null,formHost=transition?editor:advancedEditor;if(!transition)advancedEditor.hidden=false;

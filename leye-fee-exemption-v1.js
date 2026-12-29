@@ -1,0 +1,39 @@
+(function(root,factory){const M=factory();if(typeof module==='object'&&module.exports)module.exports=M;else root.LeyeFeeExemption=M})(globalThis,function(){
+'use strict';
+function termForDate(date){if(!/^\d{4}-\d{2}-\d{2}$/.test(date||''))throw Error('日期格式有誤');const y=Number(date.slice(0,4)),m=Number(date.slice(5,7));if(m<1||m>12)throw Error('日期格式有誤');return {year:(m>=8?y:y-1)-1911,semester:m>=8||m===1?1:2};}
+function period(year,semester){const y=Number(year)+1911;return semester===1?[y+'-08-01',(y+1)+'-01-31']:[(y+1)+'-02-01',(y+1)+'-07-31'];}
+return {termForDate,period};
+});
+(function(root){'use strict';if(typeof document==='undefined')return;
+const by=id=>document.getElementById(id),panel=by('leyeFeeExemptionPanel');if(!panel)return;
+const host=by('leyeFeeExemptionMount'),link=by('leyeFeeExemptionLink'),M=root.LeyeFeeExemption;
+const h=(t,txt)=>{const n=document.createElement(t);if(txt!=null)n.textContent=txt;return n};const button=(txt,fn)=>{const n=h('button',txt);n.type='button';n.className='btn btnGray';n.onclick=fn;return n};
+let verifiedUser=null,epoch=0,record=null,selected=new Set(),dirty=false,busy=false;
+const rpc=async(name,args)=>{const {data,error}=await supabaseClient.rpc('leye_fee_exemption_'+name+'_v1',args);if(error)throw Error(/[㐀-鿿]/.test(String(error.message))?error.message:'免收費名單讀取或儲存失敗，請重新整理。');if(!data||typeof data.billing_enabled!=='boolean')throw Error('名單狀態無法確認，請重新整理。');return data};
+const top=h('div'),select=h('select'),savedStatus=h('div'),status=h('p','展開後讀取名單。'),selection=h('div'),classPick=h('select'),classKids=h('div'),list=h('div'),actions=h('div');
+status.setAttribute('role','status');classPick.setAttribute('aria-label','選擇班級');
+const now=M.termForDate(new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()));
+for(let y=now.year+1;y>=Math.max(100,now.year-3);y--)for(let s=2;s>=1;s--){const opt=h('option',y+'學年度第'+(s===1?'一':'二')+'學期');opt.value=y+'-'+s;select.append(opt)}
+select.value=now.year+'-'+now.semester;select.setAttribute('aria-label','免收費名單學期');
+const read=button('重新讀取',()=>{if(!dirty||confirm('重新讀取將放棄未儲存的異動，確定？'))load()}),empty=button('本學期無免收費幼兒',()=>{if(!record||busy)return;if(selected.size&&!confirm('確定將本學期免收費名單全部取消？'))return;selected.clear();dirty=true;drawSelected();drawClass()}),save=button('確認免收費名單',()=>store());
+save.className='btn btnGreen';const label=h('label','① 選擇學期');label.append(select);top.append(label,read);const classLabel=h('label','② 選擇班級');classLabel.append(classPick);selection.append(classLabel,classKids);actions.append(empty,save);
+host.replaceChildren(h('p','每學期重新選擇免收費幼兒。只須依官方名單勾選，不須上傳檔案或輸入補助原因。'),top,savedStatus,status,selection,list,actions);
+const args=()=>{const [year,semester]=select.value.split('-').map(Number);return {p_year:year,p_semester:semester}};
+function controls(){const can=!!verifiedUser&&!!record&&!busy;classPick.disabled=!can;empty.disabled=!can;select.disabled=busy;read.disabled=busy;save.disabled=!can||(!dirty&&record?.state==='confirmed')}
+function drawSelected(){list.replaceChildren();if(!record){controls();return}const saved=new Set(record.child_ids);list.append(h('h3','③ 目前免收費名單（'+selected.size+' 位）'),h('p','新增 '+[...selected].filter(id=>!saved.has(id)).length+' 位｜移除 '+[...saved].filter(id=>!selected.has(id)).length+' 位'));
+if(!selected.size)list.append(h('p','尚未選擇幼兒。若確定無免收費幼兒，可按「確認免收費名單」。'));
+for(const c of record.children.filter(c=>selected.has(c.id))){const row=h('div');row.className='feeRosterSelected';row.append(h('span',(c.class_name||'未分班')+'｜'+c.name+(c.active?'':'（已離園）')),button('移除',()=>{selected.delete(c.id);dirty=true;drawSelected();drawClass()}));list.append(row)}controls()}
+function drawClass(){classKids.replaceChildren();if(!record||!classPick.value)return;const children=record.children.filter(c=>c.active&&(c.class_name||'未分班')===classPick.value);
+const detail=h('details');detail.open=true;detail.append(h('summary',classPick.value+'｜'+children.length+' 位幼兒'));
+for(const c of children){const label=h('label'),cb=h('input');cb.type='checkbox';cb.checked=selected.has(c.id);cb.disabled=busy;cb.onchange=()=>{if(cb.checked)selected.add(c.id);else selected.delete(c.id);dirty=true;drawSelected()};label.className='feeRosterCheck';label.append(cb,h('span',c.name));detail.append(label)}classKids.append(detail)}
+function drawSaved(){savedStatus.replaceChildren();if(!record)return;const [start,end]=M.period(record.year,record.semester);savedStatus.append(h('strong',record.year+'學年度第'+(record.semester===1?'一':'二')+'學期｜'+(record.state==='none'?'尚未確認':record.state==='confirmed'?'已確認 '+record.child_ids.length+' 位':'草稿待確認')),h('p','資格期間：'+start+' ～ '+end),h('p',record.billing_enabled?'收費規則已啟用：符合資格之臨時及延長照顧自動免收費。已收款及歷史帳務不會自動更改。':'收費規則尚未啟用。'))}
+async function load(){if(!verifiedUser||busy)return;const ticket=++epoch;record=null;selected.clear();dirty=false;classKids.replaceChildren();classPick.replaceChildren();list.replaceChildren();savedStatus.replaceChildren();busy=true;controls();status.textContent='正在讀取本學期名單…';try{const x=await rpc('roster',args());if(ticket!==epoch)return;if(!Array.isArray(x.child_ids)||!Array.isArray(x.children))throw Error('無法核對名冊格式。');record=x;selected=new Set(x.child_ids);const first=h('option','請選擇班級');first.value='';classPick.append(first);for(const name of [...new Set(x.children.filter(c=>c.active).map(c=>c.class_name||'未分班'))].sort()){const opt=h('option',name);opt.value=name;classPick.append(opt)}drawSaved();drawSelected();status.textContent='選擇班級，勾選免收費幼兒。'}catch(e){if(ticket===epoch)status.textContent=e.message}finally{if(ticket===epoch){busy=false;controls()}}}
+async function store(){if(!record||busy)return;const current=record,ids=[...selected];if(!confirm('確定確認本學期免收費名單 '+ids.length+' 位？'+(record.billing_enabled?'系統將依確認名單判定尚未收款的適用托育；已收款及歷史帳務不會自動更改。':'目前尚未啟用收費規則。')))return;const ticket=++epoch;busy=true;controls();try{const v=await rpc('save',{...args(),p_expected:current.revision,p_ids:ids,p_confirm:true});if(ticket!==epoch)return;status.textContent='已儲存第 '+v.revision+' 版';busy=false;await load()}catch(e){if(ticket===epoch)status.textContent=e.message}finally{if(ticket===epoch){busy=false;controls()}}}
+classPick.onchange=drawClass;select.onchange=()=>{if(dirty&&!confirm('本次未儲存的異動將清除，確定切換學期？')){select.value=record.year+'-'+record.semester;return}void load()};
+panel.addEventListener('toggle',()=>{if(panel.open&&verifiedUser&&!record)void load()});
+async function show(userId){if(!userId)return;if(verifiedUser===userId){panel.hidden=false;link.hidden=false;return}const ticket=++epoch;try{const x=await rpc('status',{p_year:now.year,p_semester:now.semester});if(ticket!==epoch||!x.billing_enabled)return;verifiedUser=userId;panel.hidden=false;link.hidden=false;if(location.hash==='#leyeFeeExemptionPanel')panel.open=true;if(panel.open)void load()}catch(e){if(ticket===epoch){panel.hidden=link.hidden=true}}}
+function hide(){verifiedUser=null;epoch++;record=null;selected.clear();dirty=busy=false;status.textContent='請重新登入行政帳號。';classKids.replaceChildren();classPick.replaceChildren();list.replaceChildren();savedStatus.replaceChildren();panel.hidden=link.hidden=true;controls()}
+function jump(year,semester){if(!verifiedUser||busy)return;if(dirty&&!confirm('放棄未儲存的異動並切換學期？'))return;const val=String(year)+'-'+semester;if(![...select.options].some(o=>o.value===val)){const n=h('option',year+'學年度第'+(semester===1?'一':'二')+'學期');n.value=val;select.append(n)}select.value=val;panel.open=true;void load();panel.scrollIntoView({behavior:'smooth',block:'start'})}
+root.LeyeFeeExemptionUI={show,hide,jump,statusForTerm:async date=>{const t=M.termForDate(date);return {...t,...await rpc('status',{p_year:t.year,p_semester:t.semester})}}};
+supabaseClient.auth?.onAuthStateChange?.((event,session)=>{if(event==='SIGNED_OUT'||event==='SIGNED_IN'&&verifiedUser&&session?.user?.id!==verifiedUser)hide()});controls();
+})(globalThis);

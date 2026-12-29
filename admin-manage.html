@@ -1477,7 +1477,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
       開啟教職員平台
     </a>
 </div>
-</div><nav aria-label="園務設定功能分類" class="adminSectionNav" id="leyeSettingsQuickNav" hidden><h2>⚙️ 園務設定與資料管理</h2><p>寒暑假與新學期目前只可準備及儲存草稿，尚未開放正式營運；今日申請、接送和收費請使用日常行政平台。</p><div class="adminNavLinks"><a href="#schoolClosedPanel">📅 休園日</a><a id="leyeHandoverLink" href="#leyeHandoverPanel" hidden>🏫 學期轉換</a><a id="leyeVacationLink" href="#leyeVacationPanel" hidden>☀️ 寒暑假草稿</a><a href="#parent-binding">🔗 家長綁定</a><a class="primary" href="admin.html?v=20261229-journey-v1">↩ 返回日常行政</a></div></nav><style>#leyeSettingsQuickNav[hidden],#leyeSettingsQuickNav [hidden]{display:none!important}</style>
+</div><nav aria-label="園務設定功能分類" class="adminSectionNav" id="leyeSettingsQuickNav" hidden><h2>⚙️ 園務設定與資料管理</h2><p>寒暑假與新學期目前只可準備及儲存草稿，尚未開放正式營運；今日申請、接送和收費請使用日常行政平台。</p><div class="adminNavLinks"><a href="#schoolClosedPanel">📅 休園日</a><a id="leyeHandoverLink" href="#leyeHandoverPanel" hidden>🏫 學期轉換</a><a id="leyeFeeExemptionLink" href="#leyeFeeExemptionPanel" hidden>💳 免收費名單</a><a id="leyeVacationLink" href="#leyeVacationPanel" hidden>☀️ 寒暑假草稿</a><a href="#parent-binding">🔗 家長綁定</a><a class="primary" href="admin.html?v=20261229-journey-v1">↩ 返回日常行政</a></div></nav><style>#leyeSettingsQuickNav[hidden],#leyeSettingsQuickNav [hidden]{display:none!important}</style>
 <div class="summaryGrid">
 <div class="summaryCard summaryAction" onclick="openRequestView('pending')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openRequestView('pending')}" role="button" tabindex="0">
 <div class="summaryLabel">待處理申請</div>
@@ -1589,6 +1589,10 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
 #leyeHandoverMount .termActions button.btnGreen{background:#357a45;color:white}
 #leyeHandoverMount .termActions button.btnBlue{background:#216bae;color:white}
 @media(max-width:560px){#leyeHandoverPanel .termDraftCard{grid-template-columns:1fr}#leyeHandoverMount .termChecks{grid-template-columns:1fr}}@media(max-width:560px){#leyeHandoverPanel label{display:flex;width:100%;min-width:0;margin:4px 0}#leyeHandoverMount button{max-width:100%}}</style>
+<details class="panel compactHolidayPanel adminSecondaryPanel" id="leyeFeeExemptionPanel" hidden>
+<summary class="compactHolidaySummary"><span class="panelTitle">💳 課後照顧免收費名單</span></summary>
+<div class="compactHolidayBody" id="leyeFeeExemptionMount"></div>
+</details><style>#leyeFeeExemptionPanel[hidden],#leyeFeeExemptionLink[hidden]{display:none!important}#leyeFeeExemptionMount>div{margin:12px 0;padding:10px;background:#f7faf5;border-radius:9px}#leyeFeeExemptionMount input,#leyeFeeExemptionMount select{display:block;margin:8px 0;max-width:100%;font:inherit}#leyeFeeExemptionMount button{margin:4px;max-width:100%}#leyeFeeExemptionMount label{display:block;font-weight:700}#leyeFeeExemptionMount .feeRosterCheck{display:flex;align-items:center;gap:10px;padding:8px 4px}#leyeFeeExemptionMount .feeRosterCheck input{display:inline-block;margin:0;width:20px;height:20px}#leyeFeeExemptionMount .feeRosterSelected{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 0;border-bottom:1px solid #e0e8dd}</style>
 <details class="panel compactHolidayPanel adminSecondaryPanel" id="leyeVacationPanel" hidden>
 <summary class="compactHolidaySummary"><span class="panelTitle">☀️ 寒暑假托育模式</span></summary>
 <div class="compactHolidayBody">
@@ -2133,7 +2137,7 @@ const $ =
 function leyeOpenSettingsQuickTarget(hash){
  if(currentStaff?.role!=="admin"||currentStaff?.active!==true)return false;
  const id=String(hash||"").replace(/^#/,"");
- if(!["schoolClosedPanel","leyeHandoverPanel","leyeVacationPanel","parent-binding"].includes(id))return false;
+ if(!["schoolClosedPanel","leyeHandoverPanel","leyeFeeExemptionPanel","leyeVacationPanel","parent-binding"].includes(id))return false;
  const target=$(id);if(!target||target.hidden||getComputedStyle(target).display==="none")return false;
  if(target.tagName==="DETAILS")target.open=true;
  if(target.classList.contains("panelAutoCollapsed"))setPanelCollapsed(target,false,0);
@@ -2173,6 +2177,7 @@ async function validateAdmin(){
   currentStaff =
     staff;
   $("leyeVacationPanel").hidden=false; $("leyeVacationLink").hidden=false;
+  window.LeyeFeeExemptionUI?.show(currentUser.id);
   window.LeyeHandoverMount?.show(currentUser.id);
   $("leyeSettingsQuickNav").hidden=false;
 
@@ -8491,6 +8496,7 @@ function renderSemesterPickupPoints(){
 
 <script src="leye-vacation-draft-v26.js?v=20261229-direct-tasks"></script>
 <script src="leye-next-term-care-v1.js?v=20261229-next-care"></script>
-<script src="leye-handover-draft-v12.js?v=20261229-simple-term"></script>
+<script src="leye-fee-exemption-v1.js?v=20261229-fee-roster"></script>
+<script src="leye-handover-draft-v12.js?v=20261229-fee-roster"></script>
 </body>
 </html>

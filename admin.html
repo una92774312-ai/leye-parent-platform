@@ -9046,7 +9046,7 @@ async function refreshDailyCareFees(){
     const pending=approved.filter(x=>!["collected","refund_required","refunded","waived"].includes(x.fee_status));
     const refunds=items.filter(x=>x.fee_status==="refund_required");
     const sum=(arr,key)=>arr.reduce((v,x)=>v+Number(x[key]||0),0);
-    summary.textContent="應收 "+approved.length+" 筆 NT$"+sum(approved,"expected_amount")+"｜已收 "+received.length+" 筆 NT$"+sum(received,"collected_amount")+"｜待收／待核對 "+pending.length+" 筆 NT$"+sum(pending,"expected_amount")+"｜待退款 "+refunds.length+" 筆｜已退款 "+items.filter(x=>x.fee_status==="refunded").length+" 筆";
+    summary.textContent="應收 "+approved.length+" 筆 NT$"+sum(approved,"expected_amount")+"｜已收 "+received.length+" 筆 NT$"+sum(received,"collected_amount")+"｜待收／待核對 "+pending.length+" 筆 NT$"+sum(pending,"expected_amount")+"｜待退款 "+refunds.length+" 筆｜已退款 "+items.filter(x=>x.fee_status==="refunded").length+" 筆｜免收費 "+items.filter(x=>x.fee_status==="waived"&&["approved","completed"].includes(x.status)).length+" 筆";
     items.sort((a,b)=>String(a.morning_class||"").localeCompare(String(b.morning_class||""),"zh-TW")||String(a.child_name||"").localeCompare(String(b.child_name||""),"zh-TW")||String(a.type).localeCompare(String(b.type)));
     if(!items.length)list.textContent="本日沒有臨托、延托或逾時收費紀錄。";
     for(const x of items){
@@ -9056,8 +9056,8 @@ async function refreshDailyCareFees(){
       const kind=late?(x.auto_overdue?"逾時自動延托":"逾時費"):x.type==="temporary"?(x.auto_overdue?"臨托（逾時轉至18:00）":"臨托"):"延托";
       line.textContent=(x.morning_class||"未分班")+"｜"+pilotChildShortName(x.child_name)+"｜"+kind;
       const state=document.createElement("div");state.className="helper";
-      const label=x.fee_status==="collected"?"✅ 已收款 NT$"+x.collected_amount:x.fee_status==="refund_required"?"⚠️ 待退款 NT$"+x.collected_amount:x.fee_status==="refunded"?"✓ 已退款 NT$"+x.collected_amount:x.fee_status==="waived"?"已免收":eligible?(late?"⏳ 待核對 NT$":"⏳ 待收 NT$")+x.expected_amount:"申請狀態："+x.status;
-      state.textContent=label+(x.collected_at?"｜"+new Date(x.collected_at).toLocaleString("zh-TW",{timeZone:"Asia/Taipei"}):"");
+      const label=x.fee_status==="collected"?"✅ 已收款 NT$"+x.collected_amount:x.fee_status==="refund_required"?"⚠️ 待退款 NT$"+x.collected_amount:x.fee_status==="refunded"?"✓ 已退款 NT$"+x.collected_amount:x.fee_status==="waived"?"💚 免收費（不須登記收款）":eligible?(late?"⏳ 待核對 NT$":"⏳ 待收 NT$")+x.expected_amount:"申請狀態："+x.status;
+      state.textContent=label+(late&&x.care_exempt&&x.expected_amount>0?"｜臨托／延托免收，逾時費仍適用":"")+(x.collected_at?"｜"+new Date(x.collected_at).toLocaleString("zh-TW",{timeZone:"Asia/Taipei"}):"");
       el.append(line);
       if(late){const detail=document.createElement("div");detail.className="helper";detail.textContent="原訂 "+lateTime(x.scheduled_pickup_time)+"｜實際 "+lateActualTime(x.actual_pickup_at);el.append(detail);}
       el.append(state);

@@ -2526,6 +2526,7 @@ function rosterChildHtml(
     );
   }
 
+  if(!isLeave&&((mode==="temporary"||mode==="extended")&&child?.fee_status==="waived"||mode==="regular"&&child?.care_exempt===true))badges.push(rosterBadgeHtml("免收費","paid"));
   if(!isLeave &&
     (mode==="temporary" || mode==="extended")
     && child?.fee_status==="collected"
@@ -3216,6 +3217,7 @@ function appendCareFeeControls(
   card,
   item
 ){
+  if(item?.fee_status==="waived"){const box=document.createElement("div");box.className="feeCollectBox collected";box.textContent="💚 免收費｜免登記收款";card.appendChild(box);return;}
   const amount=
     Number(item?.fee_amount||0);
 
@@ -4153,6 +4155,7 @@ function historyCardHtml(item){
         </div>
       `;
     }
+    else if(item?.fee_status==="waived"){feeHtml=`<div class="feeCollectBox collected">💚 免收費｜免登記收款</div>`;}
     else if(item?.care_debt||item?.debt_check_failed){feeHtml=`<div class="feeCollectBox warning">${item.care_debt?"未收費｜待行政補繳":"欠費狀態查詢失敗，請重新整理"}</div>`;}
     else if(item?.fee_status==="refunded"){feeHtml=`<div class="feeCollectBox collected">✓ 已退款｜不再收費</div>`;}
     else if(item?.fee_status==="refund_required"){

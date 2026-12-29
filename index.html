@@ -2389,7 +2389,7 @@ html[lang="en"] .todayPickupTimeSub{white-space:normal}
     適用原訂17:00接回的固定課後幼兒，以及已核准臨托至17:00的幼兒，臨時延長至18:00。
   </div>
 
-  <div class="notice noticeBlue compactCareInfo">當天17:05前可申請，符合資格即自動核准；16:30起申請由行政老師判斷是否記點。固定課後延托35元；原臨托延長後總額100元，已收50元只補50元。</div>
+  <div class="notice noticeBlue compactCareInfo">當天17:05前可申請，符合資格即自動核准；16:30起申請由行政老師判斷是否記點。固定課後延托35元；原臨托延長後總額100元，已收50元只補50元。符合本學期免收費資格者，以系統顯示免收費為準。</div>
 
   <div class="group">
 
@@ -2497,7 +2497,7 @@ html[lang="en"] .todayPickupTimeSub{white-space:normal}
     孩子原本沒有固定課後照顧，家長臨時有托育需求時，可在這裡提出申請。
   </div>
 
-  <div class="notice noticeBlue compactCareInfo">🌷 送出後由本園審核；<b>送出不代表核准</b>，結果會透過 LINE 通知。</div>
+  <div class="notice noticeBlue compactCareInfo">🌷 送出後由本園審核；<b>送出不代表核准</b>，結果會透過 LINE 通知。免收費幼兒的照顧費由系統判定。</div>
 
   <div class="group">
 
@@ -4164,7 +4164,7 @@ async function cancelCareRequest(requestId){
 function canCancelLeYeCare(row){
  if(!["extended","temporary"].includes(row.request_type))return false;
  if(!["submitted","pending","approved","waitlist"].includes(row.status))return false;
- if(!["none","collected","voided","refund_required","refunded"].includes(row.fee_status||"none"))return false;
+ if(!["none","collected","voided","refund_required","refunded","waived"].includes(row.fee_status||"none"))return false;
  const ymd=today();if(row.request_date<ymd)return false;
  if(row.request_date>ymd)return true;
  const current=new Date().toLocaleTimeString("sv-SE",{timeZone:"Asia/Taipei",hour12:false}).slice(0,5);
@@ -4184,7 +4184,7 @@ async function cancelLeaveRequest(requestId){
  if(!data?.ok){alert("取消未完成。");return;}
  await loadMyRequests();alert("已取消該日請假。");
 }
-function renderRequestCard(row){const status=requestStatusInfo(row.status),className=requestAftercareName(row.assigned_aftercare_class_code),reason=row.reason?String(row.reason).trim():"",adminNote=row.admin_note?String(row.admin_note).trim():"";const classHtml=(row.status==="approved"&&className)?`<div class="requestClassBox">🏫 今日課後班：${escapeHtml(className)}</div>`:"";const noteHtml=adminNote?`<div class="requestNote">🌼 <b>本園備註</b><br><span data-parent-i18n-raw>${escapeHtml(adminNote)}</span></div>`:"";const cancelInfo=row.status==="cancelled"&&row.cancelled_at?`<div class="requestNote">↩️ 取消時間：${escapeHtml(new Date(row.cancelled_at).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour12:false}))}${row.cancel_reason?`<br>取消原因：${escapeHtml(({pickup_change:"接送時間已調整",leave:"請假",other:"其他"})[row.cancel_reason]||row.cancel_reason)}`:""}${row.cancel_note?`<br>補充：<span data-parent-i18n-raw>${escapeHtml(row.cancel_note)}</span>`:""}</div>`:"";const proxyHtml=row.staff_proxy_by?`<div class="requestNote">👩‍🏫 此筆由本園老師協助登記，托育仍須依本園審核流程安排。</div>`:"";return `<div class="requestCard"><div class="requestCardTop"><div class="requestType">${requestTypeLabel(row.request_type)}</div><div class="requestStatus ${status.className}">${status.icon} ${escapeHtml(status.text)}</div></div><div class="requestCardBody"><div class="requestChild">👶 ${escapeHtml(requestChildName(row.child_id))}</div><div class="requestMetaGrid"><div class="requestMeta"><div class="requestLabel">📅 日期</div><div class="requestValue">${escapeHtml(requestDateText(row.request_date))}</div></div><div class="requestMeta"><div class="requestLabel">⏰ 時段</div><div class="requestValue">${escapeHtml(requestTimeText(row))}</div></div>${reason?`<div class="requestMeta requestMetaFull"><div class="requestLabel">📝 申請內容</div><div class="requestValue"><span data-parent-i18n-raw>${escapeHtml(reason)}</span></div></div>`:""}</div>${classHtml}${noteHtml}${proxyHtml}${cancelInfo}</div>${row.request_type==="leave"&&["submitted","pending","approved"].includes(row.status)&&row.request_date>=leaveCancellationCutoff()?`<button class="btn btnGray" type="button" onclick="cancelLeaveRequest(\'${row.id}\')">↩ 取消此日請假</button>`:""}${canCancelLeYeCare(row)?`<button class="btn btnGray" type="button" onclick="cancelCareRequest('${row.id}')">↩ 取消延托／臨托（需在截止時間前）</button>`:""}${row.created_at?`<div class="requestFoot">送出時間：${escapeHtml(requestCreatedText(row.created_at))}</div>`:""}</div>`;}
+function renderRequestCard(row){const status=requestStatusInfo(row.status),className=requestAftercareName(row.assigned_aftercare_class_code),reason=row.reason?String(row.reason).trim():"",adminNote=row.admin_note?String(row.admin_note).trim():"";const classHtml=(row.status==="approved"&&className)?`<div class="requestClassBox">🏫 今日課後班：${escapeHtml(className)}</div>`:"";const noteHtml=adminNote?`<div class="requestNote">🌼 <b>本園備註</b><br><span data-parent-i18n-raw>${escapeHtml(adminNote)}</span></div>`:"";const cancelInfo=row.status==="cancelled"&&row.cancelled_at?`<div class="requestNote">↩️ 取消時間：${escapeHtml(new Date(row.cancelled_at).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour12:false}))}${row.cancel_reason?`<br>取消原因：${escapeHtml(({pickup_change:"接送時間已調整",leave:"請假",other:"其他"})[row.cancel_reason]||row.cancel_reason)}`:""}${row.cancel_note?`<br>補充：<span data-parent-i18n-raw>${escapeHtml(row.cancel_note)}</span>`:""}</div>`:"";const proxyHtml=row.staff_proxy_by?`<div class="requestNote">👩‍🏫 此筆由本園老師協助登記，托育仍須依本園審核流程安排。</div>`:"";return `<div class="requestCard"><div class="requestCardTop"><div class="requestType">${requestTypeLabel(row.request_type)}</div><div class="requestStatus ${status.className}">${status.icon} ${escapeHtml(status.text)}</div></div><div class="requestCardBody"><div class="requestChild">👶 ${escapeHtml(requestChildName(row.child_id))}</div><div class="requestMetaGrid"><div class="requestMeta"><div class="requestLabel">📅 日期</div><div class="requestValue">${escapeHtml(requestDateText(row.request_date))}</div></div><div class="requestMeta"><div class="requestLabel">⏰ 時段</div><div class="requestValue">${escapeHtml(requestTimeText(row))}</div></div>${reason?`<div class="requestMeta requestMetaFull"><div class="requestLabel">📝 申請內容</div><div class="requestValue"><span data-parent-i18n-raw>${escapeHtml(reason)}</span></div></div>`:""}</div>${classHtml}${row.fee_status==="waived"?`<div class="requestNote">💚 免收費｜本筆照顧費 NT$0（逾時費另依本園規定）</div>`:""}${noteHtml}${proxyHtml}${cancelInfo}</div>${row.request_type==="leave"&&["submitted","pending","approved"].includes(row.status)&&row.request_date>=leaveCancellationCutoff()?`<button class="btn btnGray" type="button" onclick="cancelLeaveRequest(\'${row.id}\')">↩ 取消此日請假</button>`:""}${canCancelLeYeCare(row)?`<button class="btn btnGray" type="button" onclick="cancelCareRequest('${row.id}')">↩ 取消延托／臨托（需在截止時間前）</button>`:""}${row.created_at?`<div class="requestFoot">送出時間：${escapeHtml(requestCreatedText(row.created_at))}</div>`:""}</div>`;}
 async function loadMyRequests(){
 
   const box =
@@ -6040,6 +6040,7 @@ async function submitExtended(){
 
     }
 
+    const feeQuoteText=await leyeCareFeeQuoteText(list,[date],"extended","18:00");
     if(
       !confirm(
 
@@ -6047,7 +6048,8 @@ async function submitExtended(){
 
 幼兒：${childrenText(list)}
 日期：${date}
-時段：17:00 → 18:00`
+時段：17:00 → 18:00
+${feeQuoteText}`
 
       )
     ){
@@ -6207,6 +6209,15 @@ async function submitExtended(){
 }
 
 
+async function leyeCareFeeQuoteText(list,dates,type,endTime){
+ try{
+   const {data,error}=await supabaseClient.rpc('guardian_fee_quote_v1',{p_child_ids:list.map(c=>c.id),p_dates:dates,p_type:type,p_end:endTime});
+   if(error||!Array.isArray(data)||data.length!==list.length*dates.length||data.some(r=>typeof r.exempt!=='boolean'||!Number.isFinite(Number(r.amount_due))))throw Error("quote");
+   const fees=data.reduce((sum,r)=>sum+Number(r.amount_due),0),free=data.filter(r=>r.exempt);
+   const split=free.length?"\n免收費 "+free.length+" 筆："+free.map(r=>r.date+" "+requestChildName(r.child_id)).join("、"):"";
+   return "預估應收費：NT$ "+fees+split+"（以實際核准及本園收費紀錄為準，逾時費另依規定）";
+ }catch(e){return "照顧費暫時無法核對，請以本園確認的申請／費用紀錄為準。";}
+}
 async function submitTemporary(){
   if(temporarySubmitting)return;
   if(parentExperienceMode()){alert('目前是家長平台體驗期間，12/1 起才開放正式送出。現在填寫不會送達老師；如有實際需求請先依原方式通知本園。');return;}
@@ -6219,12 +6230,12 @@ async function submitTemporary(){
   const reason=$('temporaryReason').value.trim();
   if(!reason){alert('請填寫臨時托育申請原因。');return;}
   if(reason.length>200){alert('申請原因最多200字。');return;}
-  const total=dates.length*list.length*(endTime==='18:00'?100:50);
-  if(!confirm(`確認送出臨時托育申請？\n\n幼兒：${childrenText(list)}\n日期：${dates.join('、')}\n時段：16:00－${endTime}\n預估費用：NT$ ${total}（依實際核准日期計費）\n原因：${reason}\n每日獨立審核，送出不代表核准。\n當日臨托線上申請須於15:00前送出。`))return;
   const btn=$('temporarySubmitBtn');
-  temporarySubmitting=true;
-  btn.disabled=true;btn.textContent='送出中...';
+  temporarySubmitting=true;btn.disabled=true;btn.textContent='核對費用中...';
   try{
+    const feeQuoteText=await leyeCareFeeQuoteText(list,dates,'temporary',endTime);
+    if(!confirm(`確認送出臨時托育申請？\n\n幼兒：${childrenText(list)}\n日期：${dates.join('、')}\n時段：16:00－${endTime}\n${feeQuoteText}\n原因：${reason}\n每日獨立審核，送出不代表核准。\n當日臨托線上申請須於15:00前送出。`))return;
+    btn.textContent='送出中...';
     const {data,error}=await supabaseClient.rpc('guardian_submit_temporary_batch',{
       p_child_ids:list.map(c=>c.id),p_dates:dates,p_end_time:endTime,p_reason:reason
     });
