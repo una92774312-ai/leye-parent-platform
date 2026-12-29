@@ -1568,8 +1568,27 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
 </details>
 <details class="panel compactHolidayPanel adminSecondaryPanel" id="leyeHandoverPanel" hidden>
 <summary class="compactHolidaySummary"><span class="panelTitle">🏫 學期轉換（草稿）</span></summary>
-<div class="compactHolidayBody"><p class="helper">選擇新學期日期 → 新增或開啟草稿 → 核對異動 → 儲存草稿。無需異動可安排切換日期；涉及名冊異動仍為草稿。</p><div class="handoverFields"><label>官方行事曆<select id="leyeHandoverOfficialTerm"><option value="">選擇學期（手動輸入也可以）</option><option value="115-1">115學年度上學期</option><option value="115-2">115學年度下學期</option></select></label><button id="leyeHandoverApplyOfficial" type="button" class="btn btnBlue">帶入學期日期</button><button id="leyeHandoverCalendarRefresh" type="button" class="btn btnGray">更新官方行事曆</button></div><p class="helper" id="leyeHandoverOfficialInfo" role="status">日期取自<a href="https://www.tc.edu.tw/cms-file/6a4c8e1bdf3fbe262c0b1c14.pdf" target="_blank" rel="noopener noreferrer">臺中市教育局115學年度國小行事簡曆</a>（115年6月15日函）。未公告年度或園所調整可手動輸入；不會改動寒暑假實際托育日。</p><div class="handoverFields"><label>新學期開始日<input id="leyeHandoverStart" type="date"></label><label>新學期結束日<input id="leyeHandoverEnd" type="date"></label><button id="leyeHandoverLoad" type="button" class="btn btnBlue">讀取現有名冊</button></div><p id="leyeHandoverStatus" role="status">尚未載入。</p><div id="leyeHandoverMount"></div></div>
-</details><style>#leyeHandoverPanel[hidden],#leyeHandoverLink[hidden],#leyeHandoverPanel [hidden]{display:none!important}#leyeHandoverPanel .handoverFields,#leyeHandoverMount section>div{display:flex;gap:8px;flex-wrap:wrap}#leyeHandoverPanel label{display:inline-flex;flex-direction:column;gap:5px;min-width:125px;margin:5px;max-width:100%;font-weight:600}#leyeHandoverPanel input,#leyeHandoverPanel select,#leyeHandoverPanel textarea,#leyeHandoverPanel button{font:inherit;padding:8px;max-width:100%;min-height:42px;box-sizing:border-box}#leyeHandoverMount section{border:1px solid #dfe7e9;border-radius:10px;padding:10px;margin:10px 0}#leyeHandoverMount button{margin:4px}#leyeHandoverMount{overflow:auto}@media(max-width:560px){#leyeHandoverPanel label{display:flex;width:100%;min-width:0;margin:4px 0}#leyeHandoverMount button{max-width:100%}}</style>
+<div class="compactHolidayBody"><div class="termIntro"><strong>新學期準備</strong><p>先開啟已儲存的學期，再處理課後重新編班與其他異動。現在的名冊不會因此改變。</p></div><section class="termSaved"><div class="termSavedHead"><h3>已儲存的學期</h3><button id="leyeHandoverSavedRefresh" type="button" class="btn btnGray">重新讀取</button></div><div id="leyeHandoverSaved" role="status">展開後讀取草稿。</div></section><details class="termNewSettings" id="leyeHandoverNewSettings"><summary>＋ 新增其他學期／調整日期</summary><div class="handoverFields"><label>官方行事曆<select id="leyeHandoverOfficialTerm"><option value="">選擇學期（手動輸入也可以）</option><option value="115-1">115學年度上學期</option><option value="115-2">115學年度下學期</option></select></label><button id="leyeHandoverStartOfficial" type="button" class="btn btnBlue">開始準備所選學期</button><button id="leyeHandoverApplyOfficial" type="button" class="btn btnGray">帶入學期日期</button><button id="leyeHandoverCalendarRefresh" type="button" class="btn btnGray">更新官方行事曆</button></div><p class="helper" id="leyeHandoverOfficialInfo" role="status">日期取自<a href="https://www.tc.edu.tw/cms-file/6a4c8e1bdf3fbe262c0b1c14.pdf" target="_blank" rel="noopener noreferrer">臺中市教育局115學年度國小行事簡曆</a>（115年6月15日函）。未公告年度或園所調整可手動輸入；不會改動寒暑假實際托育日。</p><div class="handoverFields"><label>新學期開始日<input id="leyeHandoverStart" type="date"></label><label>新學期結束日<input id="leyeHandoverEnd" type="date"></label><button id="leyeHandoverLoad" type="button" class="btn btnBlue">讀取現有名冊</button></div></details><p id="leyeHandoverStatus" role="status">尚未載入。</p><div id="leyeHandoverMount"></div></div>
+</details><style>#leyeHandoverPanel[hidden],#leyeHandoverLink[hidden],#leyeHandoverPanel [hidden]{display:none!important}#leyeHandoverPanel .handoverFields,#leyeHandoverMount section>div{display:flex;gap:8px;flex-wrap:wrap}#leyeHandoverPanel label{display:inline-flex;flex-direction:column;gap:5px;min-width:125px;margin:5px;max-width:100%;font-weight:600}#leyeHandoverPanel input,#leyeHandoverPanel select,#leyeHandoverPanel textarea,#leyeHandoverPanel button{font:inherit;padding:8px;max-width:100%;min-height:42px;box-sizing:border-box}#leyeHandoverMount section{border:1px solid #dfe7e9;border-radius:10px;padding:10px;margin:10px 0}#leyeHandoverMount button{margin:4px}#leyeHandoverMount{overflow:auto}
+#leyeHandoverPanel .termIntro{background:#f4f7ee;border-radius:14px;padding:16px;margin-bottom:12px;color:#365640}
+#leyeHandoverPanel .termIntro p{margin:6px 0 0}
+#leyeHandoverPanel .termSaved{padding:14px 0}
+#leyeHandoverPanel .termSavedHead{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#leyeHandoverPanel .termDraftCard{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:14px;margin:8px 0;background:#fffaf1;border:1px solid #eadfcb;border-radius:12px}
+#leyeHandoverPanel .termDraftCard p{margin:4px 0;color:#6b6256;font-size:.9em}
+#leyeHandoverPanel .termDraftCard strong{color:#365640;font-size:1.05rem}
+#leyeHandoverPanel .termNewSettings,#leyeHandoverMount .termAdvanced{border:1px solid #dfe7e9;border-radius:12px;padding:12px;margin:10px 0}
+#leyeHandoverMount .termStep{background:#f8faf6;border:1px solid #dce6d8;border-radius:13px;padding:12px;margin:12px 0}
+#leyeHandoverMount .termChecks{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px}
+#leyeHandoverMount .termChecks label{flex-direction:row;align-items:center;min-width:0;width:auto;margin:0;padding:10px;border:1px solid #dce6d8;border-radius:10px;background:white;font-weight:500;cursor:pointer}
+#leyeHandoverMount input[type=checkbox]{width:19px;height:19px;min-height:0;min-width:19px;padding:0;margin:0 4px;accent-color:#478459;flex-shrink:0}
+#leyeHandoverMount .termChecks p{grid-column:1/-1;margin:3px}
+#leyeHandoverMount .termActions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#leyeHandoverMount .termActions button{border:1px solid #d0dccf;border-radius:10px;background:#fff;color:#254a34;cursor:pointer;padding:9px 13px}
+#leyeHandoverMount .termActions button:disabled{opacity:.55;cursor:not-allowed}
+#leyeHandoverMount .termActions button.btnGreen{background:#357a45;color:white}
+#leyeHandoverMount .termActions button.btnBlue{background:#216bae;color:white}
+@media(max-width:560px){#leyeHandoverPanel .termDraftCard{grid-template-columns:1fr}#leyeHandoverMount .termChecks{grid-template-columns:1fr}}@media(max-width:560px){#leyeHandoverPanel label{display:flex;width:100%;min-width:0;margin:4px 0}#leyeHandoverMount button{max-width:100%}}</style>
 <details class="panel compactHolidayPanel adminSecondaryPanel" id="leyeVacationPanel" hidden>
 <summary class="compactHolidaySummary"><span class="panelTitle">☀️ 寒暑假托育模式</span></summary>
 <div class="compactHolidayBody">
@@ -2154,7 +2173,7 @@ async function validateAdmin(){
   currentStaff =
     staff;
   $("leyeVacationPanel").hidden=false; $("leyeVacationLink").hidden=false;
-  window.LeyeHandoverMount?.show();
+  window.LeyeHandoverMount?.show(currentUser.id);
   $("leyeSettingsQuickNav").hidden=false;
 
 
@@ -8472,6 +8491,6 @@ function renderSemesterPickupPoints(){
 
 <script src="leye-vacation-draft-v26.js?v=20261229-third-flow-vision-v1"></script>
 <script src="leye-next-term-care-v1.js?v=20261229-next-care"></script>
-<script src="leye-handover-draft-v12.js?v=20261229-next-care"></script>
+<script src="leye-handover-draft-v12.js?v=20261229-simple-term"></script>
 </body>
 </html>

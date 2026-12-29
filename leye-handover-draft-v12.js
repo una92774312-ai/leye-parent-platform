@@ -401,24 +401,24 @@ const messages={INVALID_PERSON:'請選擇或填寫幼兒／教師姓名',INVALID
 // Embed a compact transition step and grade-preview panel in the existing draft editor.
 function mountTransitionPanel(container,{C,refs,referencePeriod,field,h,b,err,stat,show}){
  const T=root.LeyeTermTransition,state=C.state(),bundle=state.record.bundle,t=bundle.transition;
- const title=h('h3','2. 選擇轉換方式'),wrap=h('section');wrap.append(title,h('p','本園每學期課後重新編班，請選擇需要異動並核對課後名單、課後班級。換新學年另須確認畢業、新生與教師。以下都是草稿。'));
+ const title=h('h3','2. 選擇轉換方式'),wrap=h('section');wrap.className='termStep';wrap.append(title,h('p','課後每學期重新編班；其他項目有變更才勾選。跨學年須另確認畢業、新生與教師。'));
  container.append(wrap);const line=h('div');wrap.append(line);
  const mode=field(line,'轉換方式','select',[['','請選擇'],['semester','上學期換下學期'],['school_year','下學期換新學年']],t?.mode||(referencePeriod?.title==='115學年度第二學期'?'semester':''));
  const source=field(line,'上個學期最後上課日','date',[],t?.sourceEnd||(mode.value==='semester'?'2027-01-20':''));
  const prior=field(line,'選擇上個學期','select',[['','手動調整'],['2027-01-20','115上學期（1/20）'],['2027-06-30','115下學期（6/30）']],source.value);
  prior.onchange=()=>{if(prior.value)source.value=prior.value};
  const choice=field(line,'有沒有名冊或班級異動？','select',[['','請選擇'],['none','無需異動'],['change','需要異動']],t?.decision||(mode.value?'change':''));
- const checks=h('div');wrap.append(checks);
+ const checks=h('div');checks.className='termChecks';wrap.append(checks);
  function drawChecks(){
   checks.replaceChildren();choice.disabled=mode.value==='school_year';if(choice.disabled)choice.value='change';
   if(!mode.value||choice.value!=='change'){updateTransitionButton();return;}
   checks.append(h('p',mode.value==='school_year'?'跨學年：必要項目均須核對，僅處理有差異的內容。':'勾選本期需要調整的項目。'));
-  for(const [key,name] of Object.entries(T.CATEGORIES)){const lab=h('label',name),input=h('input');input.type='checkbox';input.dataset.transitionKey=key;input.checked=mode.value==='school_year'||!!t?.items?.[key]||(['careRoster','careClasses'].includes(key)&&(!t||t.decision==='none'));input.disabled=mode.value==='school_year';lab.append(input);checks.append(lab);input.onchange=updateTransitionButton}updateTransitionButton()
+  for(const [key,name] of Object.entries(T.CATEGORIES)){const lab=h('label'),input=h('input');input.type='checkbox';input.setAttribute('aria-label',name);input.dataset.transitionKey=key;input.checked=mode.value==='school_year'||!!t?.items?.[key]||(['careRoster','careClasses'].includes(key)&&(!t||t.decision==='none'));input.disabled=mode.value==='school_year';lab.append(input,h('span',name));checks.append(lab);input.onchange=updateTransitionButton}updateTransitionButton()
  }
  let transitionButton=null;function updateTransitionButton(){if(transitionButton)transitionButton.disabled=!mode.value||!choice.value||!source.value||!root.LeyeHandoverDraftWorkspace.validPeriod(source.value,source.value)||source.value>=bundle.term.start||(choice.value==='change'&&!checks.querySelector('[data-transition-key]:checked'));}
  mode.onchange=()=>{if(!t&&mode.value==='school_year'&&bundle.term.start>'2027-06-30'&&bundle.term.start<'2027-10-01'){source.value='2027-06-30';prior.value='2027-06-30'}drawChecks()};source.oninput=updateTransitionButton;prior.onchange=()=>{if(prior.value)source.value=prior.value;updateTransitionButton()};choice.onchange=drawChecks;drawChecks();
- transitionButton=b('確認轉換方式',()=>{try{C.configureTransition(mode.value,choice.value,source.value,[...checks.querySelectorAll('[data-transition-key]:checked')].map(x=>x.dataset.transitionKey));show();stat.textContent='轉換方式已記錄，請再儲存草稿。'}catch(e){err(e)}});wrap.append(transitionButton);updateTransitionButton();
- if(!t){wrap.append(h('p','請先確認轉換方式，再處理名冊異動。'));return}
+ transitionButton=b('確認轉換方式',()=>{try{C.configureTransition(mode.value,choice.value,source.value,[...checks.querySelectorAll('[data-transition-key]:checked')].map(x=>x.dataset.transitionKey));show();stat.textContent='轉換方式已記錄，請再儲存草稿。'}catch(e){err(e)}});transitionButton.className='btn btnBlue';wrap.append(transitionButton);updateTransitionButton();
+ if(!t){wrap.append(h('p','請先確認轉換方式，再處理名冊異動。'));return}if(t.decision==='none'&&t.mode==='semester'){const reclass=b('開始下學期課後重新編班',()=>{try{C.configureTransition(t.mode,'change',t.sourceEnd,['careRoster','careClasses']);show();stat.textContent='已改為課後重新編班草稿，請核對班級與名冊後儲存。'}catch(e){err(e)}});reclass.className='btn btnBlue';wrap.append(h('p','目前草稿仍設為無需異動。依本園每學期重新編班的作法，請從下方開始。'),reclass);}
  const statuses=h('details');statuses.append(h('summary','逐項確認異動（行政核對）'));
  if(!Object.keys(t.items).length)statuses.append(h('p','已選無需名冊異動；系統仍須核對日期、班表、正確通知及一般營運來源。'));
  for(const [k,value] of Object.entries(t.items)){let row=h('div');row.append(h('span',T.CATEGORIES[k]+'：'+(value==='reviewed'?'行政已確認':'待確認')),b(value==='reviewed'?'改回待確認':'確認無誤',()=>{try{C.reviewTransition(k,value==='reviewed'?'pending':'reviewed');show()}catch(e){stat.textContent=(globalThis.leyeUiMessage?.(e)||'操作未完成，請重新核對。')}}));statuses.append(row)}
@@ -455,7 +455,7 @@ function mount(container,{api,refs,registrySource,practice=false,referencePeriod
  const b=(txt,fn)=>{const e=h('button',txt);e.type='button';e.onclick=fn;return e};
  const stat=h('p',practice?'虛構資料練習，不會寫入正式平台':'可安排無需異動的下學期；涉及名冊異動仍只儲存草稿。');stat.setAttribute('role','status');
  const list=h('select'),editor=h('section'),meta=h('div'),summary=h('div'),report=h('div'),registryHost=h('div'),scheduleHost=h('section');scheduleHost.hidden=true;list.setAttribute('aria-label','已儲存的學期草稿');
- const top=h('section'),readLoad=h('div'),saving=h('section'),extra=h('details'),advancedEditor=h('details');extra.append(h('summary','其他操作（放棄／取消草稿）'));advancedEditor.append(h('summary','進階：手動名冊異動（舊草稿）'));const setupHint=h('p','請設定學期名稱與日期。');const noPublish=h('p','只儲存行政草稿，不影響現在的班級、權限與接送通知。');noPublish.className='helper';container.replaceChildren(h('h2','學期轉換（行政草稿）'),stat,top,meta,editor,advancedEditor,registryHost,summary,saving,scheduleHost,report,extra);top.append(h('h3','1. 新增或開啟草稿'),setupHint);saving.append(h('h3','儲存與檢查'),noPublish);
+ const top=h('details'),readLoad=h('div'),saving=h('section'),extra=h('details'),advancedEditor=h('details');extra.className='termAdvanced';extra.append(h('summary','其他操作（放棄／取消草稿）'));advancedEditor.append(h('summary','進階：手動名冊異動（舊草稿）'));const setupHint=h('p','請設定學期名稱與日期。');const noPublish=h('p','只儲存行政草稿，不影響現在的班級、權限與接送通知。');noPublish.className='helper';container.replaceChildren(h('h2','學期轉換（行政草稿）'),stat,top,meta,editor,advancedEditor,registryHost,summary,saving,scheduleHost,report,extra);top.className='termAdvanced';top.open=true;top.append(h('summary','學期資料與其他草稿操作'),h('h3','1. 新增或開啟草稿'),setupHint);saving.append(h('h3','儲存與檢查'),noPublish);
  function field(parent,label,type='text',options=[],value=''){let l=h('label',label),e=h(type==='select'?'select':'input');if(type!=='select')e.type=type;else for(const [v,t] of options){let o=h('option',t);o.value=v;e.append(o)}e.setAttribute('aria-label',label);e.value=value??'';l.append(e);parent.append(l);return e}
  const title=field(top,'學期名稱','text',[],referencePeriod?.title??''),start=field(top,'新學期開始日','date'),end=field(top,'新學期結束日','date');
  if(referencePeriod){start.value=referencePeriod.start;end.value=referencePeriod.end;start.disabled=true;end.disabled=true;start.parentElement.hidden=true;end.parentElement.hidden=true;top.append(h('p','新學期：'+referencePeriod.start+' ～ '+referencePeriod.end));}
@@ -526,8 +526,8 @@ function mount(container,{api,refs,registrySource,practice=false,referencePeriod
  function show(){
   const state=C.state(),r=state.record;nextCareEpoch++;renderSchedule();
   meta.replaceChildren();editor.replaceChildren();summary.replaceChildren();registryHost.replaceChildren();report.replaceChildren();advancedEditor.replaceChildren(h('summary','進階：手動名冊異動（舊草稿）'));advancedEditor.hidden=true;updateControls();
-  if(!r)return;title.value=r.bundle.term.title;start.value=r.bundle.term.start;end.value=r.bundle.term.end;
-  meta.append(h('p','第 '+r.revision+' 版｜'+(r.status==='cancelled'?'已取消':state.dirty?'有未儲存異動':'已儲存')+'｜名冊批次異動尚未開放'));
+  top.open=!r; saving.hidden=!r; if(!r)return;title.value=r.bundle.term.title;start.value=r.bundle.term.start;end.value=r.bundle.term.end;
+  meta.append(h('h2',r.bundle.term.title),h('p',r.bundle.term.start+' ～ '+r.bundle.term.end),h('p','第 '+r.revision+' 版｜'+(r.status==='cancelled'?'已取消':state.dirty?'有未儲存異動':'已儲存')+'｜名冊批次異動尚未開放'));
   if(r.status!=='draft')return;
   mountTransitionPanel(editor,{C,refs,referencePeriod,field,h,b,err,stat,show});
   if(r.bundle.transition?.decision==='none'){if(state.review){report.append(h('h3',state.review.sourceChanged?'營運來源已變動，需重新核對':'來源指紋未變，仍不可正式生效'),h('p','待核對項目：'+state.review.unknowns.length))}return;}
@@ -535,7 +535,7 @@ function mount(container,{api,refs,registrySource,practice=false,referencePeriod
   const showChildren=!chosen||chosen.has('children')||chosen.has('careRoster'),showSchools=!chosen||chosen.has('children'),showTeachers=!chosen||chosen.has('teachers');
   if(chosen?.has('careRoster'))mountNextCare(formHost,r);
   const section=h('div'),typeOptions=[...(showChildren?[['children','在園幼兒（留班／轉班／轉出）']]:[]),...(showTeachers?[['staff','在職教師（調班／離職）']]:[]),...(showSchools?[['newChildren','新生']]:[]),...(showTeachers?[['newStaff','新進教師']]:[])];
-  if(typeOptions.length)formHost.append(h('h3','幼生與教師異動'),section);
+  if(typeOptions.length){const individual=h('details');individual.className='termAdvanced';individual.append(h('summary','個別幼生／教師異動'),section);formHost.append(individual);}
   const type=field(section,'異動項目','select',typeOptions,typeOptions[0]?.[0]||''),form=h('div');section.append(form);
   function draw(){
    form.replaceChildren();const k=type.value,existing=k==='children'||k==='staff',kid=k==='children'||k==='newChildren',term=C.state().record.bundle.term;
@@ -564,13 +564,13 @@ function mount(container,{api,refs,registrySource,practice=false,referencePeriod
   const template=b('下載幼生名冊範本',()=>{if(typeof XLSX==='undefined'){stat.textContent='Excel 元件尚未載入';return}const book=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet([['幼兒姓名','校內識別碼','異動','一般班級','座號','課後班級','接回時間']]);XLSX.utils.book_append_sheet(book,ws,'幼兒名冊');XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet([['填寫說明'],[transition?'異動：留班、轉班、升班、轉出、新生、轉入。畢業請在大班畢業區確認。':'異動：留班、轉班、升班、畢業、轉出、新生、轉入。'],['請依校內識別碼比對既有名冊；未列出幼兒不會被停用。'],['接回時間：16:00（無課後）、17:00 或18:00。']]),'填寫說明');XLSX.writeFile(book,'新學期幼兒名冊範本.xlsx')});
   const importLabel=h('label','選擇幼生名冊檔案');importLabel.append(file);rosterImport.append(template,importLabel,importOut,apply);if(showSchools)formHost.append(rosterImport);
 
-  function renderSummary(){summary.replaceChildren(h('h3','本次名冊異動'));
+  function renderSummary(){const detail=h('details');detail.className='termAdvanced';const term=C.state().record.bundle.term,n=Object.keys(term.children).length+Object.keys(term.staff).length+term.newChildren.length+term.newStaff.length;detail.append(h('summary','本次名冊異動（'+n+' 筆）'));summary.replaceChildren(detail);
    for(const k of ['children','staff','newChildren','newStaff']){const t=C.state().record.bundle.term;
-    const rows=Array.isArray(t[k])?t[k].map(x=>[x.draftId,x]):Object.entries(t[k]);for(const [id,x] of rows){const ref=(refs[k]||[]).find(z=>z.id===id);summary.append(h('p',(ref?.name||ref?.display_name||x.name||x.display_name||'名冊資料待核對')+'｜'+(k==='newChildren'?'新生':k==='newStaff'?'新進教師':k==='staff'?({keep:'留任',edit:'調職／調班',leave:'離職'})[x.action]||'待核對':({keep:!showSchools?'更新課後':'留班',transfer:'轉班',graduate:'畢業草稿',exit:'轉出'})[x.action]||'待核對')),b('移除異動',()=>{C.remove(k,id);show()}))}}
+    const rows=Array.isArray(t[k])?t[k].map(x=>[x.draftId,x]):Object.entries(t[k]);for(const [id,x] of rows){const ref=(refs[k]||[]).find(z=>z.id===id);detail.append(h('p',(ref?.name||ref?.display_name||x.name||x.display_name||'名冊資料待核對')+'｜'+(k==='newChildren'?'新生':k==='newStaff'?'新進教師':k==='staff'?({keep:'留任',edit:'調職／調班',leave:'離職'})[x.action]||'待核對':({keep:!showSchools?'更新課後':'留班',transfer:'轉班',graduate:'畢業草稿',exit:'轉出'})[x.action]||'待核對')),b('移除異動',()=>{C.remove(k,id);show()}))}}
   }renderSummary();
   if((!chosen||chosen.has('morning')||chosen.has('careClasses')||chosen.has('other'))&&registrySource&&root.LeyeRegistryPanel){
    // Embedded registry editor modifies only this unified draft; does not issue a separate RPC.
-   const target=transition?registryHost:h('section');if(!transition)formHost.append(target);root.LeyeRegistryPanel.mount(target,{source:registrySource,plan:r.bundle.registry,embedded:true,testOnly:practice,onChange:plan=>{try{C.setRegistry(plan);stat.textContent='已記錄班級與排班異動，請儲存整份草稿。';renderSummary();updateControls()}catch(e){err(e)}}});
+   const target=h('div');if(transition){const settings=h('details');settings.className='termAdvanced';settings.append(h('summary','班級與排班設定'),target);registryHost.append(settings);}else formHost.append(target);root.LeyeRegistryPanel.mount(target,{source:registrySource,plan:r.bundle.registry,embedded:true,testOnly:practice,onChange:plan=>{try{C.setRegistry(plan);stat.textContent='已記錄班級與排班異動，請儲存整份草稿。';renderSummary();updateControls()}catch(e){err(e)}}});
   }else if(!chosen||chosen.has('morning')||chosen.has('careClasses')||chosen.has('other'))registryHost.append(h('p','班級、支援及排班權威來源尚未接入；不能當作已核對。'));
   if(state.review){report.append(h('h3',state.review.sourceChanged?'營運來源已變動，需重新核對':'來源指紋未變，仍不可正式生效'),h('p','待核對項目：'+state.review.unknowns.length))}
  }
@@ -578,13 +578,13 @@ function mount(container,{api,refs,registrySource,practice=false,referencePeriod
  const update=b(referencePeriod?'更新學期名稱':'更新名稱與日期',()=>run(async()=>{checkPeriod(start.value,end.value);C.period(title.value,start.value,end.value);show();stat.textContent='學期名稱／日期已更新，請儲存草稿。'}));
  const refresh=b('更新草稿清單',()=>run(async()=>{const selected=list.value;list.replaceChildren(h('option','選擇已儲存草稿'));list.options[0].value='';for(const r of await C.list()){let o=h('option',r.title+'｜第 '+r.revision+' 版｜'+(r.status==='cancelled'?'已取消':'草稿'));o.value=r.id;if(referencePeriod&&(r.start!==referencePeriod.start||r.end!==referencePeriod.end))o.disabled=true;list.append(o)}if([...list.options].some(o=>o.value===selected&&!o.disabled))list.value=selected;stat.textContent='草稿清單已更新，請選擇要開啟的草稿。'}));
  const load=b('開啟草稿',()=>run(async()=>{await C.load(list.value);try{let t=C.state().record.bundle.term;checkPeriod(t.start,t.end)}catch(e){C.invalidate();show();throw e}show();stat.textContent='已開啟草稿。'}));
- const save=b('儲存草稿',()=>run(async()=>{await C.save();show();stat.textContent='草稿已儲存，尚未正式生效。'}));save.className='btn btnGreen';save.id='handoverSaveDraft';
+ const save=b('儲存草稿',()=>run(async()=>{await C.save();show();void root.LeyeHandoverMount?.refreshSaved();stat.textContent='草稿已儲存，尚未正式生效。'}));save.className='btn btnGreen';save.id='handoverSaveDraft';
  const review=b('檢查草稿',()=>run(async()=>{await C.check();show();stat.textContent='已核對目前營運參考資料；名冊批次異動仍關閉。'}));
  const discard=b('放棄未儲存異動',()=>{if(confirm('確定放棄尚未儲存的異動並關閉草稿？已儲存的版本不會被刪除。')){C.discard();show();stat.textContent='已關閉草稿，尚未儲存的異動已放棄。'}});
- const reason=field(extra,'取消草稿原因'),cancel=b('取消已儲存草稿',()=>run(async()=>{if(confirm('取消後歷史版本保留，不能再編輯。確定取消這份草稿？')){await C.cancel(reason.value);show();stat.textContent='已取消草稿，歷史版本保留。'}}));
- top.append(create,update);readLoad.append(refresh,list,load);top.append(readLoad);saving.append(save,review);extra.append(discard,cancel);
+ const reason=field(extra,'取消草稿原因'),cancel=b('取消已儲存草稿',()=>run(async()=>{if(confirm('取消後歷史版本保留，不能再編輯。確定取消這份草稿？')){await C.cancel(reason.value);show();void root.LeyeHandoverMount?.refreshSaved();stat.textContent='已取消草稿，歷史版本保留。'}}));
+ top.append(create,update);readLoad.className='termActions';readLoad.append(refresh,list,load);const older=h('details');older.className='termAdvanced';older.append(h('summary','更多草稿操作'),readLoad);top.append(older);saving.className='termActions';saving.append(save,review);extra.append(discard,cancel);
  controls={create,update,list:refresh,load,save,review,discard,cancel,reason};for(const e of [title,start,end,reason])e.addEventListener('input',updateControls);list.addEventListener('change',updateControls);updateControls();
- return {invalidate:()=>{C.invalidate();show()},controller:C,openDraft:async(id)=>{await C.load(id);const t=C.state().record.bundle.term;checkPeriod(t.start,t.end);show();stat.textContent='已開啟草稿。'}};
+ return {invalidate:()=>{C.invalidate();show()},controller:C,newOfficialDraft:()=>{checkPeriod(start.value,end.value);C.newDraft(title.value,start.value,end.value);show();stat.textContent='已建立新草稿，請確認轉換方式。'},openDraft:async(id)=>{await C.load(id);const t=C.state().record.bundle.term;checkPeriod(t.start,t.end);show();stat.textContent='已開啟草稿。'}};
 }
 root.LeyeHandoverDraftPanel={mount};
 })(globalThis);
@@ -637,7 +637,7 @@ return {matrixToRows,preview}
 
 (function(root){'use strict';
 const by=id=>document.getElementById(id),host=()=>by('leyeHandoverMount');
-let panel=null,generation=0,busy=false;
+let panel=null,generation=0,busy=false,verifiedUser=null,savedTicket=0,savedLoaded=false;
 // Official calendar catalog is read-only. Fallback only to the previously verified 115 snapshot.
 const verified115={academic_year:115,issued_on:'2026-06-15',document_number:'中市教小字第1150051624號函',source_url:'https://school.tc.edu.tw/open-message/064607/get-file/6a5dc5de530bf50b600b53ce',first_start:'2026-08-31',first_end:'2027-01-20',second_start:'2027-02-11',second_end:'2027-06-30'};
 function parseOfficialCatalog(rows){
@@ -693,9 +693,40 @@ function applyOfficial(){
 }
 
 function clear(){generation++;busy=false;panel?.invalidate();panel=null;host()?.replaceChildren();if(by('leyeHandoverLoad'))by('leyeHandoverLoad').disabled=false}
-function hide(){calendarTicket++;calendarLoading=false;officialTerms=parseOfficialCatalog([verified115]);by('leyeHandoverCalendarRefresh').disabled=false;by('leyeHandoverApplyOfficial').disabled=false;renderOfficialSelect('尚未讀取；已核對的 115 學年度可使用。');clear();by('leyeHandoverPanel').hidden=true;by('leyeHandoverLink').hidden=true}
-function show(){clear();void refreshOfficial();by('leyeHandoverPanel').hidden=false;by('leyeHandoverLink').hidden=false;if(location.hash==='#leyeHandoverPanel'&&performance.getEntriesByType?.('navigation')?.[0]?.type!=='reload')by('leyeHandoverPanel').open=true;
- const q=new URLSearchParams(location.search),id=q.get('termDraft'),a=q.get('termStart'),b=q.get('termEnd');if(id&&/^[0-9a-f-]{36}$/i.test(id)&&root.LeyeHandoverDraftWorkspace.validPeriod(a,b)){by('leyeHandoverStart').value=a;by('leyeHandoverEnd').value=b;void open(id)}
+function hide(){verifiedUser=null;savedTicket++;savedLoaded=false;const saved=by('leyeHandoverSaved');if(saved)saved.textContent='展開後讀取草稿。';calendarTicket++;calendarLoading=false;officialTerms=parseOfficialCatalog([verified115]);by('leyeHandoverCalendarRefresh').disabled=false;by('leyeHandoverApplyOfficial').disabled=false;renderOfficialSelect('尚未讀取；已核對的 115 學年度可使用。');clear();by('leyeHandoverPanel').hidden=true;by('leyeHandoverLink').hidden=true}
+async function loadSaved(){
+ const host=by('leyeHandoverSaved');if(!host||!verifiedUser)return;
+ const ticket=++savedTicket,identity=verifiedUser;host.textContent='正在讀取草稿…';
+ try{const rows=await root.LeyeHandoverDraftWorkspace.createRPC(supabaseClient,{enabled:true}).list();
+ if(ticket!==savedTicket||identity!==verifiedUser)return;
+ if(!Array.isArray(rows))throw Error('草稿清單格式有誤');
+ host.replaceChildren();const active=rows.filter(r=>r.status==='draft'&&root.LeyeHandoverDraftWorkspace.validPeriod(r.start,r.end)).sort((a,b)=>b.start.localeCompare(a.start));
+ if(!active.length)host.textContent='目前尚無已儲存草稿，請在下方新增學期。';
+ for(const r of active){const card=document.createElement('article');card.className='termDraftCard';const info=document.createElement('div'),name=document.createElement('strong'),dates=document.createElement('p'),state=document.createElement('p'),openButton=document.createElement('button');name.textContent=r.title;dates.textContent=r.start+' ～ '+r.end;state.textContent='已儲存・第 '+r.revision+' 版・尚未正式生效';info.append(name,dates,state);openButton.type='button';openButton.className='btn btnBlue';openButton.textContent='開啟編輯';openButton.onclick=()=>{if(busy||panel?.controller.state().dirty){by('leyeHandoverStatus').textContent='請先儲存或放棄未存異動。';return}by('leyeHandoverStart').value=r.start;by('leyeHandoverEnd').value=r.end;void open(r.id)};card.append(info,openButton);host.append(card);}
+ savedLoaded=true;
+ }catch(e){if(ticket===savedTicket&&identity===verifiedUser){host.textContent='草稿讀取未完成，請按重新讀取。';savedLoaded=false}}
+}
+function show(userId){
+ const id=typeof userId==='string'&&userId?userId:null;
+ if(id&&id===verifiedUser){by('leyeHandoverPanel').hidden=false;by('leyeHandoverLink').hidden=false;return}
+ if(verifiedUser&&verifiedUser!==id)hide();
+ verifiedUser=id;clear();void refreshOfficial();by('leyeHandoverPanel').hidden=false;by('leyeHandoverLink').hidden=false;
+ if(location.hash==='#leyeHandoverPanel'&&performance.getEntriesByType?.('navigation')?.[0]?.type!=='reload')by('leyeHandoverPanel').open=true;
+ if(by('leyeHandoverPanel').open&&verifiedUser)void loadSaved();
+ const q=new URLSearchParams(location.search),draft=q.get('termDraft'),a=q.get('termStart'),b=q.get('termEnd');if(draft&&/^[0-9a-f-]{36}$/i.test(draft)&&root.LeyeHandoverDraftWorkspace.validPeriod(a,b)){by('leyeHandoverStart').value=a;by('leyeHandoverEnd').value=b;void open(draft)}
+}
+async function startOfficial(){
+ const period=officialTerms[by('leyeHandoverOfficialTerm').value],stat=by('leyeHandoverStatus');
+ if(!period){stat.textContent='請先選擇官方學期。';return}
+ if(busy||panel?.controller.state().dirty){stat.textContent='請先儲存或放棄未存異動。';return}
+ applyOfficial();const id=verifiedUser,ticket=generation;
+ try{const rows=await root.LeyeHandoverDraftWorkspace.createRPC(supabaseClient,{enabled:true}).list();
+ if(id!==verifiedUser||ticket!==generation||busy||panel?.controller.state().dirty)return;
+ const matches=rows.filter(r=>r.status==='draft'&&r.start===period.start&&r.end===period.end);
+ if(matches.length>1){stat.textContent='同一學期有多份草稿，請從已儲存清單選擇。';return}
+ if(by('leyeHandoverStart').value!==period.start||by('leyeHandoverEnd').value!==period.end)return;
+ await open(matches.length?matches[0].id:'new-official');
+ }catch(e){stat.textContent='無法核對已有草稿，請重新讀取。'}
 }
 async function open(requested=null){
  if(busy)return;
@@ -711,15 +742,18 @@ async function open(requested=null){
  if(ticket!==generation)return;
  panel?.invalidate();
  panel=root.LeyeHandoverDraftPanel.mount(host(),{api:root.LeyeHandoverDraftWorkspace.createRPC(supabaseClient,{enabled:true}),refs:src.refs,registrySource:src.registrySource,referencePeriod:{start:a,end:b,title:officialTitle(a,b)},practice:false});
- if(typeof requested==='string'){try{await panel.openDraft(requested)}catch(e){if(ticket===generation){panel?.invalidate();stat.textContent='指定草稿已異動，請從清單重新開啟。'}return}}
- if(ticket===generation)stat.textContent='參考名冊已載入。資料尚非完整日期有效來源，涉及名冊異動僅可儲存草稿。';
+ if(requested==='new-official'){panel.newOfficialDraft()}else if(typeof requested==='string'){try{await panel.openDraft(requested)}catch(e){if(ticket===generation){panel?.invalidate();stat.textContent='指定草稿已異動，請從清單重新開啟。'}return}}
+ if(ticket===generation){stat.textContent='已開啟學期準備。名冊異動只儲存草稿。';if(typeof requested==='string')host().scrollIntoView({block:'start',behavior:'smooth'});}
  }catch(e){if(ticket!==generation)return;host().replaceChildren();panel=null;stat.textContent=e.message==='DRAFT_ACCESS_CLOSED'?'園務草稿功能尚未開放；原本的園務及寒暑假功能不受影響。':e.message==='ADMIN_ONLY'?'需要在職行政的有效登入。':'參考名冊讀取失敗；請重新登入或稍後再試。';
  }finally{if(ticket===generation){busy=false;by('leyeHandoverLoad').disabled=false}}
 }
-root.LeyeHandoverMount={show,hide};
+root.LeyeHandoverMount={show,hide,refreshSaved:loadSaved};
+by('leyeHandoverSavedRefresh')?.addEventListener('click',loadSaved);
+by('leyeHandoverPanel').addEventListener('toggle',()=>{if(by('leyeHandoverPanel').open&&!savedLoaded&&verifiedUser)void loadSaved()});
+by('leyeHandoverStartOfficial')?.addEventListener('click',startOfficial);
 by('leyeHandoverLoad').addEventListener('click',open);
 by('leyeHandoverApplyOfficial').addEventListener('click',applyOfficial);
 by('leyeHandoverCalendarRefresh').addEventListener('click',refreshOfficial);
 by('leyeHandoverOfficialTerm').addEventListener('change',()=>renderOfficialInfo(officialTerms[by('leyeHandoverOfficialTerm').value],'選擇學期後按「帶入學期日期」；不會更動任何已儲存草稿。'));
-if(supabaseClient.auth?.onAuthStateChange)supabaseClient.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT'){hide();by('leyeHandoverStatus').textContent='已登出。'}if(event==='SIGNED_IN'&&panel){hide();by('leyeHandoverStatus').textContent='登入狀態已變更，請重新驗證。'}});
+if(supabaseClient.auth?.onAuthStateChange)supabaseClient.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){hide();by('leyeHandoverStatus').textContent='已登出。'}if(event==='SIGNED_IN'&&verifiedUser&&session?.user?.id!==verifiedUser){hide();by('leyeHandoverStatus').textContent='登入帳號已變更，請重新整理並驗證行政身分。'}});
 })(globalThis);
