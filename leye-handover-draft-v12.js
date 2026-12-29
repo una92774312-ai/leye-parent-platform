@@ -357,7 +357,9 @@ function blank(title,start,end){if(!validPeriod(start,end)||typeof title!=='stri
 return {term:{schema:1,title:title.trim(),start,end,children:{},staff:{},newChildren:[],newStaff:[]},registry:{schema:1,start,end,classes:[],people:[],shifts:[],exceptions:[],rotations:[],rotationExceptions:[],closed:[]},guardianSetup:{}}}
 function createRPC(client,{enabled=false}={}){
  async function call(name,args={}){if(!enabled)fail('DRAFT_ACCESS_CLOSED');const {data,error}=await client.rpc('leye_handover_draft_'+name,args);if(error){const code=['DRAFT_CHANGED_RELOAD','DRAFT_PERIOD_OVERLAP','DRAFT_CANCELLED','DRAFT_ACCESS_CLOSED','ADMIN_ONLY','INVALID_DRAFT','DRAFT_NOT_FOUND'].find(x=>(error.message||'').includes(x));fail(code||'REQUEST_FAILED')}if(data==null)fail('REQUEST_FAILED');return data}
- return {list:()=>call('list'),get:id=>call('get',{p_id:id}),save:(id,revision,bundle)=>call('save',{p_id:id,p_revision:revision,p_bundle:bundle}),cancel:(id,revision,reason)=>call('cancel',{p_id:id,p_revision:revision,p_reason:reason}),review:(id,revision)=>call('review',{p_id:id,p_revision:revision})};
+ async function scheduleCall(name,args){if(!enabled)fail('DRAFT_ACCESS_CLOSED');const {data,error}=await client.rpc('leye_term_schedule_'+name+'_v1',args);if(error){const codes=['DRAFT_CHANGED_RELOAD','DRAFT_ACCESS_CLOSED','ADMIN_ONLY','TERM_CHANGES_NOT_READY','INVALID_PREPARE_DATE','OFFICIAL_TERM_NOT_MATCHED','FIXED_CARE_CHANGED','SCHEDULE_EXISTS','SCHEDULE_CANCEL_NOT_AVAILABLE'];fail(codes.find(x=>String(error.message||'').includes(x))||'REQUEST_FAILED')}if(!data||typeof data.state!=='string')fail('INVALID_RESPONSE');return data}
+ return {list:()=>call('list'),get:id=>call('get',{p_id:id}),save:(id,revision,bundle)=>call('save',{p_id:id,p_revision:revision,p_bundle:bundle}),cancel:(id,revision,reason)=>call('cancel',{p_id:id,p_revision:revision,p_reason:reason}),review:(id,revision)=>call('review',{p_id:id,p_revision:revision}),
+ scheduleGet:id=>scheduleCall('get',{p_draft:id}),scheduleConfirm:(id,rev,prepare)=>scheduleCall('confirm',{p_draft:id,p_revision:rev,p_prepare:prepare}),scheduleCancel:(id,plan)=>scheduleCall('cancel',{p_draft:id,p_id:plan})};
 }
 function controller(api,{makeId=uuid}={}){
  let record=null,dirty=false,review=null,busy=false,epoch=0;
@@ -450,9 +452,9 @@ function mountTransitionPanel(container,{C,refs,referencePeriod,field,h,b,err,st
 function mount(container,{api,refs,registrySource,practice=false,referencePeriod=null}){
  const d=container.ownerDocument||document,C=root.LeyeHandoverDraftWorkspace.controller(api),h=(t,txt)=>{let e=d.createElement(t);if(txt!=null)e.textContent=txt;return e};
  const b=(txt,fn)=>{const e=h('button',txt);e.type='button';e.onclick=fn;return e};
- const stat=h('p',practice?'虛構資料練習，不會寫入正式平台':'目前只有草稿，正式學期尚未切換。');stat.setAttribute('role','status');
- const list=h('select'),editor=h('section'),meta=h('div'),summary=h('div'),report=h('div'),registryHost=h('div');list.setAttribute('aria-label','已儲存的學期草稿');
- const top=h('section'),readLoad=h('div'),saving=h('section'),extra=h('details'),advancedEditor=h('details');extra.append(h('summary','其他操作（放棄／取消草稿）'));advancedEditor.append(h('summary','進階：手動名冊異動（舊草稿）'));const setupHint=h('p','請設定學期名稱與日期。');const noPublish=h('p','只儲存行政草稿，不影響現在的班級、權限與接送通知。');noPublish.className='helper';container.replaceChildren(h('h2','學期轉換（行政草稿）'),stat,top,meta,editor,advancedEditor,registryHost,summary,saving,report,extra);top.append(h('h3','1. 新增或開啟草稿'),setupHint);saving.append(h('h3','儲存與檢查'),noPublish);
+ const stat=h('p',practice?'虛構資料練習，不會寫入正式平台':'可安排無需異動的下學期；涉及名冊異動仍只儲存草稿。');stat.setAttribute('role','status');
+ const list=h('select'),editor=h('section'),meta=h('div'),summary=h('div'),report=h('div'),registryHost=h('div'),scheduleHost=h('section');scheduleHost.hidden=true;list.setAttribute('aria-label','已儲存的學期草稿');
+ const top=h('section'),readLoad=h('div'),saving=h('section'),extra=h('details'),advancedEditor=h('details');extra.append(h('summary','其他操作（放棄／取消草稿）'));advancedEditor.append(h('summary','進階：手動名冊異動（舊草稿）'));const setupHint=h('p','請設定學期名稱與日期。');const noPublish=h('p','只儲存行政草稿，不影響現在的班級、權限與接送通知。');noPublish.className='helper';container.replaceChildren(h('h2','學期轉換（行政草稿）'),stat,top,meta,editor,advancedEditor,registryHost,summary,saving,scheduleHost,report,extra);top.append(h('h3','1. 新增或開啟草稿'),setupHint);saving.append(h('h3','儲存與檢查'),noPublish);
  function field(parent,label,type='text',options=[],value=''){let l=h('label',label),e=h(type==='select'?'select':'input');if(type!=='select')e.type=type;else for(const [v,t] of options){let o=h('option',t);o.value=v;e.append(o)}e.setAttribute('aria-label',label);e.value=value??'';l.append(e);parent.append(l);return e}
  const title=field(top,'學期名稱','text',[],referencePeriod?.title??''),start=field(top,'新學期開始日','date'),end=field(top,'新學期結束日','date');
  if(referencePeriod){start.value=referencePeriod.start;end.value=referencePeriod.end;start.disabled=true;end.disabled=true;start.parentElement.hidden=true;end.parentElement.hidden=true;top.append(h('p','新學期：'+referencePeriod.start+' ～ '+referencePeriod.end));}
@@ -467,11 +469,45 @@ function mount(container,{api,refs,registrySource,practice=false,referencePeriod
 
  const roles=[['class_teacher','班級導師'],['aftercare_teacher','課後／支援'],['admin_viewer','行政查看'],['admin','行政管理（待獨立核對）']];
  function opts(k){const rows=(refs[k]||[]).filter(x=>x.active!==false).map(x=>[x.id,x.name||x.display_name||x.id]);if(k==='classes'||k==='care'){const current=C.state().record?.bundle.registry.classes||[];for(const x of current)if(x.action==='add'&&x.kind===(k==='classes'?'morning':'aftercare'))rows.push([x.id,x.name+'（草稿新班）'])}return [['','請選擇'],...rows]}
+ let scheduleEpoch=0;
+ const scheduleErrors={DRAFT_CHANGED_RELOAD:'已儲存草稿版本變更，請重新開啟並核對。',TERM_CHANGES_NOT_READY:'此版本含名冊異動，正式切換尚未開放。',INVALID_PREPARE_DATE:'預備日期須從明天起，且在正式上課日前。',OFFICIAL_TERM_NOT_MATCHED:'草稿日期與最新官方行事曆不一致，請重新核對。',FIXED_CARE_CHANGED:'固定課後照顧名冊或日期有異動，請先在第二後台確認。',SCHEDULE_EXISTS:'本學期已有有效排程，請先取消原排程。',SCHEDULE_CANCEL_NOT_AVAILABLE:'已開始上課，不能取消此排程。',ADMIN_ONLY:'需在職行政有效登入。',DRAFT_ACCESS_CLOSED:'學期草稿功能尚未開放。',REQUEST_FAILED:'排程讀取或儲存失敗，請更新資料。'};
+ function renderSchedule(){
+  const ticket=++scheduleEpoch,state=C.state(),r=state.record;scheduleHost.replaceChildren();scheduleHost.hidden=true;
+  if(practice||!r||r.status!=='draft'||!r.revision||typeof api.scheduleGet!=='function')return;
+  scheduleHost.hidden=false;scheduleHost.append(h('h3','3. 預定學期切換'));
+  const status=h('p','正在讀取排程…');status.setAttribute('role','status');scheduleHost.append(status);
+  const same=()=>ticket===scheduleEpoch&&C.state().record?.id===r.id&&C.state().record?.revision===r.revision;
+  const eligible=r.bundle.transition?.mode==='semester'&&r.bundle.transition?.decision==='none';
+  const labels={scheduled:'已安排，等待預備日',preparation:'已進入新學期準備',teaching:'已到正式上課日',ended:'學期已結束',blocked:'已暫停，需重新核對草稿',cancelled:'排程已取消'};
+  const message=e=>scheduleErrors[String(e?.message??e)]||'操作未完成，請重新讀取。';
+  const showStatus=x=>{
+   if(!same())return;
+   if(x.state!=='none'&&x.state!=='cancelled'){
+    status.textContent=(labels[x.state]||'狀態待核對')+'｜預備日 '+x.prepare_on+'｜正式上課 '+x.course_start;
+    if(x.reason)status.textContent+='｜'+message(x.reason);
+    if(['scheduled','preparation','blocked'].includes(x.state)&&x.today<x.course_start){
+     const cancelButton=b('取消排程',async()=>{if(cancelButton.disabled||!same()||!confirm('確定取消這份預定切換？原草稿仍保留。'))return;cancelButton.disabled=true;try{await api.scheduleCancel(r.id,x.id);if(same())renderSchedule()}catch(e){if(same()){status.textContent=message(e);cancelButton.disabled=false}}});scheduleHost.append(cancelButton);
+    }
+    return;
+   }
+   if(!eligible){status.textContent='有名冊或人員異動的學期目前仍只可儲存草稿；需完成正式轉換驗收。';return;}
+   if(state.dirty){status.textContent='請先儲存目前異動，才可安排此版本。';return;}
+   status.textContent='尚未設定排程。無需異動的下學期將沿用原有名冊與申請規則；不會重新建立家長綁定、修改記點或通知。';
+   const line=h('div'),suggest=r.bundle.term.start.slice(0,4)+'-02-01',tomorrow=new Date(Date.parse(x.today+'T00:00:00Z')+86400000).toISOString().slice(0,10);
+   const source=r.bundle.transition.sourceEnd,afterSource=new Date(Date.parse(source+'T00:00:00Z')+86400000).toISOString().slice(0,10);
+   const min=tomorrow>afterSource?tomorrow:afterSource;
+   const day=field(line,'預定開始準備日期','date',[],suggest>=min&&suggest<=r.bundle.term.start?suggest:min);day.min=min;day.max=r.bundle.term.start;
+   line.append(h('p','正式上課日：'+r.bundle.term.start+'（依已儲存草稿）'));
+   const submit=b('確認排程',async()=>{if(submit.disabled||!same()||C.state().dirty)return;const chosen=day.value;if(!confirm('確定在 '+chosen+' 進入下學期準備，'+r.bundle.term.start+' 正式上課？不修改原有名冊、權限及通知。'))return;submit.disabled=true;try{const v=await api.scheduleConfirm(r.id,r.revision,chosen);if(same()){renderSchedule();stat.textContent='已儲存預定切換；目前園務資料不變。'}}catch(e){if(same()){status.textContent=message(e);update()}}});
+   const update=()=>{submit.disabled=!same()||C.state().dirty||!root.LeyeHandoverDraftWorkspace.validPeriod(day.value,day.value)||day.value<min||day.value>r.bundle.term.start};day.addEventListener('input',update);line.append(submit);scheduleHost.append(line);update();
+  };
+  Promise.resolve(api.scheduleGet(r.id)).then(showStatus,e=>{if(same())status.textContent=message(e)});
+ }
  function show(){
-  const state=C.state(),r=state.record;
+  const state=C.state(),r=state.record;renderSchedule();
   meta.replaceChildren();editor.replaceChildren();summary.replaceChildren();registryHost.replaceChildren();report.replaceChildren();advancedEditor.replaceChildren(h('summary','進階：手動名冊異動（舊草稿）'));advancedEditor.hidden=true;updateControls();
   if(!r)return;title.value=r.bundle.term.title;start.value=r.bundle.term.start;end.value=r.bundle.term.end;
-  meta.append(h('p','第 '+r.revision+' 版｜'+(r.status==='cancelled'?'已取消':state.dirty?'有未儲存異動':'已儲存')+'｜正式生效關閉'));
+  meta.append(h('p','第 '+r.revision+' 版｜'+(r.status==='cancelled'?'已取消':state.dirty?'有未儲存異動':'已儲存')+'｜名冊批次異動尚未開放'));
   if(r.status!=='draft')return;
   mountTransitionPanel(editor,{C,refs,referencePeriod,field,h,b,err,stat,show});
   if(r.bundle.transition?.decision==='none'){if(state.review){report.append(h('h3',state.review.sourceChanged?'營運來源已變動，需重新核對':'來源指紋未變，仍不可正式生效'),h('p','待核對項目：'+state.review.unknowns.length))}return;}
@@ -522,7 +558,7 @@ function mount(container,{api,refs,registrySource,practice=false,referencePeriod
  const refresh=b('更新草稿清單',()=>run(async()=>{const selected=list.value;list.replaceChildren(h('option','選擇已儲存草稿'));list.options[0].value='';for(const r of await C.list()){let o=h('option',r.title+'｜第 '+r.revision+' 版｜'+(r.status==='cancelled'?'已取消':'草稿'));o.value=r.id;if(referencePeriod&&(r.start!==referencePeriod.start||r.end!==referencePeriod.end))o.disabled=true;list.append(o)}if([...list.options].some(o=>o.value===selected&&!o.disabled))list.value=selected;stat.textContent='草稿清單已更新，請選擇要開啟的草稿。'}));
  const load=b('開啟草稿',()=>run(async()=>{await C.load(list.value);try{let t=C.state().record.bundle.term;checkPeriod(t.start,t.end)}catch(e){C.invalidate();show();throw e}show();stat.textContent='已開啟草稿。'}));
  const save=b('儲存草稿',()=>run(async()=>{await C.save();show();stat.textContent='草稿已儲存，尚未正式生效。'}));save.className='btn btnGreen';save.id='handoverSaveDraft';
- const review=b('檢查草稿',()=>run(async()=>{await C.check();show();stat.textContent='已核對目前營運參考資料；正式生效仍關閉。'}));
+ const review=b('檢查草稿',()=>run(async()=>{await C.check();show();stat.textContent='已核對目前營運參考資料；名冊批次異動仍關閉。'}));
  const discard=b('放棄未儲存異動',()=>{if(confirm('確定放棄尚未儲存的異動並關閉草稿？已儲存的版本不會被刪除。')){C.discard();show();stat.textContent='已關閉草稿，尚未儲存的異動已放棄。'}});
  const reason=field(extra,'取消草稿原因'),cancel=b('取消已儲存草稿',()=>run(async()=>{if(confirm('取消後歷史版本保留，不能再編輯。確定取消這份草稿？')){await C.cancel(reason.value);show();stat.textContent='已取消草稿，歷史版本保留。'}}));
  top.append(create,update);readLoad.append(refresh,list,load);top.append(readLoad);saving.append(save,review);extra.append(discard,cancel);

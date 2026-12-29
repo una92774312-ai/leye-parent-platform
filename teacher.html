@@ -1399,6 +1399,7 @@ window.leyeUiMessage=leyeUiMessage;
 <div class="workBox hidden" id="workEntry">
 <div class="leyeRotationHead"><div class="workTitle" id="teacherGreeting">🌿 今天也辛苦了，老師！</div><div class="leyeTeacherHeaderActions"><button class="leyeRotationOpen" id="leyeRotationOpen" onclick="openTeacherRotation()" type="button">📅 教師輪值</button><button class="leyeRotationOpen leyeTeacherRefresh" id="teacherRefreshBtn" onclick="refreshTeacherData()" type="button" disabled>↻ 更新資料</button></div></div>
 <div id="teacherRefreshStatus" role="status" aria-live="polite"></div>
+<div id="leyeTermPhaseBanner" aria-live="polite" hidden style="padding:9px 11px;margin:8px 0;background:#f4f2e7;color:#56734f;border:1px solid #dce5d3;border-radius:12px;font-size:14px;font-weight:600;text-align:center"></div>
 <div class="workSub">
               第一後台｜教職員日常：查看班級、確認接送與導師輪值。
             </div>
@@ -5024,5 +5025,6 @@ async function clearTeacherRotationOverride(){
 
 init();
 </script>
-<script>function toggleAdminSupportPanel(){const p=document.getElementById('adminMorningSupport');if(!p)return;const open=p.classList.toggle('adminSupportExpanded');const b=document.getElementById('adminSupportToggle');if(b){b.setAttribute('aria-expanded',String(open));}}</script></body>
+<script>function toggleAdminSupportPanel(){const p=document.getElementById('adminMorningSupport');if(!p)return;const open=p.classList.toggle('adminSupportExpanded');const b=document.getElementById('adminSupportToggle');if(b){b.setAttribute('aria-expanded',String(open));}}</script><script src="leye-term-phase-v1.js?v=20261229-schedule-v1"></script><script>if(window.LeyeTermPhase&&typeof teacherSupabase!=="undefined")LeyeTermPhase.mount(teacherSupabase,document.getElementById("leyeTermPhaseBanner"));</script>
+</body>
 </html>
