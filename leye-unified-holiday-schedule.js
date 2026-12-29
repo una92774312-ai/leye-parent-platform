@@ -5,7 +5,7 @@ const h=(tag,text,cls)=>{let e=document.createElement(tag);if(text!==undefined)e
 const btn=(t,f)=>{let e=h('button',t,'btn btnGray');e.type='button';e.onclick=f;return e};
 const options=(e,pairs,selected)=>{e.replaceChildren(...pairs.map(([v,t])=>new Option(t,v)));if(pairs.some(x=>x[0]===selected))e.value=selected};
 const clone=x=>JSON.parse(JSON.stringify(x));
-const errors={ACTIVE_SESSION_REQUIRED:'行政登入已失效，請從教職員平台重新登入。',ADMIN_ONLY:'此功能僅限行政管理老師。',DRAFT_CHANGED_RELOAD:'寒暑假計畫已異動，請重新讀取月班表。',OPERATING_PLAN_CANNOT_LINK:'此計畫已開始營運，不能透過草稿班表覆蓋。',INVALID_INTAKE_SHIFT:'教師班表格式或任職狀態有誤。',INCOMPLETE_SCOPE_ROSTER:'幼兒名冊已異動，先到第三後台核對名冊。',PLAN_TEACHER_GROUPS_DO_NOT_MATCH_INTAKE:'老師班級與原計畫不一致，請核對。',DUPLICATE_SHIFT:'同一老師不能重複排班。'};
+const errors={ACTIVE_SESSION_REQUIRED:'行政登入已失效，請從教職員平台重新登入。',ADMIN_ONLY:'此功能僅限行政管理老師。',DRAFT_CHANGED_RELOAD:'寒暑假計畫已異動，請重新讀取月班表。',OPERATING_PLAN_CANNOT_LINK:'此計畫已開始營運，不能透過草稿班表覆蓋。',INVALID_INTAKE_SHIFT:'教師班表格式或任職狀態有誤。',INCOMPLETE_SCOPE_ROSTER:'幼兒名冊已異動，先到第三後台核對名冊。',PLAN_TEACHER_GROUPS_DO_NOT_MATCH_INTAKE:'老師班級與原計畫不一致，請核對。',DUPLICATE_SHIFT:'同一老師不能重複排班。',INVALID_INTAKE_CHILD:'幼生學籍或原班級已變動，請重新核對名冊。',INVALID_INTAKE_CHILD_DAYS:'幼生的服務日或接回時段需重新核對。',PLAN_GROUPS_DO_NOT_MATCH_INTAKE:'白天或課後分班不符合本計畫。'};
 function vacationError(e){let x=String(e?.message??e??'');for(const k of Object.keys(errors))if(x.includes(k))return errors[k];if(/network|fetch|timeout|offline/i.test(x))return '網路連線暫時中斷，請稍後重新讀取。';if(/[\u3400-\u9fff]/.test(x))return x.replace(/[A-Z][A-Z0-9]+(?:_[A-Z0-9]+)+/g,'系統檢查未通過');return '操作暫時未完成，請重新讀取月班表。'}
 async function rpc(n,args={}){const {data,error}=await supabaseClient.rpc(n,args);if(error)throw error;return data}
 async function verifyAdmin(staffId,userId){if(currentStaff?.id!==staffId||currentStaff?.role!=='admin'||currentStaff?.active!==true||currentUser?.id!==userId)throw Error('行政登入已失效，請重新登入');const p=await rpc('admin_session_profile');if(p?.id!==staffId||p?.role!=='admin'||p.active!==true)throw Error('行政管理權限已異動，請重新登入')}
@@ -95,70 +95,185 @@ function holidayMonthBoard(r,p,context,allStaff,baseCurrent,conflicts,initialMon
 }
 // 展開狀態僅存於目前頁面的記憶體，不寫入 localStorage。
 const holidayRosterExpanded=new Set();
-function holidayRosterBoard(entry,context,initialDay,alive,verify,initialMode="day",compact=false,refresh=null){
+const eligibleHolidayStaff=(s,context)=>s?.active===true&&['admin','class_teacher','aftercare_teacher'].includes(s.role)&&!(context.staff||[]).some(x=>x.id===s.id);
+const rosterDraftEditable=e=>e?.plan?.plan?.formal_ready===false&&e.plan.plan.four_intake_contract==='per_day_v1'&&Number.isInteger(e.plan.revision)&&e.plan.revision>0&&e.plan.plan.four_intake_id;
+function groupMatches(groups,mode,name,end){
+ return groups.filter(g=>g.name===name&&(mode==='day'?g.period==='day':g.period==='after18'||(g.period==='after17'&&end===17))).length===1;
+}
+function validRosterIdentity(child,info,context){
+ return !!child&&info?.active===true&&info.morning_class_id===child.original_class_id&&!(context.children||[]).some(x=>x.id===child.child_id);
+}
+function validRosterDays(child,dates,groups){
+ if(!Array.isArray(child?.days)||child.days.length!==dates.length||new Set(child.days.map(d=>d?.date)).size!==dates.length)return false;
+ return child.days.every(d=>dates.includes(d?.date)&&(d.end===null?(d.day_group==null&&d.after_group==null):([16,17,18].includes(d.end)&&groupMatches(groups,'day',d.day_group,d.end)&&(d.end===16?d.after_group==null:groupMatches(groups,'after',d.after_group,d.end)))));
+}
+function rosterText(d){return d?.end==null?'不參加':d.end+':00 接回｜'+d.day_group+(d.end>16?' → '+d.after_group:'')}
+function rosterConflicts(plan,plans){return new Set((plan.plan.days||[]).filter(d=>plans.some(x=>x.id!==plan.id&&['winter','summer'].includes(x.plan?.kind)&&Array.isArray(x.plan?.days)&&x.plan.days.includes(d))));}
+function sameRosterSource(a,b){const sort=x=>Array.isArray(x)?x.map(sort):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,sort(x[k])])):x;return JSON.stringify(sort(a))===JSON.stringify(sort(b));}
+async function readRosterIds(table,fields,ids){
+ const result=[];for(let i=0;i<ids.length;i+=100){const {data,error}=await supabaseClient.from(table).select(fields).in('id',ids.slice(i,i+100));if(error)throw error;if(!Array.isArray(data))throw Error('名冊資料讀取未完成');result.push(...data)}return result;
+}
+// Rebuild only the selected child's selected dates from the immutable source. Never infer enrollment or change another record.
+function buildHolidayRosterChange(entry,context,childInfo,staffRows,change,today,conflicts){
+ if(!rosterDraftEditable(entry))throw Error('此計畫已非可編輯的行政草稿。');
+ const dates=entry.payload.dates,groups=entry.plan.plan.schedule?.groups||[];
+ if(entry.payload.schema!==1||!Array.isArray(entry.payload.shifts)||JSON.stringify(dates)!==JSON.stringify(entry.plan.plan.days))throw Error('原始名冊或服務日需先核對。');
+ const children=entry.payload.children.filter(c=>c.child_id===change.childId);
+ if(children.length!==1||!validRosterIdentity(children[0],childInfo,context)||!validRosterDays(children[0],dates,groups))throw Error('幼生學籍、營運範圍或分班資料已異動，請先至第三後台核對。');
+ if(!Array.isArray(change.dates)||!change.dates.length||new Set(change.dates).size!==change.dates.length||change.dates.some(d=>!dates.includes(d)||d<today||conflicts.has(d)))throw Error('只能調整尚未過去、無重疊的已設定服務日。');
+ if(![null,16,17,18].includes(change.end))throw Error('接回時間無效。');
+ if(change.end!==null&&(!groupMatches(groups,'day',change.dayGroup,change.end)||(change.end>16&&!groupMatches(groups,'after',change.afterGroup,change.end))))throw Error('未選擇有效白天班或符合接回時間的課後班。');
+ if(!Array.isArray(context.staff)||!Array.isArray(staffRows))throw Error('教師排班資格未能核對。');
+ const staff=new Map(staffRows.map(s=>[s.id,s]));
+ const next=clone(entry.payload),child=next.children.find(c=>c.child_id===change.childId),diff=[];
+ for(const d of child.days){
+  if(!change.dates.includes(d.date))continue;
+  const before=clone(d),after={date:d.date,end:change.end,day_group:change.end===null?null:change.dayGroup,after_group:change.end!==null&&change.end>16?change.afterGroup:null};
+  if(before.end===after.end&&before.day_group===after.day_group&&before.after_group===after.after_group)continue;
+  if(after.end!==null){
+   const covers=(mode,name,end)=>next.shifts.some(t=>t.date===d.date&&t.mode===mode&&t.group===name&&Number(t.end)>=end&&eligibleHolidayStaff(staff.get(t.staff_id),context));
+   if(!covers('day',after.day_group,16))throw Error(d.date+' 白天 '+after.day_group+' 未有可核對的排班教師，請先調整班表。');
+   if(after.end>16&&!covers('after',after.after_group,after.end))throw Error(d.date+' 課後 '+after.after_group+' 缺少留到 '+after.end+':00 的合資格教師，請先調整班表。');
+  }
+  d.end=after.end;d.day_group=after.day_group;d.after_group=after.after_group;
+  diff.push({before,after});
+ }
+ return {payload:next,diff};
+}
+async function saveHolidayRosterEdit(entry,change,staffId,userId,alive){
+ const planId=entry.plan.id,prior=entry.plan.revision,sourceBefore=entry.plan.plan.four_intake_id;
+ if(!alive()||!rosterDraftEditable(entry))throw Error('此計畫已非可編輯的行政草稿。');
+ await verifyAdmin(staffId,userId);if(!alive())throw Error('行政頁面已異動，請重新讀取。');
+ const [plans,context,source,children,staffRows]=await Promise.all([
+  rpc('leye_vacation_drafts'),rpc('leye_four_intake_context'),rpc('leye_four_intake_open',{p_id:sourceBefore}),
+  readRosterIds('children','id,name,morning_class_id,active',[change.childId]),
+  readRosterIds('staff','id,role,active',[...new Set(entry.payload.shifts.map(t=>t.staff_id))])
+ ]);
+ if(!alive()||entry.plan.revision!==prior||entry.plan.plan.four_intake_id!==sourceBefore)throw Error('名冊已異動，請重新讀取。');
+ if(!Array.isArray(plans)||!Array.isArray(context?.children)||!Array.isArray(context?.staff)||children.length!==1)throw Error('學籍、教師排班或行政計畫未能重新核對。');
+ const fresh=plans.find(p=>p.id===planId);
+ if(!fresh||fresh.revision!==prior||fresh.plan.four_intake_id!==sourceBefore||!sameRosterSource(source,entry.payload))throw Error('名冊版本已異動，請重新讀取。');
+ const rebuilt=buildHolidayRosterChange({plan:fresh,payload:source},context,children[0],staffRows,change,taipeiToday(),rosterConflicts(fresh,plans));
+ if(!rebuilt.diff.length)throw Error('沒有需儲存的異動。');
+ // Final actor and date check before invoking the existing transactional linked-draft RPC.
+ await verifyAdmin(staffId,userId);if(!alive()||entry.plan.revision!==prior||entry.plan.plan.four_intake_id!==sourceBefore||change.dates.some(d=>d<taipeiToday()))throw Error('行政頁面、日期或名冊已異動，請重新讀取。');
+ const intake=crypto.randomUUID(),result=await rpc('leye_four_intake_save_linked',{p_plan_id:planId,p_expected_revision:prior,p_intake_id:intake,p_payload:rebuilt.payload});
+ if(!alive()||result?.id!==planId||result.revision!==prior+1||result.source_id!==intake||result.plan?.four_intake_id!==intake||result.plan?.formal_ready!==false||result.plan?.four_intake_contract!=='per_day_v1'||result.formal_operation!==false||JSON.stringify(result.plan.days)!==JSON.stringify(rebuilt.payload.dates))throw Error('未確認儲存結果，請重新讀取名冊再操作，避免重複提交。');
+ entry.plan.revision=result.revision;entry.plan.plan=result.plan;entry.payload=rebuilt.payload;
+ return rebuilt.diff.length;
+}
+function holidayRosterBoard(entry,context,initialDay,alive,verify,initialMode="day",compact=false,refresh=null,onSave=null){
  const root=h('section');root.id='leyeVacationRosterBoard';root.style.cssText='min-width:0;margin:10px 0';
  const status=h('p','正在讀取幼生姓名與原班級…');status.setAttribute('role','status');
+ const feedback=h('p');feedback.setAttribute('role','status');feedback.style.color='#365c41';
  const controls=h('div',undefined,'scheduleDbControls'),date=h('select'),group=h('select'),time=h('select'),search=h('input');
  date.setAttribute('aria-label','名冊日期');group.setAttribute('aria-label','幼生班級');time.setAttribute('aria-label','接回時間');search.type='search';search.placeholder='搜尋幼生姓名';search.setAttribute('aria-label','搜尋幼生姓名');search.style.maxWidth='180px';
- const dates=entry.payload.dates,groups=entry.plan.plan.schedule?.groups||[];
+ const dates=entry.payload.dates,groups=entry.plan.plan.schedule?.groups||[],neverLabel='未參加'+(entry.plan.plan.kind==='summer'?'暑托':'寒托');
  options(date,dates.map(d=>[d,d+'（'+ '日一二三四五六'[new Date(d+'T12:00:00Z').getUTCDay()]+'）']),dates.includes(initialDay)?initialDay:(dates.find(d=>d>=taipeiToday())||dates.at(-1)));
- let mode=initialMode,directory=null,loading=false,request=0;
+ let mode=initialMode,directory=null,loading=false,request=0,saving=false,uncertain=false;
  const excluded=new Set((context.children||[]).map(c=>c.id));
  const selectedId=()=>entry.plan.plan.four_intake_id;
- const tabs=[['day','白天加托'],['after','課托'],['unscheduled','未排入當日']].map(([v,t])=>[v,btn(t,()=>{mode=v;render()})]);for(const [,b] of tabs)b.className='scheduleSheetFilter';
- const unassigned=btn('未排入當日',()=>{mode=mode==='unscheduled'?initialMode:'unscheduled';render()});unassigned.className='scheduleSheetFilter';const reload=btn('更新名冊',()=>refresh?refresh(date.value):load());controls.append(date,...(compact?[unassigned]:tabs.map(x=>x[1])),group,time,search,reload);
+ const tabs=[['day','白天加托'],['after','課托'],['unscheduled','未排入當日'],['never',neverLabel]].map(([v,t])=>[v,btn(t,()=>{mode=v;render()})]);for(const [,b] of tabs)b.className='scheduleSheetFilter';
+ const unassigned=btn('未排入當日',()=>{mode=mode==='unscheduled'?initialMode:'unscheduled';render()}),never=btn(neverLabel,()=>{mode=mode==='never'?initialMode:'never';render()});unassigned.className=never.className='scheduleSheetFilter';
+ const reload=btn('更新名冊',()=>refresh?refresh(date.value):load());controls.append(date,...(compact?[unassigned,never]:tabs.map(x=>x[1])),group,time,search,reload);
  const cards=h('div');cards.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:10px;align-items:start';const total=h('p');total.style.fontWeight='700';
- const style=h('style');style.textContent='#leyeVacationRosterBoard [aria-pressed="true"]{background:#d9eafa;border-color:#587a99;color:#183d61} #leyeVacationRosterBoard select,#leyeVacationRosterBoard input{max-width:100%;min-width:0} #leyeVacationRosterBoard .v-roster-card{background:white;border:1px solid #cfdee5;padding:12px;border-radius:12px;min-width:0} #leyeVacationRosterBoard .v-roster-card>summary{cursor:pointer;font-weight:700;overflow-wrap:anywhere} #leyeVacationRosterBoard .v-roster-card>summary:focus-visible{outline:2px solid #587a99;outline-offset:3px} #leyeVacationRosterBoard .v-roster-row{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid #e6eef1;overflow-wrap:anywhere} #leyeVacationRosterBoard .v-roster-row small{color:#526b7b;flex-shrink:0}';
- root.append(style,status,controls,total,cards);
+ const style=h('style');style.textContent='#leyeVacationRosterBoard [aria-pressed="true"]{background:#d9eafa;border-color:#587a99;color:#183d61} #leyeVacationRosterBoard select,#leyeVacationRosterBoard input{max-width:100%;min-width:0} #leyeVacationRosterBoard .v-roster-card{background:white;border:1px solid #cfdee5;padding:12px;border-radius:12px;min-width:0} #leyeVacationRosterBoard .v-roster-card>summary{cursor:pointer;font-weight:700;overflow-wrap:anywhere} #leyeVacationRosterBoard .v-roster-card>summary:focus-visible{outline:2px solid #587a99;outline-offset:3px} #leyeVacationRosterBoard .v-roster-row{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid #e6eef1;overflow-wrap:anywhere} #leyeVacationRosterBoard .v-roster-row>span{min-width:0;flex:1} #leyeVacationRosterBoard .v-roster-row small{color:#526b7b;flex-shrink:0} #leyeVacationRosterBoard .v-roster-row button{margin:0;padding:4px 8px;font-size:.82rem;flex-shrink:0} #leyeVacationRosterBoard .v-roster-edit{border:1px solid #c6d9d0;border-radius:12px;padding:14px;width:min(560px,calc(100vw - 20px));max-height:85vh;overflow:auto;box-sizing:border-box;color:#26382d;background:#fff} #leyeVacationRosterBoard .v-roster-edit::backdrop{background:#15252f88} #leyeVacationRosterBoard .v-roster-edit fieldset{border:1px solid #dbe5df;border-radius:8px;margin:8px 0;padding:8px} #leyeVacationRosterBoard .v-roster-date-list{display:flex;flex-wrap:wrap;gap:6px 12px} #leyeVacationRosterBoard .v-roster-date-list label{display:flex;align-items:center;gap:5px;min-width:0;width:auto;flex:0 1 auto} #leyeVacationRosterBoard .v-roster-date-list label span{white-space:nowrap} #leyeVacationRosterBoard .v-roster-date-list input[type=checkbox]{width:auto;min-width:16px;margin:0} #leyeVacationRosterBoard .v-roster-edit label.v-roster-field{display:grid;gap:4px;margin:8px 0} #leyeVacationRosterBoard .v-roster-edit .v-roster-changes{font-size:.88rem;max-height:170px;overflow:auto;background:#f5f8f6;padding:8px;border-radius:8px} #leyeVacationRosterBoard .v-roster-edit .v-roster-changes p{margin:3px 0} #leyeVacationRosterBoard .v-roster-edit-actions{position:sticky;bottom:0;padding:9px 0 2px;background:#fff;z-index:1;border-top:1px solid #e7eee9} #leyeVacationRosterBoard [hidden]{display:none!important}';
+ const editor=h('dialog',undefined,'v-roster-edit');editor.setAttribute('aria-label','調整寒暑托名冊');editor.addEventListener('cancel',e=>{if(saving)e.preventDefault()});
+ root.append(style,status,feedback,controls,total,cards,editor);
  function current(){return alive()&&root.isConnected}
- function records(){
-  return entry.payload.children.map(c=>({c,d:c.days.filter(x=>x.date===date.value),info:directory?.children.get(c.child_id)}));
- }
- function valid(row){return !excluded.has(row.c.child_id)&&row.d.length===1&&[null,16,17,18].includes(row.d[0].end)&&row.info?.active===true&&row.info.morning_class_id===row.c.original_class_id;}
- function rememberFolds(){
-  for(const item of cards.querySelectorAll('details[data-fold-key]')){if(item.open)holidayRosterExpanded.add(item.dataset.foldKey);else holidayRosterExpanded.delete(item.dataset.foldKey)}
- }
+ function records(){return entry.payload.children.map(c=>({c,d:Array.isArray(c.days)?c.days.filter(x=>x?.date===date.value):[],info:directory?.children.get(c.child_id)}));}
+ function valid(row){return validRosterIdentity(row.c,row.info,context)&&row.d.length===1&&validRosterDays(row.c,dates,groups);}
+ function canEdit(){return current()&&!loading&&!saving&&!uncertain&&typeof onSave==='function'&&rosterDraftEditable(entry)&&Array.isArray(directory?.staff)&&date.value>=taipeiToday()&&!entry.conflicts?.has(date.value)}
+ function rememberFolds(){for(const item of cards.querySelectorAll('details[data-fold-key]')){if(item.open)holidayRosterExpanded.add(item.dataset.foldKey);else holidayRosterExpanded.delete(item.dataset.foldKey)}}
  function render(){
   rememberFolds();cards.replaceChildren();total.textContent='';if(!current()||!directory)return;
   const rows=records(),clean=rows.filter(valid).map(r=>({...r,d:r.d[0]})),issues=rows.length-clean.length;
-  const enrolled=clean.filter(x=>x.d.end!=null),after=enrolled.filter(x=>x.d.end>16),absent=clean.filter(x=>x.d.end===null);
+  const enrolled=clean.filter(x=>x.d.end!=null),after=enrolled.filter(x=>x.d.end>16),absent=clean.filter(x=>x.d.end===null),neverEnrolled=clean.filter(x=>x.c.days.every(d=>d.end===null));
   const n=t=>enrolled.filter(x=>x.d.end===t).length;
-  total.textContent='當日加托 '+enrolled.length+' 人｜課托 '+after.length+' 人｜16:00 '+n(16)+' 人・17:00 '+n(17)+' 人・18:00 '+n(18)+' 人｜未排入 '+absent.length+' 人';
-  status.textContent='已匯入名冊 '+rows.length+' 人｜'+date.value+'｜行政草稿（非實際出勤）'+(issues?'｜'+issues+' 筆資料待核對，不列入正常統計':'');
-  for(const [v,b] of tabs)b.setAttribute('aria-pressed',String(v===mode));unassigned.textContent=mode==='unscheduled'?'返回名冊':'未排入當日';unassigned.setAttribute('aria-pressed',String(mode==='unscheduled'));
-  const periodGroups=groups.filter(g=>mode==='day'?g.period==='day':g.period!=='day').map(g=>g.name);
+  total.textContent='當日加托 '+enrolled.length+' 人｜課托 '+after.length+' 人｜16:00 '+n(16)+' 人・17:00 '+n(17)+' 人・18:00 '+n(18)+' 人｜未排入 '+absent.length+' 人｜'+neverLabel+' '+neverEnrolled.length+' 人';
+  status.textContent='已匯入名冊 '+rows.length+' 人｜'+date.value+'｜第 '+entry.plan.revision+' 版行政草稿（非實際出勤）'+(issues?'｜'+issues+' 筆資料待核對，不列入正常統計':'')+(!Array.isArray(directory.staff)?'｜教師身分未能核對，暫停調整':'')+(entry.conflicts?.has(date.value)?'｜服務日與其他計畫重疊，暫停調整':'')+(date.value<taipeiToday()?'｜已過日期僅供查看':'');
+  for(const [v,b] of tabs)b.setAttribute('aria-pressed',String(v===mode));unassigned.textContent=mode==='unscheduled'?'返回名冊':'未排入當日';unassigned.setAttribute('aria-pressed',String(mode==='unscheduled'));never.textContent=mode==='never'?'返回名冊':neverLabel;never.setAttribute('aria-pressed',String(mode==='never'));
+  const ordinaryMode=mode==='day'||mode==='after',periodGroups=groups.filter(g=>mode==='day'?g.period==='day':g.period!=='day').map(g=>g.name);
   const key=r=>mode==='day'?r.d.day_group:mode==='after'?r.d.after_group:directory.classes.get(r.c.original_class_id)?.name||'原班級待核對';
-  const base=mode==='day'?enrolled:mode==='after'?after:absent;
-  const keys=[...new Set([...(mode==='unscheduled'?[]:periodGroups),...base.map(r=>key(r)||'分班待核對')])];
+  const base=mode==='day'?enrolled:mode==='after'?after:mode==='never'?neverEnrolled:absent;
+  const keys=[...new Set([...(ordinaryMode?periodGroups:[]),...base.map(r=>key(r)||'分班待核對')])];
   const oldGroup=group.value,oldTime=time.value;options(group,[['','全部班級'],...keys.map(k=>[k,k])],oldGroup);
-  options(time,mode==='day'?[['','所有接回時間'],['16','16:00'],['17','17:00'],['18','18:00']]:mode==='after'?[['','所有接回時間'],['17','17:00'],['18','18:00']]:[['','所有幼生']],oldTime);time.hidden=mode==='unscheduled';
+  options(time,mode==='day'?[['','所有接回時間'],['16','16:00'],['17','17:00'],['18','18:00']]:mode==='after'?[['','所有接回時間'],['17','17:00'],['18','18:00']]:[['','所有幼生']],oldTime);time.hidden=!ordinaryMode;
   const q=search.value.trim(),filtered=base.filter(r=>(!group.value||(key(r)||'分班待核對')===group.value)&&(!time.value||Number(time.value)===r.d.end)&&(!q||r.info.name.includes(q)));
+  if(mode==='never'){const tip=h('p','整個假期均未排入托育的幼生；按「調整」即可選擇日期加入。');tip.style.gridColumn='1/-1';cards.append(tip);}
   for(const k of keys){if(group.value&&group.value!==k)continue;
    const list=filtered.filter(r=>(key(r)||'分班待核對')===k).sort((a,b)=>(a.d.end??0)-(b.d.end??0)||String(a.info.name).localeCompare(String(b.info.name),'zh-Hant'));
    if(q&&!list.length)continue;
    const box=h('details',undefined,'v-roster-card');box.dataset.foldKey=JSON.stringify([entry.plan.id,initialMode,mode,k]);box.open=holidayRosterExpanded.has(box.dataset.foldKey);box.addEventListener('toggle',()=>{if(box.isConnected){if(box.open)holidayRosterExpanded.add(box.dataset.foldKey);else holidayRosterExpanded.delete(box.dataset.foldKey)}});box.append(h('summary',k+'｜'+list.length+' 人'));
-   for(const r of list){const label=h('div',undefined,'v-roster-row'),left=h('span',r.info.name),original=directory.classes.get(r.c.original_class_id)?.name;if(mode!=='unscheduled'&&original&&original!==k){const orig=h('small','原 '+original);orig.style.cssText='display:block;color:#526b7b';left.append(orig)}label.append(left,h('small',r.d.end==null?'未排入':r.d.end+':00'));box.append(label)}
+   for(const r of list){const label=h('div',undefined,'v-roster-row'),left=h('span',r.info.name),original=directory.classes.get(r.c.original_class_id)?.name;if(ordinaryMode&&original&&original!==k){const orig=h('small','原 '+original);orig.style.cssText='display:block;color:#526b7b';left.append(orig)}
+    const adjust=btn('調整',()=>openEditor(r.c.child_id));adjust.setAttribute('aria-label','調整 '+r.info.name);adjust.disabled=!canEdit();if(adjust.disabled)adjust.title='限可調整的行政草稿服務日';
+    label.append(left,h('small',r.d.end==null?'未排入':r.d.end+':00'),adjust);box.append(label)
+   }
    if(!list.length)box.append(h('p','沒有符合條件的幼生'));cards.append(box)
   }
-  if(!cards.children.length)cards.append(h('p','沒有符合條件的幼生。'));
+  if(!keys.length||!filtered.length&&q)cards.append(h('p','沒有符合條件的幼生。'));
   if(issues){const warn=h('details');warn.append(h('summary','待核對 '+issues+' 筆（學籍、範圍或逐日資料異動）'));for(const r of rows.filter(x=>!valid(x))){if(excluded.has(r.c.child_id))warn.append(h('p','非營運範圍帳號'));else warn.append(h('p',(r.info?.name||'幼生資料無法對應')+'｜需至第三後台核對'))}cards.append(warn)}
  }
- async function readIds(table,fields,ids){
-  const result=[];for(let i=0;i<ids.length;i+=100){const {data,error}=await supabaseClient.from(table).select(fields).in('id',ids.slice(i,i+100));if(error)throw error;if(!Array.isArray(data))throw Error('名冊資料讀取未完成');result.push(...data)}return result;
+ function openEditor(id){
+  if(!canEdit())return;const row=records().find(r=>r.c.child_id===id);if(!row||!valid(row))return;
+  editor.replaceChildren();const currentDay=row.d[0];const name=h('h3','調整｜'+row.info.name),intro=h('p','只修改勾選的服務日與該幼生，其他幼生、教師班表均保持原樣。');
+  const dateBox=h('fieldset'),dateList=h('div',undefined,'v-roster-date-list');dateBox.append(h('legend','調整日期（可複選）'),dateList);
+  const checks=[];
+  for(const day of dates){const c=h('input');c.type='checkbox';c.value=day;c.disabled=day<taipeiToday()||entry.conflicts?.has(day);c.checked=!c.disabled&&day===date.value;c.setAttribute('aria-label','調整日期 '+day);const l=h('label');l.append(c,h('span',day.slice(5).replace('-','/')+'（'+'日一二三四五六'[new Date(day+'T12:00:00Z').getUTCDay()]+'）'));dateList.append(l);checks.push(c)}
+  const all=btn('勾選所有未過服務日',()=>{for(const c of checks)if(!c.disabled)c.checked=true;preview()}),none=btn('清除勾選',()=>{for(const c of checks)c.checked=false;preview()});dateBox.append(all,none);
+  const pickup=h('select'),dayGroup=h('select'),afterGroup=h('select');
+  const field=(title,input)=>{const l=h('label',undefined,'v-roster-field');l.append(h('span',title),input);input.setAttribute('aria-label',title);return l};
+  const pickupField=field('接回時間／參加方式',pickup),dayField=field('白天班',dayGroup),afterField=field('課後班',afterGroup);
+  options(pickup,[['none','不參加（取消本日托育）'],['16','16:00 接回（僅白天班）'],['17','17:00 接回'],['18','18:00 接回']],currentDay.end==null?'none':String(currentDay.end));
+  options(dayGroup,[['','選擇白天班'],...[...new Set(groups.filter(g=>g.period==='day'&&groupMatches(groups,'day',g.name,16)).map(g=>g.name))].map(x=>[x,x])],currentDay.day_group||'');
+  const currentText=h('p','原安排｜'+date.value+'：'+rosterText(currentDay));
+  const changes=h('div',undefined,'v-roster-changes'),error=h('p');error.setAttribute('role','status');error.style.color='#9c3428';
+  const save=btn('確認儲存草稿',saveChanges),close=btn('關閉',()=>{if(!saving)editor.close()});save.className='btn btnGreen';
+  const notice=h('small','本操作僅儲存行政草稿，不會產生實際出勤、扣費、退費、家長通知或正式營運異動。師生比例與退費另由行政核對。');
+  const makeChange=()=>({childId:id,dates:checks.filter(c=>c.checked&&!c.disabled).map(c=>c.value),end:pickup.value==='none'?null:Number(pickup.value),dayGroup:dayGroup.value,afterGroup:afterGroup.value});
+  function syncGroups(first=false){
+   const end=pickup.value==='none'?null:Number(pickup.value);dayField.hidden=end===null;afterField.hidden=end===null||end===16;
+   const prev=first?currentDay.after_group:afterGroup.value,eligible=groups.filter(g=>g.period!=='day'&&groupMatches(groups,'after',g.name,end));
+   options(afterGroup,[['','選擇課後班'],...[...new Set(eligible.map(g=>g.name))].map(x=>[x,x])],prev||'');
+   preview()
+  }
+  function preview(){
+   changes.replaceChildren();error.textContent='';save.disabled=true;if(saving||uncertain)return null;
+   try{const result=buildHolidayRosterChange(entry,context,row.info,directory.staff,makeChange(),taipeiToday(),entry.conflicts||new Set());if(!result.diff.length){changes.textContent='目前沒有異動。';return null}
+    changes.append(h('strong','將調整 '+result.diff.length+' 個服務日'));
+    const counts=new Map(result.diff.map(x=>[x.before.date,{day:0,after:0}]));
+    for(const c of entry.payload.children)if(validRosterIdentity(c,directory.children.get(c.child_id),context)&&validRosterDays(c,dates,groups))for(const d of c.days){const n=counts.get(d.date);if(n){if(d.end!==null)n.day++;if(d.end>16)n.after++}}
+    for(const x of result.diff){
+     const n=counts.get(x.before.date),newDay=n.day+Number(x.after.end!==null)-Number(x.before.end!==null),newAfter=n.after+Number(x.after.end>16)-Number(x.before.end>16);
+     const line=h('p',x.before.date+'｜'+rosterText(x.before)+' → '+rosterText(x.after)),numbers=h('small','加托 '+n.day+' → '+newDay+' 人｜課托 '+n.after+' → '+newAfter+' 人');numbers.style.cssText='display:block;color:#526b7b';line.append(numbers);changes.append(line)
+    }
+    save.disabled=false;return result;
+   }catch(e){error.textContent=vacationError(e).replace('月班表','名冊');return null}
+  }
+  async function saveChanges(){
+   if(saving||!canEdit()||!preview())return;const change=makeChange();saving=true;save.disabled=true;close.disabled=true;
+   for(const c of [...checks,pickup,dayGroup,afterGroup,all,none])c.disabled=true;error.style.color='#35516b';error.textContent='重新核對行政權限、學籍、最新版本及班表後，再儲存草稿…';
+   try{const count=await onSave(change);if(!current())return;feedback.textContent='已儲存第 '+entry.plan.revision+' 版行政草稿｜'+row.info.name+' '+count+' 日異動（不影響正式出勤、收費及通知）。';editor.close();}
+   catch(e){uncertain=true;if(current()){error.style.color='#9c3428';error.textContent=vacationError(e).replace('月班表','名冊')+' 請關閉並按「更新名冊」後再操作。';feedback.textContent='儲存結果需重新核對，已暫停調整。'}}
+   finally{saving=false;close.disabled=false;if(current())render()}
+  }
+  pickup.onchange=()=>syncGroups();dayGroup.onchange=afterGroup.onchange=preview;for(const c of checks)c.onchange=preview;
+  editor.append(name,intro,dateBox,currentText,pickupField,dayField,afterField,changes,error,notice,h('div',undefined,'scheduleDbControls v-roster-edit-actions'));editor.lastChild.append(save,close);syncGroups(true);
+  editor.showModal();
  }
  async function load(){
   if(loading||!current())return;loading=true;const token=++request,source=selectedId();directory=null;rememberFolds();cards.replaceChildren();total.textContent='';status.textContent='正在核對幼生姓名與原班級…';reload.disabled=true;
   try{await verify();if(!current()||token!==request||source!==selectedId())return;
    const ids=[...new Set(entry.payload.children.filter(c=>!excluded.has(c.child_id)).map(c=>c.child_id))],classIds=[...new Set(entry.payload.children.map(c=>c.original_class_id).filter(Boolean))];
-   const [children,classes]=await Promise.all([readIds('children','id,name,morning_class_id,active',ids),readIds('classes','id,name',classIds)]);
-   if(!current()||token!==request||selectedId()!==source)return;
+   const [children,classes,staff]=await Promise.all([readRosterIds('children','id,name,morning_class_id,active',ids),readRosterIds('classes','id,name',classIds),readRosterIds('staff','id,role,active',[...new Set((entry.payload.shifts||[]).map(t=>t.staff_id))]).catch(()=>null)]);
+   if(!current()||token!==request||source!==selectedId())return;
    await verify();if(!current()||token!==request||source!==selectedId())return;
-   directory={children:new Map(children.map(x=>[x.id,x])),classes:new Map(classes.map(x=>[x.id,x]))};render()
+   directory={children:new Map(children.map(x=>[x.id,x])),classes:new Map(classes.map(x=>[x.id,x])),staff};loading=false;render()
   }catch(e){if(current()&&token===request)status.textContent='幼生名冊讀取未完成：'+vacationError(e).replace('月班表','名冊')}
   finally{loading=false;reload.disabled=false}
  }
  date.onchange=group.onchange=time.onchange=search.oninput=render;
- root.selectedDate=()=>date.value;root.start=()=>{if(!directory)load();else render()};root.clear=()=>{request++;directory=null;rememberFolds();cards.replaceChildren();total.textContent=''};
+ root.selectedDate=()=>date.value;root.start=()=>{if(!directory)load();else render()};root.clear=()=>{request++;directory=null;if(editor.open)editor.close();rememberFolds();cards.replaceChildren();total.textContent=''};
  return root
 }
 let rosterEntries=[],rosterContext=null,rosterAuth=null,rosterVersion=0,rosterPane=null,rosterPlanId=null,availabilityVersion=0;
@@ -183,7 +298,7 @@ async function checkRosterAvailability(){
   const available=plans.filter(gate).sort((a,b)=>a.plan.days[0].localeCompare(b.plan.days[0]));
   if(!available.length){updateAvailability('假期名冊於第三後台匯入、托育開始前30天開放。',false);return false}
   const context=await rpc('leye_four_intake_context');if(!alive())return false;if(!Array.isArray(context?.children))throw Error('名冊範圍未能核對');
-  const found=await Promise.all(available.map(async plan=>{const payload=await rpc('leye_four_intake_open',{p_id:plan.plan.four_intake_id});if(payload?.schema!==1||!Array.isArray(payload.children)||!payload.children.length||JSON.stringify(payload.dates)!==JSON.stringify(plan.plan.days))return null;return {plan,payload}}));if(!alive())return false;
+  const found=await Promise.all(available.map(async plan=>{const payload=await rpc('leye_four_intake_open',{p_id:plan.plan.four_intake_id});if(payload?.schema!==1||!Array.isArray(payload.children)||!payload.children.length||JSON.stringify(payload.dates)!==JSON.stringify(plan.plan.days))return null;return {plan,payload,conflicts:rosterConflicts(plan,plans)}}));if(!alive())return false;
   rosterEntries=found.filter(Boolean);rosterContext=context;rosterAuth={staffId,userId};const chosen=rosterEntries.find(e=>e.plan.id===rosterPlanId)||rosterEntries[0];
   updateAvailability(chosen?'':'請先在第三後台完成幼生名冊匯入。',!!chosen,chosen?.plan.plan.kind);return !!chosen;
  }catch(e){if(alive())updateAvailability('假期名冊尚未開放：'+vacationError(e),false);return false}
@@ -195,7 +310,7 @@ async function openRoster(mode,initialDay){
  const select=h('select');select.setAttribute('aria-label','寒暑托計畫');const chosen=rosterEntries.find(e=>e.plan.plan.days.includes(initialDay))||rosterEntries.find(e=>e.plan.id===rosterPlanId)||rosterEntries[0];options(select,rosterEntries.map(e=>[e.plan.id,e.plan.plan.title]),chosen.plan.id);select.hidden=rosterEntries.length<2;
  const sub=h('div');host.append(select,sub);
  function load(e,day){if(!alive()||!gate(e.plan))return;rosterPlanId=e.plan.id;rosterPane?.clear?.();sub.replaceChildren();updateAvailability('',true,e.plan.plan.kind);
-  rosterPane=holidayRosterBoard(e,rosterContext,day,alive,()=>verifyAdmin(staffId,userId),mode,true,async day=>{clearRoster();const version=rosterVersion;host.append(h('p','正在更新名冊…'));const ok=await checkRosterAvailability();if(version!==rosterVersion||host.hidden||!isAdmin())return;if(ok)openRoster(mode,day);else setRosterView('day')});sub.append(rosterPane);rosterPane.start();}
+  const board=holidayRosterBoard(e,rosterContext,day,alive,()=>verifyAdmin(staffId,userId),mode,true,async day=>{clearRoster();const version=rosterVersion;host.append(h('p','正在更新名冊…'));const ok=await checkRosterAvailability();if(version!==rosterVersion||host.hidden||!isAdmin())return;if(ok)openRoster(mode,day);else setRosterView('day')},change=>saveHolidayRosterEdit(e,change,staffId,userId,()=>alive()&&rosterPane===board&&board.isConnected&&rosterPlanId===e.plan.id));rosterPane=board;sub.append(board);board.start();}
  select.onchange=()=>load(rosterEntries.find(e=>e.plan.id===select.value),null);load(chosen,initialDay)
 }
 const state=new WeakMap();let requestedFocus=null;
