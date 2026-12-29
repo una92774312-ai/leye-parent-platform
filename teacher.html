@@ -1326,6 +1326,7 @@ window.leyeUiMessage=leyeUiMessage;
 .leyeRotationDialog .rotationClose{flex:0 0 42px;width:42px;height:42px;min-height:42px;padding:0;border-radius:50%;background:#f1f4f0;color:#24382a;font-size:29px;line-height:1}
 .leyeRotationDialog .rotationClose:hover{background:#e2e9df}
 .leyeRotationDialog .rotationClose:focus-visible,.leyeRotationDialog summary:focus-visible{outline:3px solid #388456;outline-offset:3px}
+.leyeRotationDialog [hidden]{display:none!important}
 .leyeRotationDialog .rotationSection{padding:0;border:1px solid #dce7db;border-radius:12px;margin:12px 0;overflow:hidden;background:#fff}
 .leyeRotationDialog .rotationSection summary{display:flex;flex-direction:column;gap:5px;position:relative;cursor:pointer;list-style:none;padding:17px 42px 17px 15px;min-height:48px;justify-content:center}
 .leyeRotationDialog .rotationSection summary::-webkit-details-marker{display:none}
@@ -1399,14 +1400,14 @@ window.leyeUiMessage=leyeUiMessage;
 <div class="leyeRotationHead"><div class="workTitle" id="teacherGreeting">🌿 今天也辛苦了，老師！</div><div class="leyeTeacherHeaderActions"><button class="leyeRotationOpen" id="leyeRotationOpen" onclick="openTeacherRotation()" type="button">📅 教師輪值</button><button class="leyeRotationOpen leyeTeacherRefresh" id="teacherRefreshBtn" onclick="refreshTeacherData()" type="button" disabled>↻ 更新資料</button></div></div>
 <div id="teacherRefreshStatus" role="status" aria-live="polite"></div>
 <div class="workSub">
-              孩子們今天需要留意的事，都幫您整理在這裡了。
+              第一後台｜教職員日常：查看班級、確認接送與導師輪值。
             </div>
 <div class="roleBadge" id="roleBadge">—</div>
 <section aria-label="每天給老師的一點溫柔" class="warmQuote">
 <div class="warmQuoteText" id="warmQuoteText">今天也辛苦了，記得好好照顧自己。</div>
 <div class="warmQuoteAuthor" id="warmQuoteAuthor">—— 樂業附幼・暖心小語</div>
 </section>
-<a class="adminPortalBtn hidden" href="admin.html?v=19" id="adminPortalBtn" onclick="prepareAdminPortal(event)">
+<a class="adminPortalBtn hidden" href="admin.html?v=20261229-journey-v1" id="adminPortalBtn" onclick="prepareAdminPortal(event)">
               ⚙️ 進入行政管理平台
             </a>
 <div class="scopeGrid" id="teacherScopeGrid">
@@ -1924,6 +1925,7 @@ async function loadTeacherScope(){
 
   if(error){
     console.error("get_teacher_scope error:", error);
+    scopeBox.className="status show error";scopeBox.textContent="暫時無法確認班級權限，請按「更新資料」重試；不代表沒有分配班級。";
     throw new Error(
       "老師權限範圍讀取失敗。"
     );
@@ -1938,7 +1940,10 @@ async function loadTeacherScope(){
   el("specialScope").textContent = classNamesText(special);
 
   scopeBox.className = "status show ok";
-  scopeBox.textContent = ""; 
+  if(!morning.length&&!aftercare.length&&!special.length){
+    scopeBox.className="status show info";
+    scopeBox.textContent="目前尚未分配可查看班級，請行政老師核對 LINE 綁定與班級／課後排班設定；確認後按「更新資料」。";
+  }else scopeBox.textContent="";
   ["morning","aftercare","special"].forEach(key=>{const card=el(key+"ScopeCard");const list=key==="morning"?morning:key==="aftercare"?aftercare:special;if(card)card.style.display=list.length?"":"none";});
   el("morningScopeCard").querySelector(".scopeLabel").textContent="班級幼兒概況";
   el("teacherScopeGrid").style.display="none";
@@ -4350,8 +4355,8 @@ function prepareAdminPortal(event){
     "leye-admin-manual-logout"
   );
 
-  window.location.href =
-    "admin.html?v=18";
+  // Use the same versioned address that the visible button advertises.
+  window.location.href = event.currentTarget.href;
 }
 
 async function establishTeacherSession(
@@ -4447,7 +4452,7 @@ async function establishTeacherSession(
       {};
 
     el("roleBadge").textContent = roleLabel(staff.role);
-    el("adminPortalBtn").textContent=staff.role==="admin_viewer"?"👀 進入行政查看平台":"⚙️ 進入行政管理平台";
+    el("adminPortalBtn").textContent=staff.role==="admin_viewer"?"👀 進入第二後台（行政查看）":"⚙️ 進入第二後台（行政日常）";
     const hour=Number(new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Taipei",hour:"2-digit",hourCycle:"h23"}).format(new Date()));
     const greeting=hour<11?"早安":hour<17?"午安":"晚安";
     el("teacherGreeting").textContent=`🌿 ${greeting}，${staff.display_name||authData?.staff?.name||statusData?.staff?.name||"老師"}老師！`;
@@ -4916,29 +4921,40 @@ function rotationMondayISO(date=new Date()){
 function rotationTodayISO(){const parts=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const get=k=>parts.find(x=>x.type===k)?.value;return `${get('year')}-${get('month')}-${get('day')}`;}
 function rotationMessage(message){el('leyeRotationStatus').textContent=message;}
 function rotationClassId(){return el('leyeRotationClass').value;}
+let leyeRotationReadSerial=0,leyeRotationReadyClass="";
+function leyeRotationFormsReady(readyClass="",openIndices=[]){
+ leyeRotationReadyClass=readyClass;
+ el('leyeRotationDialog').querySelectorAll('details.rotationSection').forEach((section,index)=>{section.open=!!readyClass&&openIndices.includes(index);section.hidden=!readyClass;});
+ if(!readyClass){for(const id of ['leyeRotationFirst','leyeRotationSubstitute','leyeRotationLeaveTeacher'])el(id).replaceChildren();}
+}
+function leyeRotationCanEdit(){
+ if(el('leyeRotationDialog').open&&leyeRotationReadyClass&&leyeRotationReadyClass===rotationClassId())return true;
+ rotationMessage('請先確認可管理班級與輪值資料，再進行設定。');return false;
+}
 function validMonday(value){return /^\d{4}-\d{2}-\d{2}$/.test(value)&&new Date(value+'T12:00:00Z').getUTCDay()===1;}
 async function openTeacherRotation(){
- const dialog=el('leyeRotationDialog');dialog.querySelectorAll('details.rotationSection').forEach(section=>section.open=false);dialog.showModal();rotationMessage('正在讀取可管理班級…');
+ const dialog=el('leyeRotationDialog');const serial=++leyeRotationReadSerial;leyeRotationFormsReady();teacherRotationClasses=[];el('leyeRotationClass').replaceChildren();el('leyeRotationClassPicker').hidden=true;el('leyeRotationOwnClass').hidden=true;dialog.showModal();rotationMessage('正在讀取可管理班級…');
  el('leyeRotationStart').value=rotationMondayISO();el('leyeRotationOverrideWeek').value=rotationMondayISO();const today=rotationTodayISO();el('leyeRotationLeaveStart').value=today;el('leyeRotationLeaveEnd').value=today;
  try{
-  const {data,error}=await teacherSupabase.rpc('teacher_rotation_my_classes');if(error)throw error;
+  const {data,error}=await teacherSupabase.rpc('teacher_rotation_my_classes');if(serial!==leyeRotationReadSerial||!dialog.open)return;if(error)throw error;
   teacherRotationClasses=Array.isArray(data)?data:[];
   el('leyeRotationClass').replaceChildren();
   for(const c of teacherRotationClasses){const opt=document.createElement('option');opt.value=c.class_id;opt.textContent=c.class_name||c.class_id;el('leyeRotationClass').appendChild(opt);}
   const single=teacherRotationClasses.length===1;
-  el('leyeRotationClassPicker').hidden=single;
+  el('leyeRotationClassPicker').hidden=single||!teacherRotationClasses.length;
   el('leyeRotationOwnClass').hidden=!single;
   if(single)el('leyeRotationOwnClass').textContent='所屬班級：'+(teacherRotationClasses[0].class_name||teacherRotationClasses[0].class_id);
-  if(!teacherRotationClasses.length){rotationMessage('目前沒有可設定輪值的原班，請聯絡行政確認兩位導師的班級權限。');return;}
+  if(!teacherRotationClasses.length){rotationMessage('目前沒有可設定每週輪值的原班。原班導師請行政老師核對班級權限；課後或支援老師若需代班，請行政老師於日常行政平台安排。');return;}
   await loadTeacherRotation();
- }catch(err){rotationMessage('尚無法讀取輪值設定：'+(leyeUiMessage(err)||'請稍後重試')+'。請確認教師登入狀態及班級權限。');}
+ }catch(err){if(serial!==leyeRotationReadSerial||!dialog.open)return;rotationMessage('尚無法讀取輪值設定：'+(leyeUiMessage(err)||'請稍後重試')+'。請確認教師登入狀態及班級權限。');}
 }
 async function loadTeacherRotation(){
- const classId=rotationClassId();if(!classId)return;
+ const serial=++leyeRotationReadSerial,classId=rotationClassId(),previousOpen=leyeRotationReadyClass===classId?[...el('leyeRotationDialog').querySelectorAll('details.rotationSection')].map((x,i)=>x.open?i:-1):[];leyeRotationFormsReady();if(!classId)return;
  rotationMessage('正在讀取輪值…');
  try{
-  const {data,error}=await teacherSupabase.rpc('teacher_rotation_get',{p_class_id:classId});if(error)throw error;
+  const {data,error}=await teacherSupabase.rpc('teacher_rotation_get',{p_class_id:classId});if(serial!==leyeRotationReadSerial||classId!==rotationClassId()||!el('leyeRotationDialog').open)return;if(error)throw error;
   const row=typeof data==='string'?JSON.parse(data):data;
+  if(!Array.isArray(row?.teachers)||new Set(row.teachers.map(t=>t.id).filter(Boolean)).size!==2||row.teachers.length!==2){rotationMessage('目前需兩位有效導師才能設定輪值；請行政老師核對原班分配。');return;}
   for(const id of ['leyeRotationFirst','leyeRotationSubstitute','leyeRotationLeaveTeacher']){
    const select=el(id);select.replaceChildren();
    for(const m of (row.teachers||[])){const option=document.createElement('option');option.value=m.id;option.textContent=m.name;select.appendChild(option);}
@@ -4946,8 +4962,9 @@ async function loadTeacherRotation(){
   if(row.anchor_week)el('leyeRotationStart').value=row.anchor_week;
   if(row.first_staff_id)el('leyeRotationFirst').value=row.first_staff_id;
   if(row.this_week_staff_id)el('leyeRotationSubstitute').value=row.this_week_staff_id;const other=(row.teachers||[]).find(t=>t.id!==row.this_week_staff_id);if(other)el('leyeRotationLeaveTeacher').value=other.id;
-  rotationMessage(`本週：${row.this_week_name||'尚未設定'}\n下週：${row.next_week_name||'尚未設定'}\n${row.teachers?.length===2?'兩位導師已確認':'需要兩位有效導師才能設定'}`);
- }catch(err){rotationMessage('讀取失敗：'+(leyeUiMessage(err)||'未知錯誤'));}
+  leyeRotationFormsReady(classId,previousOpen);
+  rotationMessage(`本週：${row.this_week_name||'尚未設定'}\n下週：${row.next_week_name||'尚未設定'}\n兩位導師已確認`);
+ }catch(err){if(serial!==leyeRotationReadSerial||classId!==rotationClassId()||!el('leyeRotationDialog').open)return;rotationMessage('讀取失敗：'+(leyeUiMessage(err)||'未知錯誤'));}
 }
 function rotationLeaveValues(){
  const start=el('leyeRotationLeaveStart').value,end=el('leyeRotationLeaveEnd').value,staff=el('leyeRotationLeaveTeacher').value;
@@ -4958,6 +4975,7 @@ function rotationLeaveValues(){
  return {p_class_id:rotationClassId(),p_start_date:start,p_end_date:end,p_staff_id:staff};
 }
 async function saveTeacherRotationLeave(){
+ if(!leyeRotationCanEdit())return;
  const status=el('leyeRotationLeaveStatus');let args;
  try{args=rotationLeaveValues();}catch(e){status.textContent=leyeUiMessage(e);return;}
  if(!window.confirm(`確定由指定導師在 ${args.p_start_date} 至 ${args.p_end_date} 代班？其他日期仍依原本輪值。`))return;
@@ -4967,6 +4985,7 @@ async function saveTeacherRotationLeave(){
  status.textContent='代班已儲存。';await loadTeacherRotation();
 }
 async function clearTeacherRotationLeave(){
+ if(!leyeRotationCanEdit())return;
  const status=el('leyeRotationLeaveStatus');let args;
  try{args=rotationLeaveValues();}catch(e){status.textContent=leyeUiMessage(e);return;}
  if(!window.confirm(`確定取消 ${args.p_start_date} 至 ${args.p_end_date} 的代班？`))return;
@@ -4976,6 +4995,7 @@ async function clearTeacherRotationLeave(){
  status.textContent='指定日期已恢復自動輪值。';await loadTeacherRotation();
 }
 async function saveTeacherRotation(){
+ if(!leyeRotationCanEdit())return;
  const cls=rotationClassId(),week=el('leyeRotationStart').value,first=el('leyeRotationFirst').value;
  if(!validMonday(week)){rotationMessage('起始週必須是星期一。');return;}
  if(!first||!window.confirm('確認重新設定此班輪值？這會改變後續每週的自動輪替。'))return;
@@ -4983,6 +5003,7 @@ async function saveTeacherRotation(){
  if(error){rotationMessage('儲存失敗：'+leyeUiMessage(error));return;}await loadTeacherRotation();
 }
 async function saveTeacherRotationOverride(){
+ if(!leyeRotationCanEdit())return;
  const cls=rotationClassId(),week=el('leyeRotationOverrideWeek').value,staff=el('leyeRotationSubstitute').value;
  if(!validMonday(week)){rotationMessage('指定週必須是星期一。');return;}
  if(!staff||!window.confirm('確定由所選導師代班整週？下一週仍依原本順序輪替。'))return;
@@ -4990,6 +5011,7 @@ async function saveTeacherRotationOverride(){
  if(error){rotationMessage('設定失敗：'+leyeUiMessage(error));return;}await loadTeacherRotation();
 }
 async function clearTeacherRotationOverride(){
+ if(!leyeRotationCanEdit())return;
  const week=el('leyeRotationOverrideWeek').value;if(!validMonday(week))return;
  if(!window.confirm('取消該週手動指定，恢復自動輪值？'))return;
  const {error}=await teacherSupabase.rpc('teacher_rotation_clear_override',{p_class_id:rotationClassId(),p_week_start:week});

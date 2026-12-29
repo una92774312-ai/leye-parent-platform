@@ -303,15 +303,20 @@ async function checkRosterAvailability(){
   updateAvailability(chosen?'':'請先在第三後台完成幼生名冊匯入。',!!chosen,chosen?.plan.plan.kind);return !!chosen;
  }catch(e){if(alive())updateAvailability('假期名冊尚未開放：'+vacationError(e),false);return false}
 }
-async function openRoster(mode,initialDay){
- initialDay=initialDay||rosterPane?.selectedDate?.();clearRoster();const token=rosterVersion,host=document.getElementById('holidayRosterContainer');if(!host||!rosterAuth||!rosterEntries.length||!isAdmin())return;
+async function openRoster(mode,initialDay,requestedPlanId=null){
+ initialDay=initialDay||(!requestedPlanId?rosterPane?.selectedDate?.():null);clearRoster();const token=rosterVersion,host=document.getElementById('holidayRosterContainer');if(!host||!isAdmin())return false;
+ const unavailable='假期名冊目前未開放或已逾開放期間。請先確認第三後台資料與服務日期。';
+ const available=rosterEntries.filter(e=>gate(e.plan));
+ if(!rosterAuth||!available.length){host.append(h('p',unavailable));updateAvailability(unavailable,false);return false;}
  const {staffId,userId}=rosterAuth;
  const alive=()=>token===rosterVersion&&host.isConnected&&!host.hidden&&isAdmin()&&currentStaff.id===staffId&&currentUser.id===userId;
- const select=h('select');select.setAttribute('aria-label','寒暑托計畫');const chosen=rosterEntries.find(e=>e.plan.plan.days.includes(initialDay))||rosterEntries.find(e=>e.plan.id===rosterPlanId)||rosterEntries[0];options(select,rosterEntries.map(e=>[e.plan.id,e.plan.plan.title]),chosen.plan.id);select.hidden=rosterEntries.length<2;
+ const requested=requestedPlanId?available.find(e=>e.plan.id===requestedPlanId):null;
+ if(requestedPlanId&&!requested){host.append(h('p','指定寒暑假計畫尚未開放名冊。請確認第三後台已完成匯入，且服務開始前30天至假期結束之內。'));return false}
+ const select=h('select');select.setAttribute('aria-label','寒暑托計畫');const chosen=requested||available.find(e=>e.plan.plan.days.includes(initialDay))||available.find(e=>e.plan.id===rosterPlanId)||available[0];options(select,available.map(e=>[e.plan.id,e.plan.plan.title]),chosen.plan.id);select.hidden=available.length<2;
  const sub=h('div');host.append(select,sub);
- function load(e,day){if(!alive()||!gate(e.plan))return;rosterPlanId=e.plan.id;rosterPane?.clear?.();sub.replaceChildren();updateAvailability('',true,e.plan.plan.kind);
+ function load(e,day){if(!alive())return;if(!e||!gate(e.plan)){rosterPane?.clear?.();rosterPane=null;sub.replaceChildren(h('p',unavailable));updateAvailability(unavailable,available.some(x=>gate(x.plan)));return;}rosterPlanId=e.plan.id;rosterPane?.clear?.();sub.replaceChildren();updateAvailability('',true,e.plan.plan.kind);
   const board=holidayRosterBoard(e,rosterContext,day,alive,()=>verifyAdmin(staffId,userId),mode,true,async day=>{clearRoster();const version=rosterVersion;host.append(h('p','正在更新名冊…'));const ok=await checkRosterAvailability();if(version!==rosterVersion||host.hidden||!isAdmin())return;if(ok)openRoster(mode,day);else setRosterView('day')},change=>saveHolidayRosterEdit(e,change,staffId,userId,()=>alive()&&rosterPane===board&&board.isConnected&&rosterPlanId===e.plan.id));rosterPane=board;sub.append(board);board.start();}
- select.onchange=()=>load(rosterEntries.find(e=>e.plan.id===select.value),null);load(chosen,initialDay)
+ select.onchange=()=>load(available.find(e=>e.plan.id===select.value),null);load(chosen,initialDay);return true
 }
 const state=new WeakMap();let requestedFocus=null;
 function beforeLoad(target){const s=state.get(target);if(s?.board?.holidaySaving?.()){s.message('班表正在儲存，請稍候再換月份。');return false}if(s?.board?.holidayDirty?.()&&!confirm('班表有未儲存異動，確定放棄並重新讀取？'))return false;return true}

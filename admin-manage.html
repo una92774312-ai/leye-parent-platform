@@ -1453,11 +1453,11 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
         樂業附幼｜行政管理平台
       </a>
 <div class="subtitle">
-        行政設定與資料維護
+        第三後台｜園務設定 · 寒暑假與新學期準備
       </div>
 </div>
 <div class="adminHeaderActions">
-<a class="btn btnGray adminHeaderLink" href="admin.html">← 返回行政平台</a>
+<a class="btn btnGray adminHeaderLink" href="admin.html?v=20261229-journey-v1">← 日常行政平台</a>
 <button class="btn btnBlue" onclick="refreshAll()" type="button">↻ 更新資料</button>
 </div>
 </div>
@@ -1477,7 +1477,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
       開啟教職員平台
     </a>
 </div>
-</div><nav aria-label="行政功能分類" class="adminSectionNav"><h2>⚙️ 行政設定與資料管理</h2><p>管理休園日及家長 LINE 綁定；接送記點、收費與申請請至「行政平台」。</p><div class="adminNavLinks"><a href="#schoolClosedPanel">📅 休園日</a><a id="leyeHandoverLink" href="#leyeHandoverPanel" hidden>🏫 園務設定與學期草稿</a><a id="leyeVacationLink" href="#leyeVacationPanel" hidden>☀️ 寒暑假托育</a><a href="#parent-binding">🔗 家長綁定</a><a class="primary" href="admin.html">↩ 返回行政平台</a></div></nav>
+</div><nav aria-label="園務設定功能分類" class="adminSectionNav" id="leyeSettingsQuickNav" hidden><h2>⚙️ 園務設定與資料管理</h2><p>寒暑假與新學期目前只可準備及儲存草稿，尚未開放正式營運；今日申請、接送和收費請使用日常行政平台。</p><div class="adminNavLinks"><a href="#schoolClosedPanel">📅 休園日</a><a id="leyeHandoverLink" href="#leyeHandoverPanel" hidden>🏫 學期轉換</a><a id="leyeVacationLink" href="#leyeVacationPanel" hidden>☀️ 寒暑假草稿</a><a href="#parent-binding">🔗 家長綁定</a><a class="primary" href="admin.html?v=20261229-journey-v1">↩ 返回日常行政</a></div></nav><style>#leyeSettingsQuickNav[hidden],#leyeSettingsQuickNav [hidden]{display:none!important}</style>
 <div class="summaryGrid">
 <div class="summaryCard summaryAction" onclick="openRequestView('pending')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openRequestView('pending')}" role="button" tabindex="0">
 <div class="summaryLabel">待處理申請</div>
@@ -1567,13 +1567,13 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
 </div>
 </details>
 <details class="panel compactHolidayPanel adminSecondaryPanel" id="leyeHandoverPanel" hidden>
-<summary class="compactHolidaySummary"><span class="panelTitle">🏫 園務設定與新學期草稿</span></summary>
-<div class="compactHolidayBody"><p class="helper">先準備下一學期的名冊、教師、班級與支援排班，僅存草稿。正式生效目前關閉。</p><div class="handoverFields"><label>官方行事曆<select id="leyeHandoverOfficialTerm"><option value="">選擇學期（手動輸入也可以）</option><option value="115-1">115學年度上學期</option><option value="115-2">115學年度下學期</option></select></label><button id="leyeHandoverApplyOfficial" type="button" class="btn btnBlue">帶入官方上課日期</button></div><p class="helper" id="leyeHandoverOfficialInfo" role="status">日期取自<a href="https://www.tc.edu.tw/cms-file/6a4c8e1bdf3fbe262c0b1c14.pdf" target="_blank" rel="noopener noreferrer">臺中市教育局115學年度國小行事簡曆</a>（115年6月15日函）。未公告年度或園所調整可手動輸入；不會改動寒暑假實際托育日。</p><div class="handoverFields"><label>參考期開始<input id="leyeHandoverStart" type="date"></label><label>參考期結束<input id="leyeHandoverEnd" type="date"></label><button id="leyeHandoverLoad" type="button" class="btn btnBlue">載入園務參考名冊</button></div><p id="leyeHandoverStatus" role="status">尚未載入。</p><div id="leyeHandoverMount"></div></div>
+<summary class="compactHolidaySummary"><span class="panelTitle">🏫 學期轉換（草稿）</span></summary>
+<div class="compactHolidayBody"><p class="helper">選擇新學期日期 → 新增或開啟草稿 → 核對異動 → 儲存草稿。正式切換尚未開放。</p><div class="handoverFields"><label>官方行事曆<select id="leyeHandoverOfficialTerm"><option value="">選擇學期（手動輸入也可以）</option><option value="115-1">115學年度上學期</option><option value="115-2">115學年度下學期</option></select></label><button id="leyeHandoverApplyOfficial" type="button" class="btn btnBlue">帶入學期日期</button></div><p class="helper" id="leyeHandoverOfficialInfo" role="status">日期取自<a href="https://www.tc.edu.tw/cms-file/6a4c8e1bdf3fbe262c0b1c14.pdf" target="_blank" rel="noopener noreferrer">臺中市教育局115學年度國小行事簡曆</a>（115年6月15日函）。未公告年度或園所調整可手動輸入；不會改動寒暑假實際托育日。</p><div class="handoverFields"><label>新學期開始日<input id="leyeHandoverStart" type="date"></label><label>新學期結束日<input id="leyeHandoverEnd" type="date"></label><button id="leyeHandoverLoad" type="button" class="btn btnBlue">讀取現有名冊</button></div><p id="leyeHandoverStatus" role="status">尚未載入。</p><div id="leyeHandoverMount"></div></div>
 </details><style>#leyeHandoverPanel[hidden],#leyeHandoverLink[hidden],#leyeHandoverPanel [hidden]{display:none!important}#leyeHandoverPanel .handoverFields,#leyeHandoverMount section>div{display:flex;gap:8px;flex-wrap:wrap}#leyeHandoverPanel label{display:inline-flex;flex-direction:column;gap:5px;min-width:125px;margin:5px;max-width:100%;font-weight:600}#leyeHandoverPanel input,#leyeHandoverPanel select,#leyeHandoverPanel textarea,#leyeHandoverPanel button{font:inherit;padding:8px;max-width:100%;min-height:42px;box-sizing:border-box}#leyeHandoverMount section{border:1px solid #dfe7e9;border-radius:10px;padding:10px;margin:10px 0}#leyeHandoverMount button{margin:4px}#leyeHandoverMount{overflow:auto}@media(max-width:560px){#leyeHandoverPanel label{display:flex;width:100%;min-width:0;margin:4px 0}#leyeHandoverMount button{max-width:100%}}</style>
 <details class="panel compactHolidayPanel adminSecondaryPanel" id="leyeVacationPanel" hidden>
 <summary class="compactHolidaySummary"><span class="panelTitle">☀️ 寒暑假托育模式</span></summary>
 <div class="compactHolidayBody">
-<p class="vcnotice">建立寒暑假計畫、報名名冊、臨時加托及當日應收試算。儲存的是草稿，不會改變正式接送、LINE 或收費紀錄。</p>
+<p class="vcnotice">依序設定日期與班級、上傳四份資料、檢查並儲存草稿。正式接送、LINE 與收費不會變更。</p>
 <button id="vcLoad" type="button" class="btn btnBlue">讀取寒暑假計畫</button><p id="vcStatus" role="status" class="helper"></p>
 <div id="vcWorkspace" hidden>
 <div class="vcrow"><label>已儲存的計畫<select id="vcPlans"></select></label><button id="vcNew" type="button" class="btn btnGray">＋ 新增計畫</button><button id="vcOpen" type="button" class="btn btnGray">開啟</button></div>
@@ -1726,7 +1726,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
 </details>
 </details>
 </div>
-<div class="panel"><a class="btn btnGreen" href="admin.html#staff-management">前往行政管理平台：臨時代課／老師與課後班管理</a></div><section class="panel" id="substitutionPanel" style="display:none!important">
+<div class="panel"><a class="btn btnGreen" href="admin.html?v=20261229-journey-v1#staff-management">前往第二後台：日常名冊、排班與代課</a></div><section class="panel" id="substitutionPanel" style="display:none!important">
 <div class="panelTitle">🔄 臨時代課安排（限行政管理）</div>
 <p class="helper">選擇日期及班級後自動帶入當日負責老師；代課候選名單僅列出當天沒有課後班職務的人員。代課只調整指定日期，不變更固定排班。</p>
 <div class="staffEditGrid">
@@ -2111,6 +2111,20 @@ const $ =
 ==================================================
 */
 
+function leyeOpenSettingsQuickTarget(hash){
+ if(currentStaff?.role!=="admin"||currentStaff?.active!==true)return false;
+ const id=String(hash||"").replace(/^#/,"");
+ if(!["schoolClosedPanel","leyeHandoverPanel","leyeVacationPanel","parent-binding"].includes(id))return false;
+ const target=$(id);if(!target||target.hidden||getComputedStyle(target).display==="none")return false;
+ if(target.tagName==="DETAILS")target.open=true;
+ if(target.classList.contains("panelAutoCollapsed"))setPanelCollapsed(target,false,0);
+ target.scrollIntoView({behavior:"smooth",block:"start"});return true;
+}
+function leyeInstallSettingsQuickNav(){
+ const nav=$("leyeSettingsQuickNav");if(!nav||nav.dataset.quickReady)return;nav.dataset.quickReady="1";
+ nav.addEventListener("click",e=>{const link=e.target.closest('a[href^="#"]');if(!link||link.hidden)return;const hash=link.getAttribute("href");e.preventDefault();if(leyeOpenSettingsQuickTarget(hash)){if(location.hash!==hash)history.pushState(null,"",hash);}});
+}
+
 async function validateAdmin(){
 
   if(
@@ -2141,7 +2155,7 @@ async function validateAdmin(){
     staff;
   $("leyeVacationPanel").hidden=false; $("leyeVacationLink").hidden=false;
   window.LeyeHandoverMount?.show();
-  if(location.hash==="#leyeVacationPanel")$("leyeVacationPanel").open=true;
+  $("leyeSettingsQuickNav").hidden=false;
 
 
   sessionStorage.removeItem(
@@ -2173,22 +2187,8 @@ async function validateAdmin(){
 
   await refreshAll();
 
-  if(
-    window.location.hash ===
-    "#staff-management"
-  ){
-    setTimeout(
-      () => {
-        document
-          .getElementById("staff-management")
-          ?.scrollIntoView({
-            behavior:"smooth",
-            block:"start"
-          });
-      },
-      100
-    );
-  }
+  // Explicit settings deep-link navigation opens the target; reload keeps lists collapsed.
+  if(performance.getEntriesByType?.("navigation")?.[0]?.type!=="reload")leyeOpenSettingsQuickTarget(location.hash);
 
 
   return true;
@@ -8059,6 +8059,7 @@ async function submitAftercareSubstitution(){
 async function main(){
 
   installPanelCollapsers();
+  leyeInstallSettingsQuickNav();
 
   const closedPanel=$("schoolClosedPanel");
   if(closedPanel){
@@ -8469,7 +8470,7 @@ function renderSemesterPickupPoints(){
 </div>
 
 
-<script src="leye-vacation-draft-v26.js?v=20261229-warm-macaron-v1"></script>
-<script src="leye-handover-draft-v12.js?v=20261228-prompt-zh-v1"></script>
+<script src="leye-vacation-draft-v26.js?v=20261229-third-flow-vision-v1"></script>
+<script src="leye-handover-draft-v12.js?v=20261229-handover-simple-v1"></script>
 </body>
 </html>

@@ -1680,12 +1680,12 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
         樂業附幼｜行政管理平台
       </a>
 <div class="subtitle">
-        家長申請、收費與接送
+        第二後台｜行政日常 · 申請、收費、接送、名冊與排班
       </div>
 </div>
 <div class="adminHeaderActions">
-<a class="btn btnGray adminHeaderLink" href="teacher.html?v=13">← 教職員平台</a>
-<a class="btn btnGreen adminHeaderLink" href="admin-manage.html" id="manageAdminSettingsLink">⚙️ 行政設定</a>
+<a class="btn btnGray adminHeaderLink" href="teacher.html?v=20261229-journey-v1">← 教職員平台</a>
+<a class="btn btnGreen adminHeaderLink" href="admin-manage.html?v=20261229-journey-v1" id="manageAdminSettingsLink">⚙️ 園務／寒暑假設定</a>
 <button aria-controls="notificationCenterPanel" aria-expanded="false" class="btn btnGray" id="notificationCenterToggle" onclick="toggleNotificationCenter()" type="button">🔔 通知</button>
 <button class="btn btnBlue" onclick="refreshAll()" type="button">↻ 更新資料</button>
 </div>
@@ -1718,7 +1718,11 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
       開啟教職員平台
     </a>
 </div>
-</div><nav aria-label="行政功能分類" class="adminSectionNav"><h2>📋 行政日常作業</h2><p>快速前往申請、收費及接送管理。</p><div class="adminNavLinks"><a id="portalAnnNav" hidden href="#portalAnnouncementAdmin">📢 家長公告</a><a href="#request-management">📝 申請處理</a><a href="#dailyCareFeePanel">💰 今日收費</a><a href="#crossDayCashPanel">💵 跨日帳務</a><a href="#latePickupAdminPanel">⏰ 逾時接送登記</a><a href="#semesterPickupPointsPanel">📋 本學期記點</a><a href="#fees">📊 每月統計</a></div></nav>
+</div><nav aria-label="行政功能分類" class="adminSectionNav" id="leyeAdminQuickNav" hidden>
+<h2>📋 行政日常作業</h2><p>處理今日申請、收費及接送；名冊與月班表亦可直接前往。寒暑假／新學期的資料設定在「園務／寒暑假設定」。</p>
+<div class="adminNavLinks"><a id="portalAnnNav" hidden href="#portalAnnouncementAdmin">📢 家長公告</a><a href="#request-management">📝 申請處理</a><a data-admin-only href="#dailyCareFeePanel">💰 今日收費</a><a data-admin-only href="#crossDayCashPanel">💵 跨日帳務</a><a data-admin-only href="#latePickupAdminPanel">⏰ 逾時接送登記</a><a href="#semesterPickupPointsPanel">📋 本學期記點</a><a data-admin-only href="#fees">📊 每月統計</a></div>
+<div id="leyeStaffQuickGroup" data-admin-only><h3>👩‍🏫 名冊與排班</h3><div class="adminNavLinks"><a data-admin-only href="#manageStaffSection">老師名單</a><a data-admin-only href="#manageRosterSection">幼生名冊</a><a data-admin-only href="#manageScheduleSection">月排班／換班</a><a data-admin-only href="#substitutionPanel">臨時代課</a></div></div>
+<p id="leyeQuickAccessStatus" role="status" hidden></p></nav><style>#leyeAdminQuickNav[hidden],#leyeAdminQuickNav [hidden]{display:none!important}#leyeStaffQuickGroup h3{font-size:.9rem;color:#496a50;margin:13px 0 7px}#leyeStaffQuickGroup .adminNavLinks a{background:#f3f8f2;color:#265337;border:1px solid #dae8d9;grid-column:auto!important}</style>
 
 <style>
 #portalAnnouncementAdmin{margin:14px 0;padding:16px;border:1px solid #d7e3d5;border-radius:14px;background:#fffefa}
@@ -2536,6 +2540,39 @@ $("portalAnnTemplate").onclick=()=>{
 $("portalAnnDraft").onclick=()=>{try{void portalAnnSave(portalAnnFormData(),"draft");}catch(e){portalAnnMsg(leyeUiMessage(e));}};
 $("portalAnnForm").onsubmit=e=>{e.preventDefault();try{const row=portalAnnFormData();if(confirm("確認發布「"+row.title+"」？家長下次開啟平台時即可看到，不會發送 LINE。"))void portalAnnSave(row,"published");}catch(e){portalAnnMsg(leyeUiMessage(e));}};
 
+function leyeSyncAdminQuickNav(){
+ const nav=$("leyeAdminQuickNav");if(!nav)return;
+ const role=currentStaff?.role,valid=currentStaff?.active===true&&["admin","admin_viewer"].includes(role);
+ nav.hidden=!valid;
+ nav.querySelectorAll("a[data-admin-only]").forEach(node=>{node.title=role==="admin"?"":"此項目前需要行政管理權限";});
+}
+function leyeOpenAdminQuickTarget(hash,scroll=true){
+ const role=currentStaff?.role;if(currentStaff?.active!==true||!["admin","admin_viewer"].includes(role))return false;
+ const id=String(hash||"").replace(/^#/,"");
+ const tabs={manageStaffSection:"staff",manageRosterSection:"roster",manageScheduleSection:"schedule",manageLineSection:"line"};
+ const adminOnly=new Set(["staff-management",...Object.keys(tabs),"dailyCareFeePanel","crossDayCashPanel","latePickupAdminPanel","fees","substitutionPanel"]);
+ const allowed=new Set(["request-management","portalAnnouncementAdmin","semesterPickupPointsPanel",...adminOnly]);
+ const status=$("leyeQuickAccessStatus");if(status){status.hidden=true;status.textContent="";}
+ if(!allowed.has(id))return false;
+ if(role!=="admin"&&adminOnly.has(id)){if(status){status.hidden=false;status.textContent="此項目前需要行政管理權限才能查看或操作；您的行政查看帳號仍可查看已開放的申請、接送及記點。";}return false;}
+ const target=$(id);if(!target)return false;
+ const panel=tabs[id]?$("staff-management"):target;
+ if(!panel||panel.hidden||getComputedStyle(panel).display==="none")return false;
+ if(panel.tagName==="DETAILS")panel.open=true;
+ if(panel.classList.contains("panelAutoCollapsed"))setPanelCollapsed(panel,false,0);
+ if(tabs[id])setManageTab(tabs[id]);
+ if(scroll)target.scrollIntoView({behavior:"smooth",block:"start"});
+ return true;
+}
+function leyeInstallAdminQuickNav(){
+ const nav=$("leyeAdminQuickNav");if(!nav||nav.dataset.quickReady)return;nav.dataset.quickReady="1";
+ nav.addEventListener("click",e=>{const link=e.target.closest('a[href^="#"]');if(!link||link.hidden)return;const hash=link.getAttribute("href");e.preventDefault();if(leyeOpenAdminQuickTarget(hash)){if(location.hash!==hash)history.pushState(null,"",hash);}});
+}
+function leyeInitialQuickHash(){
+ const type=performance.getEntriesByType?.("navigation")?.[0]?.type;
+ if(type!=="reload")leyeOpenAdminQuickTarget(location.hash);
+}
+
 async function validateAdmin(){
 
   if(
@@ -2614,27 +2651,15 @@ async function validateAdmin(){
   $("scheduleEntryButton").hidden=!canManageSchedules;
   $("scheduleEntryButton").style.display=canManageSchedules?"inline-block":"none";
   $("scheduleEntryStatus").textContent=canManageSchedules?"已確認行政管理權限，可直接開啟月排班及換班。":"目前登入身分為行政查看，沒有排班修改權限。請使用行政管理帳號登入。";
+  leyeSyncAdminQuickNav();
   void loadPortalAdminAnnouncements();
   await refreshAll();
-  const scheduleMonth=new URLSearchParams(location.search).get('scheduleMonth');
-  if(staff.role==='admin'&&/^20[2-9][0-9]-(0[1-9]|1[0-2])$/.test(scheduleMonth||'')){const [y,m]=scheduleMonth.split('-').map(Number);$('dbScheduleYear').value=String(y);$('dbScheduleMonth').value=String(m);openScheduleManagementDirect();}
+  const directParams=new URLSearchParams(location.search),scheduleMonth=directParams.get('scheduleMonth'),vacationRoster=directParams.get('vacationRoster'),rosterPlan=directParams.get('rosterPlan'),rosterDate=directParams.get('rosterDate');
+  if(staff.role==='admin'&&['day','after'].includes(vacationRoster)&&/^[0-9a-f-]{36}$/i.test(rosterPlan||'')){await openHolidayRosterDirect(vacationRoster,rosterPlan,/^\d{4}-\d{2}-\d{2}$/.test(rosterDate||'')?rosterDate:null);}
+  else if(staff.role==='admin'&&/^20[2-9][0-9]-(0[1-9]|1[0-2])$/.test(scheduleMonth||'')){const [y,m]=scheduleMonth.split('-').map(Number);$('dbScheduleYear').value=String(y);$('dbScheduleMonth').value=String(m);openScheduleManagementDirect();}
 
-  if(
-    window.location.hash ===
-    "#staff-management"
-  ){
-    setTimeout(
-      () => {
-        document
-          .getElementById("staff-management")
-          ?.scrollIntoView({
-            behavior:"smooth",
-            block:"start"
-          });
-      },
-      100
-    );
-  }
+  // Explicit deep links open their target; ordinary reloads retain the default collapsed state.
+  if(!vacationRoster&&!scheduleMonth)leyeInitialQuickHash();
 
 
   return true;
@@ -6226,6 +6251,17 @@ function openScheduleManagementDirect(){
   panel.scrollIntoView({behavior:"smooth",block:"start"});
 }
 
+// Explicit navigation from the third admin page; ordinary page entry still starts collapsed.
+async function openHolidayRosterDirect(mode,planId,date){
+ if(currentStaff?.role!=="admin"||currentStaff.active!==true)return false;
+ const panel=$("staff-management");if(!panel)return false;
+ panel.hidden=false;panel.style.display="block";setPanelCollapsed(panel,false,0);
+ const ready=await setManageTab("roster");
+ if(!ready){$("manageRosterSection")?.scrollIntoView({behavior:"smooth",block:"start"});return false}
+ const opened=await setRosterView(mode==="after"?"vacationAfter":"vacationDay",date,planId);
+ $("manageRosterSection")?.scrollIntoView({behavior:"smooth",block:"start"});
+ return !!opened;
+}
 function setManageTab(tab){
   const map={staff:["manageTabStaff","manageStaffSection"],roster:["manageTabRoster","manageRosterSection"],schedule:["manageTabSchedule","manageScheduleSection"],line:["manageTabLine","manageLineSection"]};
   Object.entries(map).forEach(([key,ids])=>{
@@ -6239,14 +6275,14 @@ function setManageTab(tab){
 
 // Fixed aftercare roster: reads and writes only through admin-checked RPCs.
 let fixedCareRoster={children:[],classes:[]},fixedCareEdit=null,fixedCareSeq=0,fixedCareDate="",fixedCareBusy=false,rosterView="day";
-function setRosterView(view,initialDate=null){
+function setRosterView(view,initialDate=null,requestedPlanId=null){
  if(currentStaff?.role!=="admin"||fixedCareBusy)return;
  const holiday=view==="vacationDay"||view==="vacationAfter";
  if(holiday&&$(view==="vacationDay"?"rosterViewVacationDay":"rosterViewVacationAfter").disabled)return;
  rosterView=view;closeFixedCareEditor();
  for(const [k,id] of Object.entries({day:"rosterViewDay",after:"rosterViewAfter",vacationDay:"rosterViewVacationDay",vacationAfter:"rosterViewVacationAfter"}))$(id).classList.toggle("active",view===k);
  $("ordinaryRosterContainer").hidden=holiday;$("holidayRosterContainer").hidden=!holiday;
- if(holiday){window.LeyeUnifiedHolidaySchedule?.openRoster(view==="vacationDay"?"day":"after",initialDate);return}
+ if(holiday)return window.LeyeUnifiedHolidaySchedule?.openRoster(view==="vacationDay"?"day":"after",initialDate,requestedPlanId);
  window.LeyeUnifiedHolidaySchedule?.clearRoster();
  $("ordinaryRosterTitle").textContent=view==="day"?"🎒 幼生名冊":"🎒 固定課後照顧班";
  $("rosterMorning").value="";$("rosterShift").value="";$("rosterCareClass").value="";$("rosterSearch").value="";
@@ -9239,6 +9275,7 @@ function openScheduleReminder(){const p=$("staff-management");p.classList.remove
 async function main(){
 
   installPanelCollapsers();
+  leyeInstallAdminQuickNav();
 
   const closedPanel=$("schoolClosedPanel");
   if(closedPanel){
@@ -9743,6 +9780,6 @@ async function submitFamilyBatchReview(){
 }
 
 </script>
-<script src="leye-unified-holiday-schedule.js?v=20261229-roster-edit-v1"></script>
+<script src="leye-unified-holiday-schedule.js?v=20261229-journey-v1"></script>
 </body>
 </html>
