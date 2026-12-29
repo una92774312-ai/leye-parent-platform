@@ -50,7 +50,12 @@ const dict={
  ALREADY_SENT:'原通知已發送，未重複推播。',
  TEST_CHILD_LINE_SUPPRESSED:'測試幼兒，已略過通知。',
  UNSUPPORTED_OR_PAST:'狀態或日期不符合通知條件。',
- NO_ACTIVE_GUARDIAN:'沒有有效家長綁定。',
+ NO_ACTIVE_GUARDIAN:'沒有有效家長名額，請先核對綁定。',
+ 'NO ACTIVE GUARDIAN BINDING.':'沒有有效家長名額，請先核對綁定。',
+ NO_LINE_BINDING:'家長尚未綁定 LINE，請先人工告知，無須重複補發。',
+ 'THIS GUARDIAN HAS NO LINE USER ID BINDING.':'家長尚未綁定 LINE，請先人工告知，無須重複補發。',
+ MONTHLY_QUOTA:'家長 LINE 月通知額度不足，請人工告知。',
+ BATCH_RESERVED:'已保留於合併通知批次，請由原批次確認。',
 };
 function leyeUiMessage(value){
  let raw=value;
@@ -4562,7 +4567,7 @@ async function resendParentResult(id,btn){
   if(!result?.ok||result.skipped)throw new Error(result?.reason||result?.error||"通知未送出");
   try{localStorage.setItem(key,new Date().toISOString());}catch(e){}
   btn.textContent="LINE 已補發";alert("LINE 已接受補發通知，不代表家長已閱讀。");
- }catch(e){alert("補發未確認成功："+(leyeUiMessage(e)));btn.disabled=false;}finally{parentResendInFlight.delete(id);}
+ }catch(e){const reason=leyeUiMessage(e);if(reason.includes("家長尚未綁定 LINE")){btn.textContent="家長尚未綁定 LINE";alert("家長尚未綁定 LINE，無法補發。請先人工告知家長；完成綁定後可重新整理再確認。");}else{alert("家長通知未確認："+reason);btn.disabled=false;}}finally{parentResendInFlight.delete(id);}
 }
 
 function adminCancelButton(r){
@@ -5538,51 +5543,26 @@ async function finishRequestUpdate(
   statusLabel
 ){
 
-  let lineText =
-    "LINE 通知已送出。";
-
-
+  let lineText;
   try{
-
-    const notifyResult =
-      await notifyRequestResult(
-        requestId
-      );
-
-
-    if(
-      notifyResult
-      &&
-      notifyResult.skipped === true
-    ){
-
-      lineText =
-        notifyResult.reason === "past_request"
-        ?
-        "ℹ️ 此為過去日期申請，系統未發送 LINE 通知。"
-        :
-        "ℹ️ 此筆資料不需要發送 LINE 通知。";
-
+    const result=await notifyRequestResult(requestId);
+    if(!result?.ok)throw Error(result?.reason||result?.error||"家長通知結果未確認");
+    if(!result.skipped)lineText="家長 LINE 通知已送出。";
+    else{
+      const labels={
+        already_sent:"ℹ️ 家長原通知已送出，本次不重複發送。",
+        past_request:"ℹ️ 此為過去日期，未發送家長 LINE。",
+        test_child_line_suppressed:"ℹ️ 測試幼兒，未發送家長 LINE。",
+        unsupported_event:"ℹ️ 此事件不需發送家長 LINE。",
+        monthly_quota:"⚠️ 家長 LINE 月額度不足，請人工告知家長。",
+        batch_reserved:"ℹ️ 此筆通知已保留於合併批次，請至原批次確認。"
+      };
+      lineText=labels[result.reason]||"⚠️ 家長 LINE 未確認發送，請核對通知狀態。";
     }
-
+  }catch(e){
+    console.error("家長 LINE 通知未完成：",e);
+    lineText="⚠️ 審核資料已儲存；家長通知未完成："+leyeUiMessage(e);
   }
-  catch(e){
-
-    console.error(
-      "LINE 通知失敗：",
-      e
-    );
-
-
-    lineText =
-      "⚠️ 資料已更新，但 LINE 通知失敗："
-      +
-      (
-        leyeUiMessage(e)
-      );
-
-  }
-
 
   alert(
     "✅ 狀態已更新為「"
@@ -9768,7 +9748,7 @@ async function submitFamilyBatchReview(){
    if(ids.length){
     $("familyBatchResult").textContent=output.join("\n")+"\n正在確認 LINE 發送結果…";
     try{
-     const reasons={already_sent:"原通知已發送，未重複推播",test_child_line_suppressed:"測試幼兒，已略過",unsupported_or_past:"狀態或日期不符合",no_active_guardian:"沒有有效家長綁定",no_line_binding:"沒有 LINE 綁定",existing_or_expired_reservation:"已有其他發送保留或重試期限已過，需人工確認",retry_requires_original_batch:"請勾選原批次全部申請",monthly_quota:"LINE 月額度不足",quota_check_failed:"無法確認 LINE 額度",batch_card_too_large:"卡片過大，請縮小批次",EXISTING_NOTIFICATION_RESERVATION:"已有發送保留，請查核後重試",REQUEST_CHANGED:"申請已異動，請重新讀取"};
+     const reasons={already_sent:"原通知已發送，未重複推播",test_child_line_suppressed:"測試幼兒，已略過",unsupported_or_past:"狀態或日期不符合",no_active_guardian:"沒有有效家長綁定",no_line_binding:"家長尚未綁定 LINE，請人工告知",existing_or_expired_reservation:"已有其他發送保留或重試期限已過，需人工確認",retry_requires_original_batch:"請勾選原批次全部申請",monthly_quota:"LINE 月額度不足",quota_check_failed:"無法確認 LINE 額度",batch_card_too_large:"卡片過大，請縮小批次",EXISTING_NOTIFICATION_RESERVATION:"已有發送保留，請查核後重試",REQUEST_CHANGED:"申請已異動，請重新讀取"};
      const results=await sendFamilyBatchNotifications(ids);
      for(const r of results)output.push((r.ok?(r.skipped?"略過：":"LINE 已接受："):"通知未確認：")+describe(r.id)+(r.reason?"｜"+(reasons[r.reason]||leyeUiMessage(r.reason)):""));
     }catch(e){output.push("通知結果未確認："+(leyeUiMessage(e))+"。已儲存的審核不會回復；請使用已審核補發模式，勾選原批次重試。勿重新核准。");}
