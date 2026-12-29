@@ -1721,7 +1721,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
 </div><nav aria-label="行政功能分類" class="adminSectionNav" id="leyeAdminQuickNav" hidden>
 <h2>📋 行政日常作業</h2><p>處理今日申請、收費及接送；名冊與月班表亦可直接前往。寒暑假／新學期的資料設定在「園務／寒暑假設定」。</p>
 <div class="adminNavLinks"><a id="portalAnnNav" hidden href="#portalAnnouncementAdmin">📢 家長公告</a><a href="#request-management">📝 申請處理</a><a data-admin-only href="#dailyCareFeePanel">💰 今日收費</a><a data-admin-only href="#crossDayCashPanel">💵 跨日帳務</a><a data-admin-only href="#latePickupAdminPanel">⏰ 逾時接送登記</a><a href="#semesterPickupPointsPanel">📋 本學期記點</a><a data-admin-only href="#fees">📊 每月統計</a></div>
-<div id="leyeStaffQuickGroup" data-admin-only><h3>👩‍🏫 名冊與排班</h3><div class="adminNavLinks"><a data-admin-only href="#manageStaffSection">老師名單</a><a data-admin-only href="#manageRosterSection">幼生名冊</a><a data-admin-only href="#manageScheduleSection">月排班／換班</a><a data-admin-only href="#substitutionPanel">臨時代課</a></div></div>
+<div id="leyeStaffQuickGroup" data-admin-only><h3>👩‍🏫 名冊與排班</h3><div class="adminNavLinks"><a data-admin-only href="#manageStaffSection">老師名單</a><a data-admin-only href="#manageLineSection">LINE 綁定</a><a data-admin-only href="#manageRosterSection">幼生名冊</a><a data-admin-only href="#manageScheduleSection">月排班／換班</a><a data-admin-only href="#substitutionPanel">臨時代課</a></div></div>
 <p id="leyeQuickAccessStatus" role="status" hidden></p></nav><style>#leyeAdminQuickNav[hidden],#leyeAdminQuickNav [hidden]{display:none!important}#leyeStaffQuickGroup h3{font-size:.9rem;color:#496a50;margin:13px 0 7px}#leyeStaffQuickGroup .adminNavLinks a{background:#f3f8f2;color:#265337;border:1px solid #dae8d9;grid-column:auto!important}</style>
 
 <style>
@@ -2059,13 +2059,13 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
 <input id="staffEditId" type="hidden"/>
 <div class="staffEditGrid">
 <div><div class="helper">姓名</div><input id="staffEditName"/></div>
-<div><div class="helper">主要身分</div><select id="staffEditRole"><option value="admin">行政老師</option><option value="class_teacher">原班導師</option><option value="aftercare_teacher">支援／外聘</option></select></div>
+<div><div class="helper">主要身分</div><select id="staffEditRole"><option value="admin">行政管理（可操作）</option><option value="admin_viewer">行政老師（僅查看）</option><option value="class_teacher">原班導師</option><option value="aftercare_teacher">支援／外聘</option></select></div>
 <div><div class="helper">固定原班</div><select id="staffEditHomeroom"></select></div>
 <div><div class="helper">固定課後班</div><select id="staffEditAftercare"></select></div>
 <div><div class="helper">LINE 狀態</div><div id="staffEditLineState" style="padding:11px 0;font-weight:900"></div></div>
 </div>
 <details class="staffAdvanced"><summary>進階設定</summary><div style="margin-top:10px"><div class="helper">Excel 別名（逗號分隔）</div><input id="staffEditAliases"/></div></details>
-<div class="actionButtons"><button class="btn btnGreen" onclick="saveStaffFromDialog()" type="button">儲存修改</button><button class="btn btnOrange" id="staffEditUnbindBtn" onclick="unbindCurrentStaffLine()" style="display:none" type="button">解除 LINE 綁定</button><button class="btn btnRed" id="staffEditToggleBtn" onclick="toggleCurrentStaffActive()" type="button">停用老師</button><button class="btn btnGray" onclick="closeStaffEditor()" type="button">關閉</button></div>
+<div class="actionButtons"><button class="btn btnGreen" id="staffEditSave" onclick="saveStaffFromDialog()" type="button">儲存修改</button><button class="btn btnOrange" id="staffEditUnbindBtn" onclick="unbindCurrentStaffLine()" style="display:none" type="button">解除 LINE 綁定</button><button class="btn btnRed" id="staffEditToggleBtn" onclick="toggleCurrentStaffActive()" type="button">停用老師</button><button class="btn btnGray" onclick="closeStaffEditor()" type="button">關閉</button></div>
 </div>
 </dialog>
 <!-- ====================================== -->
@@ -2121,9 +2121,9 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
 <button class="btn btnGreen" id="subSave" onclick="submitAftercareSubstitution()" style="margin-top:12px" type="button">確認安排代課</button>
 <p aria-live="polite" class="helper" id="subStatus"></p>
 </section>
-<div class="panel adminManagePanel" id="staff-management" style="display:none">
+<style>@media(max-width:600px){#staff-management > .manageTabs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;overflow:visible}#staff-management > .manageTabs .manageTab{white-space:normal;font-size:.79rem;padding:8px 5px;min-height:40px}#manageStaffSection .staffTopBar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}#manageStaffSection .staffSearch{grid-column:1/-1}#manageStaffSection .staffFilter,#manageStaffSection .staffTopBar .btn{min-width:0;width:100%;font-size:.88rem;padding:10px 5px}}</style><div class="panel adminManagePanel" id="staff-management" style="display:none">
 <div class="panelTitle">👩‍🏫 老師與課後班管理</div>
-<div class="helper">正式啟用名單以 27 位人員為主；此處只顯示目前啟用中的教職員。</div>
+<div class="helper">新增老師 → 設定身分與班級 → 產生 LINE 專屬連結 → 確認申請 → 核對 A／B／C 官方通知路由。名冊人數以目前資料為準。</div>
 <div class="manageTabs">
 <button class="manageTab active" id="manageTabStaff" onclick="setManageTab('staff')" type="button">👩‍🏫 老師名單</button>
 <button class="manageTab" id="manageTabRoster" onclick="setManageTab('roster')" type="button">🎒 幼生名冊／課後照顧班</button>
@@ -2135,23 +2135,24 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
 <input class="staffSearch" id="staffSearch" oninput="renderStaffManagement()" placeholder="搜尋老師姓名"/>
 <select class="staffFilter" id="staffRoleFilter" onchange="renderStaffManagement()">
 <option value="all">全部身分</option>
-<option value="admin">行政老師</option>
+<option value="admin">行政管理（可操作）</option>
+<option value="admin_viewer">行政老師（僅查看）</option>
 <option value="class_teacher">原班導師</option>
 <option value="aftercare_teacher">支援／外聘</option>
 </select>
-<button class="btn btnGreen" onclick="toggleAddStaffBox()" type="button">＋ 新增老師</button>
+<select class="staffFilter" id="staffActiveFilter" aria-label="啟用狀態" onchange="renderStaffManagement()"><option value="active">已啟用</option><option value="inactive">已停用</option><option value="all">全部狀態</option></select><button class="btn btnGreen" id="newStaffOpen" onclick="toggleAddStaffBox()" type="button">＋ 新增老師</button><button class="btn btnBlue" type="button" onclick="refreshStaffManagement()">更新名單</button>
 </div>
-<div class="staffStats" id="staffStats"></div>
+<div class="staffStats" id="staffStats"></div><p class="helper" id="staffSetupStatus" role="status" aria-live="polite"></p>
 <div class="staffAddBox" id="staffAddBox">
 <div class="manageCardTitle">新增老師</div>
 <div class="staffEditGrid">
 <div><div class="helper">姓名</div><input id="newStaffName" placeholder="例：王小美"/></div>
-<div><div class="helper">主要身分</div><select id="newStaffRole"><option value="class_teacher">原班導師</option><option value="aftercare_teacher">支援／外聘</option><option value="admin">行政老師</option></select></div>
-<div><div class="helper">固定原班</div><select id="newStaffHomeroom"><option value="">無</option><option value="C01">櫻桃班</option><option value="C02">蘋果班</option><option value="C03">蝴蝶班</option><option value="C04">白兔班</option><option value="C05">蜜蜂班</option><option value="C06">袋鼠班</option><option value="C07">綿羊班</option><option value="C08">企鵝班</option></select></div>
-<div><div class="helper">固定課後班</div><select id="newStaffAftercare"><option value="">無</option><option value="AC01">蝴蝶班｜18:00</option><option value="AC02">白兔班｜17:00</option><option value="AC03">蜜蜂班｜18:00</option><option value="AC04">綿羊班｜17:00</option><option value="AC05">櫻桃班｜幼幼</option><option value="AC06">蘋果班｜幼幼</option></select></div>
+<div><div class="helper">主要身分</div><select id="newStaffRole"><option value="">請選擇身分</option><option value="class_teacher">原班導師</option><option value="aftercare_teacher">支援／外聘</option><option value="admin_viewer">行政老師（僅查看）</option><option value="admin">行政管理（可操作）</option></select></div>
+<div><div class="helper">固定原班（無則選無）</div><select id="newStaffHomeroom"><option value="">無</option><option value="C01">櫻桃班</option><option value="C02">蘋果班</option><option value="C03">蝴蝶班</option><option value="C04">白兔班</option><option value="C05">蜜蜂班</option><option value="C06">袋鼠班</option><option value="C07">綿羊班</option><option value="C08">企鵝班</option></select></div>
+<div><div class="helper">固定課後班（偶爾支援選無，由月排班設定）</div><select id="newStaffAftercare"><option value="">無</option><option value="AC01">蝴蝶班｜18:00</option><option value="AC02">白兔班｜17:00</option><option value="AC03">蜜蜂班｜18:00</option><option value="AC04">綿羊班｜17:00</option><option value="AC05">櫻桃班｜幼幼</option><option value="AC06">蘋果班｜幼幼</option></select></div>
 <div><div class="helper">Excel 別名（選填）</div><input id="newStaffAliases" placeholder="例：小美, 美美"/></div>
 </div>
-<div class="actionButtons"><button class="btn btnGreen" onclick="addStaffMember()" type="button">儲存新增</button><button class="btn btnGray" onclick="toggleAddStaffBox(false)" type="button">取消</button></div>
+<div class="actionButtons"><button class="btn btnGreen" id="newStaffSave" onclick="addStaffMember()" type="button">確認新增</button><button class="btn btnGray" id="newStaffCancel" onclick="toggleAddStaffBox(false)" type="button">取消</button></div>
 </div>
 <div id="staffManageList"><div class="empty">請先登入行政帳號。</div></div>
 </div>
@@ -2231,7 +2232,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
 <div class="manageSection" id="manageLineSection">
 <div class="manageCard">
 <div class="manageCardTitle">LINE 綁定狀態</div>
-<div class="helper">老師不需要自行找 LINE User ID；之後由老師平台送出綁定申請，行政只需確認。這裡先管理「已綁定／未綁定」與待審申請。</div>
+<div class="helper">1. 在老師名單產生專屬連結並私訊老師。2. 老師開啟連結、登入 LINE 並送出申請。3. 在此確認綁定。4. 確認指定 A／B／C 官方帳號及通知路由。平台綁定成功不等於通知路由已驗證；本頁不會自動發送測試通知。</div><button class="btn btnBlue" onclick="refreshStaffManagement()" type="button" style="margin-top:8px">更新綁定狀態</button> <button class="btn btnGray" type="button" onclick="openStaffRouteDetails()" style="margin-top:8px">查看官方分組</button>
 <div class="staffStats" id="lineBindingStats"></div>
 <div class="lineBindingList" id="lineBindingList"><div class="empty">尚未載入綁定資料。</div></div>
 </div>
@@ -6399,263 +6400,245 @@ async function saveFixedCareRoster(){
   finally{fixedCareBusy=false;controls.forEach(id=>$(id).disabled=false);if($("rosterEditTime").value==="16:00")$("rosterEditClass").disabled=true;renderFixedCareRoster();}
 }
 
+let staffDataReady=false,staffBindingReady=false,staffRouteReady=false,staffMutationBusy=false,staffRefreshVersion=0;
+let staffRoutes=new Map();
+let staffClassOptions=[],staffCareOptions=[],staffFixedRows=[];
+let staffEditSnapshot=null;
+const STAFF_ROLE_LABELS={admin:"行政管理（可操作）",admin_viewer:"行政老師（僅查看）",class_teacher:"原班導師",aftercare_teacher:"支援／外聘"};
+const staffAdmin=()=>!!currentUser&&currentStaff?.active===true&&currentStaff?.role==="admin";
+function staffSetupMessage(msg){if($("staffSetupStatus"))$("staffSetupStatus").textContent=msg;}
+function updateStaffButtons(){
+ const busy=staffMutationBusy||!staffDataReady||!staffAdmin();
+ for(const id of ["newStaffOpen","newStaffSave","staffEditSave","staffEditToggleBtn"]) if($(id))$(id).disabled=busy;
+ if($("staffEditUnbindBtn"))$("staffEditUnbindBtn").disabled=busy||!staffBindingReady;
+ if($("newStaffCancel"))$("newStaffCancel").disabled=staffMutationBusy;
+}
 function toggleAddStaffBox(force){
-  const box=$("staffAddBox");
-  if(!box) return;
-  const show=typeof force==="boolean"?force:!box.classList.contains("show");
-  box.classList.toggle("show",show);
+ if(!staffAdmin()||staffMutationBusy)return;
+ const box=$("staffAddBox");if(!box)return;
+ const show=typeof force==="boolean"?force:!box.classList.contains("show");
+ if(show&&!staffDataReady){staffSetupMessage("請先更新老師名單，確認資料完整後才能新增。");return}
+ box.classList.toggle("show",show);
+ if(show){$("newStaffName")?.focus();}
 }
-
+function staffAliasNames(text){return [...new Set(String(text||"").split(/[,，、]/).map(v=>v.trim()).filter(Boolean))].sort();}
+function staffFixedValues(id,key){return staffFixedRows.filter(a=>a.staff_id===id&&a.active&&a[key]).map(a=>String(a[key])).sort();}
+function teacherBindingState(staff){
+ if(!staff.active)return "已停用";
+ if(!staffBindingReady)return "綁定狀態待更新";
+ if(teacherBindingRequests.some(r=>r.staff_id===staff.id&&r.status==="pending"))return "等待行政確認";
+ if(staff.line_user_id){
+  const r=staffRouteReady?staffRoutes.get(staff.id):null;
+  if(!r||r.bound!==true)return "已綁定｜通知路由待核對";
+  const label={"teacher":"A","teacher_b":"B","teacher_c":"C"};const target=label[r.target_channel],active=label[r.active_channel];
+  if(!target||!active)return "已綁定｜通知路由待核對";
+  if(r.target_channel==="teacher"&&r.active_channel==="teacher")return "A 路由已配置｜好友待核對";
+  if(!r.friend_verified)return "待驗證指定官方 "+target;
+  if(r.active_channel!==r.target_channel)return "待切換通知路由｜"+active+" → "+target;
+  return "官方 "+target+"｜通知路由就緒";
+ }
+ return "尚未綁定";
+}
+function makeStaffOptions(items,selected){
+ let result='<option value="">無</option>';
+ for(const x of items){if(x.active!==true&&String(selected)!==String(x.id))continue;const suffix=x.default_end_time?"｜"+String(x.default_end_time).slice(0,5):(x.group_type==="toddler"?"｜幼幼":"");result+='<option value="'+escapeHtml(x.id)+'" '+(String(selected)===String(x.id)?"selected":"")+'>'+escapeHtml(x.name+suffix+(x.active===true?"":"（已停用）"))+'</option>';}
+ if(selected&&!items.some(x=>String(x.id)===String(selected)))result+='<option selected value="'+escapeHtml(selected)+'">'+escapeHtml(selected+"（班級資料待核對）")+'</option>';
+ return result;
+}
+function staffHomeroomOptions(selected){return makeStaffOptions(staffClassOptions,selected);}
+function staffAftercareOptions(selected){return makeStaffOptions(staffCareOptions,selected);}
+function restoreNewStaffClasses(){
+ for(const [id,make] of [["newStaffHomeroom",staffHomeroomOptions],["newStaffAftercare",staffAftercareOptions]]){
+  const e=$(id);if(!e)continue;const selected=e.value;e.innerHTML=make(selected);if(![...e.options].some(o=>o.value===selected))e.value="";
+ }
+}
 async function refreshStaffManagement(){
-  if(!currentUser||!currentStaff) return;
-  if($("staffManageList")) $("staffManageList").innerHTML='<div class="loading">正在讀取老師資料...</div>';
-
-  const [staffResult,aliasResult,assignmentResult,bindingResult]=await Promise.all([
-    supabaseClient.from("staff").select("id,display_name,role,active,line_user_id").order("display_name",{ascending:true}),
-    supabaseClient.from("staff_aliases").select("id,staff_id,alias_name,active").order("alias_name",{ascending:true}),
-    supabaseClient.from("staff_assignments").select("id,staff_id,assignment_date,morning_class_id,aftercare_class_id,active").is("assignment_date",null).eq("active",true),
-    supabaseClient.from("teacher_line_binding_requests").select("id,staff_id,line_user_id,line_display_name,status,requested_at,reviewed_at,admin_note").order("requested_at",{ascending:false})
-  ]);
-
-  if(staffResult.error){
-    if($("staffManageList")) $("staffManageList").innerHTML=`<div class="empty">⚠️ 老師資料讀取失敗<br><br>${escapeHtml(leyeUiMessage(staffResult.error))}</div>`;
-    return;
-  }
-
-  staffList=staffResult.data||[];
-  staffAliases=aliasResult.error?[]:(aliasResult.data||[]);
-  teacherBindingRequests=bindingResult.error?[]:(bindingResult.data||[]);
-  fixedHomeroomMap={};
-  fixedAftercareMap={};
-  if(!assignmentResult.error){
-    (assignmentResult.data||[]).forEach(row=>{
-      if(row.morning_class_id) fixedHomeroomMap[row.staff_id]=row.morning_class_id;
-      if(row.aftercare_class_id) fixedAftercareMap[row.staff_id]=row.aftercare_class_id;
-    });
-  }
-  renderStaffManagement();
-  renderLineBindingManagement();
+ if(!staffAdmin())return false;
+ const who=currentUser.id,adminId=currentStaff.id,version=++staffRefreshVersion;
+ const current=()=>staffAdmin()&&currentUser.id===who&&currentStaff.id===adminId&&version===staffRefreshVersion;
+ staffDataReady=false;staffBindingReady=false;staffRouteReady=false;staffRoutes.clear();updateStaffButtons();
+ staffSetupMessage("正在更新老師、班級與綁定狀態…");
+ if($("staffManageList"))$("staffManageList").innerHTML='<div class="loading">正在讀取老師資料...</div>';
+ try{
+ const [staffResult,aliasResult,assignResult,bindingResult,classResult,careResult,routeResult]=await Promise.all([
+ supabaseClient.from("staff").select("id,display_name,role,active,line_user_id,updated_at").order("display_name",{ascending:true}),
+ supabaseClient.from("staff_aliases").select("id,staff_id,alias_name,active").order("alias_name",{ascending:true}),
+ supabaseClient.from("staff_assignments").select("id,staff_id,assignment_date,morning_class_id,aftercare_class_id,active").is("assignment_date",null).eq("active",true),
+ supabaseClient.from("teacher_line_binding_requests").select("id,staff_id,line_user_id,line_display_name,status,requested_at,reviewed_at,admin_note").order("requested_at",{ascending:false}),
+ supabaseClient.from("classes").select("id,name,active").order("id"),
+ supabaseClient.from("aftercare_classes").select("id,name,active,group_type,default_end_time").order("id"),
+ supabaseClient.rpc("admin_teacher_line_routes")]);
+ if(!current())return false;
+ if(staffResult.error)throw staffResult.error;
+ staffList=staffResult.data||[];staffAliases=aliasResult.error?[]:(aliasResult.data||[]);
+ teacherBindingRequests=bindingResult.error?[]:(bindingResult.data||[]);staffBindingReady=!bindingResult.error;staffRouteReady=!routeResult.error&&Array.isArray(routeResult.data);staffRoutes=new Map(staffRouteReady?routeResult.data.filter(x=>x?.staff_id).map(x=>[x.staff_id,x]):[]);
+ staffFixedRows=assignResult.error?[]:(assignResult.data||[]);
+ staffClassOptions=classResult.error?[]:(classResult.data||[]);
+ staffCareOptions=careResult.error?[]:(careResult.data||[]);
+ fixedHomeroomMap={};fixedAftercareMap={};
+ for(const a of staffFixedRows){if(a.morning_class_id)fixedHomeroomMap[a.staff_id]=a.morning_class_id;if(a.aftercare_class_id)fixedAftercareMap[a.staff_id]=a.aftercare_class_id}
+ staffDataReady=![aliasResult,assignResult,bindingResult,classResult,careResult].some(r=>r.error);
+ if(staffDataReady){restoreNewStaffClasses();staffSetupMessage("名單已更新。LINE 路由就緒不代表訊息已實際送達。");}
+ else staffSetupMessage("部分資料讀取失敗，暫停新增、修改及綁定，請按「更新名單」重試。");
+ renderStaffManagement();renderLineBindingManagement();updateStaffButtons();return staffDataReady;
+ }catch(e){if(current()){staffList=[];staffSetupMessage("老師名單讀取失敗，請按「更新名單」重試。");$("staffManageList").textContent="讀取失敗："+leyeUiMessage(e);renderLineBindingManagement();updateStaffButtons()} return false;}
 }
-
-function staffRoleText(role){
-  return ({admin:"行政老師",class_teacher:"原班導師",aftercare_teacher:"支援／外聘"})[role]||role||"—";
-}
-
-function getStaffAliasText(staffId){
-  const aliases=staffAliases.filter(row=>row.staff_id===staffId&&row.active===true).map(row=>row.alias_name);
-  return aliases.length?aliases.join("、"):"無";
-}
-
-function homeroomOptions(selectedValue){
-  let html='<option value="">無</option>';
-  Object.entries(CLASS_MAP).forEach(([code,name])=>{html+=`<option value="${code}" ${selectedValue===code?"selected":""}>${code} ${escapeHtml(name)}</option>`;});
-  return html;
-}
-
-function aftercareOptions(selectedValue){
-  let html='<option value="">無</option>';
-  Object.entries(AFTERCARE_CLASSES).forEach(([code,item])=>{
-    const suffix=item.endTime?("｜"+item.endTime):(item.group==="toddler"?"｜幼幼":"");
-    html+=`<option value="${code}" ${selectedValue===code?"selected":""}>${code} ${escapeHtml(item.name)}${escapeHtml(suffix)}</option>`;
-  });
-  return html;
-}
-
+function staffRoleText(role){return STAFF_ROLE_LABELS[role]||role||"—";}
+function getStaffAliasText(staffId){const a=staffAliases.filter(r=>r.staff_id===staffId&&r.active===true).map(r=>r.alias_name);return a.length?a.join("、"):"無";}
 function isTestStaff(staff){return staff.display_name==="測試行政老師";}
-
+function staffClassName(id,care=false){return id?(care?staffCareOptions:staffClassOptions).find(c=>String(c.id)===String(id))?.name||id:"—";}
 function renderStaffManagement(){
-  const target=$("staffManageList");
-  if(!target) return;
-  const search=($("staffSearch")?.value||"").trim().toLowerCase();
-  const roleFilter=$("staffRoleFilter")?.value||"all";
-  const officialActive=staffList.filter(s=>s.active===true&&!isTestStaff(s));
-  const filtered=officialActive.filter(s=>(!search||s.display_name.toLowerCase().includes(search))&&(roleFilter==="all"||s.role===roleFilter));
-  const bound=officialActive.filter(s=>!!s.line_user_id).length;
-
-  if($("staffStats")) $("staffStats").innerHTML=`
-    <div class="staffStatBox"><div class="staffStatLabel">啟用老師</div><div class="staffStatNum">${officialActive.length}</div></div>
-    <div class="staffStatBox"><div class="staffStatLabel">LINE 已綁</div><div class="staffStatNum green">${bound}</div></div>
-    <div class="staffStatBox"><div class="staffStatLabel">LINE 未綁</div><div class="staffStatNum">${officialActive.length-bound}</div></div>`;
-
-  const rows=filtered.map(staff=>{
-    const homeroom=fixedHomeroomMap[staff.id]||"";
-    const fixedAftercare=fixedAftercareMap[staff.id]||"";
-    const hasPending=teacherBindingRequests.some(r=>r.staff_id===staff.id&&r.status==="pending");
-    const bindButton=(!staff.line_user_id&&!hasPending)
-      ? `<button class="staffMiniBtn staffMiniGreen" type="button" onclick="issueStaffBindingCode('${escapeJs(staff.id)}')">產生綁定碼</button>`
-      : "";
-    return `<div class="staffCompactRow">
-      <div class="staffCompactName">${escapeHtml(staff.display_name)}</div>
-      <div>${escapeHtml(staffRoleText(staff.role))}</div>
-      <div>${escapeHtml(homeroom?(CLASS_MAP[homeroom]||homeroom):"—")}</div>
-      <div>${escapeHtml(fixedAftercare?(AFTERCARE_CLASSES[fixedAftercare]?.name||fixedAftercare):"—")}</div>
-      <div class="staffStatusDot ${staff.line_user_id?"staffLineOk":"staffLineNone"}">${staff.line_user_id?"✅ 已綁定":"⚪ 尚未綁定"}</div>
-      <div class="staffToolbarActions">${bindButton}<button class="staffMiniBtn staffMiniEdit" type="button" onclick="openStaffEditor('${escapeJs(staff.id)}')">編輯</button></div>
-    </div>`;
-  }).join("");
-
-  target.innerHTML=`<div class="staffCompactTable"><div class="staffCompactHead"><div>姓名</div><div>身分</div><div>原班</div><div>固定課後班</div><div>LINE</div><div>操作</div></div>${rows||'<div class="empty">沒有符合條件的老師。</div>'}</div>`;
+ const target=$("staffManageList");if(!target)return;
+ const search=($("staffSearch")?.value||"").trim().toLowerCase(),roleFilter=$("staffRoleFilter")?.value||"all",activeFilter=$("staffActiveFilter")?.value||"active";
+ const actual=staffList.filter(s=>!isTestStaff(s)),active=actual.filter(s=>s.active===true),bound=active.filter(s=>!!s.line_user_id).length,stopped=actual.length-active.length;
+ const filtered=actual.filter(s=>(activeFilter==="all"||(activeFilter==="active"?s.active===true:s.active!==true))&&(!search||s.display_name.toLowerCase().includes(search))&&(roleFilter==="all"||s.role===roleFilter));
+ if($("staffStats"))$("staffStats").innerHTML=[["啟用老師",active.length],["LINE 平台已綁",bound],["平台未綁",active.length-bound],["停用老師",stopped]].map(([l,n])=>'<div class="staffStatBox"><div class="staffStatLabel">'+l+'</div><div class="staffStatNum">'+(staffBindingReady||l==="啟用老師"||l==="停用老師"?n:"待更新")+'</div></div>').join("");
+ const disabled=!staffDataReady||staffMutationBusy?" disabled":"";
+ const rows=filtered.map(staff=>{
+ const homeroom=staffFixedValues(staff.id,"morning_class_id"),care=staffFixedValues(staff.id,"aftercare_class_id");
+ const hasPending=teacherBindingRequests.some(r=>r.staff_id===staff.id&&r.status==="pending");
+ const bindButton=staff.active&&staffBindingReady&&!staff.line_user_id&&!hasPending?'<button class="staffMiniBtn staffMiniGreen" type="button"'+disabled+' onclick="issueStaffBindingCode(\''+escapeJs(staff.id)+'\')">產生專屬連結</button>':hasPending&&staff.active?'<button class="staffMiniBtn" type="button"'+disabled+' onclick="setManageTab(\'line\')">確認申請</button>':"";
+ return '<div class="staffCompactRow"'+(!staff.active?' style="background:#f0f0f0;color:#666"':'')+'><div class="staffCompactName">'+escapeHtml(staff.display_name)+(!staff.active?'（停用）':'')+'</div><div>'+escapeHtml(staffRoleText(staff.role))+'</div><div>'+escapeHtml(homeroom.length>1?"多筆待核對":staffClassName(homeroom[0]))+'</div><div>'+escapeHtml(care.length>1?"多筆待核對":staffClassName(care[0],true))+'</div><div class="staffStatusDot staffLineNone">'+escapeHtml(teacherBindingState(staff))+'</div><div class="staffToolbarActions">'+bindButton+'<button class="staffMiniBtn staffMiniEdit" type="button"'+disabled+' onclick="openStaffEditor(\''+escapeJs(staff.id)+'\')">'+(staff.active?"編輯":"查看／重新啟用")+'</button></div></div>';
+ }).join("");
+ target.innerHTML='<div class="staffCompactTable"><div class="staffCompactHead"><div>姓名</div><div>身分</div><div>原班</div><div>固定課後班</div><div>LINE 啟用進度</div><div>操作</div></div>'+(rows||'<div class="empty">沒有符合條件的老師。</div>')+'</div>';
 }
-
+function staffSnapshot(s){
+ return {name:s.display_name,role:s.role,active:s.active,updated_at:s.updated_at??null,homerooms:staffFixedValues(s.id,"morning_class_id"),aftercares:staffFixedValues(s.id,"aftercare_class_id"),aliases:staffAliases.filter(a=>a.staff_id===s.id&&a.active).map(a=>a.alias_name).sort()};
+}
 function openStaffEditor(staffId){
-  const staff=staffList.find(s=>s.id===staffId); if(!staff) return;
-  currentEditingStaffId=staffId;
-  $("staffEditId").value=staffId;
-  $("staffEditTitle").textContent=`編輯｜${staff.display_name}`;
-  $("staffEditName").value=staff.display_name||"";
-  $("staffEditRole").value=staff.role||"class_teacher";
-  $("staffEditHomeroom").innerHTML=homeroomOptions(fixedHomeroomMap[staff.id]||"");
-  $("staffEditAftercare").innerHTML=aftercareOptions(fixedAftercareMap[staff.id]||"");
-  $("staffEditAliases").value=getStaffAliasText(staff.id)==="無"?"":getStaffAliasText(staff.id);
-  $("staffEditLineState").innerHTML=staff.line_user_id?'<span class="staffLineOk">✅ 已綁定 LINE</span>':'<span class="staffLineNone">⚪ 尚未綁定 LINE</span>';
-  $("staffEditUnbindBtn").style.display=staff.line_user_id?"inline-block":"none";
-  $("staffEditToggleBtn").textContent=staff.active?"停用老師":"重新啟用";
-  $("staffEditToggleBtn").className=`btn ${staff.active?"btnRed":"btnGreen"}`;
-  $("staffEditDialog").showModal();
+ if(!staffAdmin()||!staffDataReady||staffMutationBusy)return;
+ const staff=staffList.find(s=>s.id===staffId);if(!staff)return;
+ staffEditSnapshot=staffSnapshot(staff);
+ if(staffEditSnapshot.homerooms.length>1||staffEditSnapshot.aftercares.length>1){alert("這位老師有複數固定班級設定，請先由行政核對，避免覆蓋既有資料。");return;}
+ currentEditingStaffId=staffId;$("staffEditId").value=staffId;$("staffEditTitle").textContent="編輯｜"+staff.display_name;
+ $("staffEditName").value=staff.display_name||"";$("staffEditRole").value=staff.role||"";
+ $("staffEditHomeroom").innerHTML=staffHomeroomOptions(staffEditSnapshot.homerooms[0]||"");$("staffEditAftercare").innerHTML=staffAftercareOptions(staffEditSnapshot.aftercares[0]||"");
+ $("staffEditAliases").value=staffEditSnapshot.aliases.join("、");
+ $("staffEditLineState").textContent=teacherBindingState(staff);
+ $("staffEditUnbindBtn").style.display=staff.active&&staff.line_user_id?"inline-block":"none";
+ $("staffEditToggleBtn").textContent=staff.active?"停用老師":"重新啟用";$("staffEditToggleBtn").className="btn "+(staff.active?"btnRed":"btnGreen");
+ updateStaffButtons();$("staffEditDialog").showModal();
 }
-
-function closeStaffEditor(){ $("staffEditDialog")?.close(); currentEditingStaffId=null; }
-
-async function saveStaffFromDialog(){
-  if(!currentEditingStaffId) return;
-  const staffId=currentEditingStaffId;
-  const name=$("staffEditName").value.trim(),role=$("staffEditRole").value,homeroom=$("staffEditHomeroom").value,fixedAftercare=$("staffEditAftercare").value,aliasText=$("staffEditAliases").value.trim();
-  if(!name){alert("老師姓名不能留空。");return;}
-  const {error:staffError}=await supabaseClient.from("staff").update({display_name:name,role,updated_at:new Date().toISOString()}).eq("id",staffId);
-  if(staffError){alert("老師資料更新失敗：\n"+leyeUiMessage(staffError));return;}
-  const {error:disableError}=await supabaseClient.from("staff_assignments").update({active:false}).eq("staff_id",staffId).is("assignment_date",null).not("morning_class_id","is",null);
-  if(disableError){alert("固定原班更新失敗：\n"+leyeUiMessage(disableError));return;}
-  if(homeroom){
-    const {data:existing,error:findError}=await supabaseClient.from("staff_assignments").select("id").eq("staff_id",staffId).is("assignment_date",null).eq("morning_class_id",homeroom).limit(1);
-    if(findError){alert("固定原班檢查失敗：\n"+leyeUiMessage(findError));return;}
-    if(existing?.length){const {error}=await supabaseClient.from("staff_assignments").update({active:true}).eq("id",existing[0].id);if(error){alert("固定原班更新失敗：\n"+leyeUiMessage(error));return;}}
-    else{const {error}=await supabaseClient.from("staff_assignments").insert({staff_id:staffId,assignment_date:null,morning_class_id:homeroom,aftercare_class_id:null,active:true});if(error){alert("固定原班建立失敗：\n"+leyeUiMessage(error));return;}}
-  }
-  const {error:disableAftercareError}=await supabaseClient.from("staff_assignments").update({active:false}).eq("staff_id",staffId).is("assignment_date",null).not("aftercare_class_id","is",null);
-  if(disableAftercareError){alert("固定課後班更新失敗：\n"+leyeUiMessage(disableAftercareError));return;}
-  if(fixedAftercare){
-    const {data:existingAftercare,error:findAftercareError}=await supabaseClient.from("staff_assignments").select("id").eq("staff_id",staffId).is("assignment_date",null).eq("aftercare_class_id",fixedAftercare).limit(1);
-    if(findAftercareError){alert("固定課後班檢查失敗：\n"+leyeUiMessage(findAftercareError));return;}
-    if(existingAftercare?.length){
-      const {error}=await supabaseClient.from("staff_assignments").update({active:true}).eq("id",existingAftercare[0].id);
-      if(error){alert("固定課後班更新失敗：\n"+leyeUiMessage(error));return;}
-    }else{
-      const {error}=await supabaseClient.from("staff_assignments").insert({staff_id:staffId,assignment_date:null,morning_class_id:null,aftercare_class_id:fixedAftercare,active:true});
-      if(error){alert("固定課後班建立失敗：\n"+leyeUiMessage(error));return;}
-    }
-  }
-    const ok=await replaceStaffAliases(staffId,aliasText); if(ok!==true) return;
-  alert("✅ 老師資料已儲存。"); closeStaffEditor(); await refreshStaffManagement();
+function closeStaffEditor(){if(staffMutationBusy)return;$("staffEditDialog")?.close();currentEditingStaffId=null;staffEditSnapshot=null;}
+function staffInput(prefix){
+ const edit=prefix==="staffEdit";
+ return {name:$(prefix+"Name").value.trim(),role:$(prefix+"Role").value,homeroom:$(prefix+"Homeroom").value||null,aftercare:$(prefix+"Aftercare").value||null,aliases:staffAliasNames($(prefix+"Aliases").value)};
 }
-
+function checkStaffInput(input,id){
+ if(!input.name||input.name.length>80){alert("請輸入有效的老師姓名（80 字內）。");return false;}
+ if(!Object.hasOwn(STAFF_ROLE_LABELS,input.role)){alert("請選擇老師身分。");return false;}
+ if(staffList.some(s=>s.id!==id&&s.display_name.trim()===input.name)){alert("這個姓名已存在，請搜尋老師名單（包含停用者），不要重複新增。");return false;}
+ const conflict=input.aliases.find(x=>staffAliases.some(a=>a.staff_id!==id&&a.alias_name===x));
+ if(conflict){alert("別名「"+conflict+"」已被其他老師使用，請先核對。");return false;}
+ if(input.aliases.length>30||input.aliases.some(a=>a.length>80)){alert("Excel 別名最多30個，每個80字內。");return false;}
+ for(const [v,options,old] of [[input.homeroom,staffClassOptions,staffEditSnapshot?.homerooms[0]],[input.aftercare,staffCareOptions,staffEditSnapshot?.aftercares[0]]])if(v&&!options.some(c=>String(c.id)===v&&c.active===true)&&!(id&&v===old)){alert("班級不存在或已停用，請更新名單。");return false;}
+ if(id===currentStaff.id&&input.role!==staffEditSnapshot?.role){alert("不可變更自己的行政身分，請由另一位行政管理人員操作。");return false;}
+ return true;
+}
+function staffConfirmInput(input,id){
+ const sensitive=input.role==="admin"||input.role==="admin_viewer"||id&&staffEditSnapshot?.role!==input.role;
+ const missing=input.role==="class_teacher"&&!input.homeroom;
+ const message=(id?"確認儲存":"確認新增")+"「"+input.name+"」？\n身分："+staffRoleText(input.role)+"\n原班："+staffClassName(input.homeroom)+"\n固定課後班："+staffClassName(input.aftercare,true)+(missing?"\n尚未分配原班，老師暫時可能無班級資料可查看。":"")+(sensitive?"\n此身分會影響行政權限，請確認。":"");
+ return confirm(message);
+}
+function staffSaveError(e){
+ const codes={ACTIVE_SESSION_REQUIRED:"登入狀態失效，請重新從教職員平台登入。",ADMIN_REQUIRED:"此操作需要行政管理權限。",STAFF_INPUT_INVALID:"姓名或身分資料不完整。",STAFF_ALIAS_INVALID:"別名格式不符。",STAFF_NAME_EXISTS:"姓名已存在，請搜尋包含停用老師的名單。",STAFF_ALIAS_EXISTS:"別名已被使用，請核對。",STAFF_SELF_ROLE:"不可變更自己的行政身分。",STAFF_STALE:"老師資料已被其他操作更新，請重新讀取。",STAFF_MULTIPLE_FIXED:"固定班級有複數或合併紀錄，請先核對，不會覆蓋。",STAFF_CLASS_INVALID:"班級已停用或不存在，請更新名單。",STAFF_NOT_FOUND:"找不到該老師，請更新名單。",STAFF_SAVE_FAILED:"儲存未完成，未提交異動。",PGRST202:"新增老師的新版資料庫功能尚未啟用，請洽行政管理人員。"};
+ return codes[e?.message]||codes[e?.code]||leyeUiMessage(e);
+}
+async function staffAtomicSave(id,input,expected){
+ const {data,error}=await supabaseClient.rpc("admin_save_staff_onboarding_v1",{p_staff_id:id,p_name:input.name,p_role:input.role,p_homeroom:input.homeroom,p_aftercare:input.aftercare,p_aliases:input.aliases,p_expected:expected});
+ if(error)throw error;if(data?.ok!==true||!data.staff_id)throw new Error("未確認資料是否已儲存，請更新名單後核對。");
+ return data;
+}
 async function addStaffMember(){
-  const name=$("newStaffName").value.trim(),role=$("newStaffRole").value,homeroom=$("newStaffHomeroom").value,fixedAftercare=$("newStaffAftercare").value,aliasText=$("newStaffAliases").value.trim();
-  if(!name){alert("請輸入老師姓名。");return;}
-  if(staffList.some(s=>s.display_name.trim()===name)){alert("這個老師姓名已經存在。");return;}
-  const {data:newStaff,error}=await supabaseClient.from("staff").insert({display_name:name,role,active:true}).select("id").single();
-  if(error){alert("新增老師失敗：\n"+leyeUiMessage(error));return;}
-  if(homeroom){const {error:e}=await supabaseClient.from("staff_assignments").insert({staff_id:newStaff.id,assignment_date:null,morning_class_id:homeroom,aftercare_class_id:null,active:true});if(e){alert("老師已新增，但固定原班建立失敗：\n"+leyeUiMessage(e));}}
-  if(fixedAftercare){const {error:e}=await supabaseClient.from("staff_assignments").insert({staff_id:newStaff.id,assignment_date:null,morning_class_id:null,aftercare_class_id:fixedAftercare,active:true});if(e){alert("老師已新增，但固定課後班建立失敗：\n"+leyeUiMessage(e));}}
-  await replaceStaffAliases(newStaff.id,aliasText);
-  $("newStaffName").value=""; $("newStaffHomeroom").value=""; $("newStaffAftercare").value=""; $("newStaffAliases").value=""; toggleAddStaffBox(false);
-  alert("✅ 老師資料已新增。"); await refreshStaffManagement();
+ if(!staffAdmin()||!staffDataReady||staffMutationBusy)return;
+ const input=staffInput("newStaff");
+ if(!checkStaffInput(input,null)||!staffConfirmInput(input,null))return;
+ staffMutationBusy=true;updateStaffButtons();staffSetupMessage("正在新增老師（班級與別名一併儲存）...");
+ try{
+  const result=await staffAtomicSave(null,input,null);
+  for(const id of ["newStaffName","newStaffRole","newStaffHomeroom","newStaffAftercare","newStaffAliases"])$(id).value="";
+  $("staffAddBox").classList.remove("show");$("staffRoleFilter").value="all";$("staffActiveFilter").value="active";$("staffSearch").value=input.name;
+  staffMutationBusy=false;const refreshed=await refreshStaffManagement();staffSetupMessage(refreshed?"已新增老師。若需要 LINE 通知，請產生專屬綁定連結。":"老師已儲存，但名單更新失敗。請更新名單，不要重複新增。");
+ }catch(e){staffSetupMessage("未能確認新增："+staffSaveError(e)+"。請先更新名單核對是否已存在，再決定是否重試。");staffDataReady=false;alert("新增尚未確認成功；請更新名單後再操作。");}
+ finally{staffMutationBusy=false;updateStaffButtons();renderStaffManagement();}
 }
-
-async function replaceStaffAliases(staffId,aliasText){
-  const aliases=[...new Set(String(aliasText||"").split(/[,，]/).map(v=>v.trim()).filter(Boolean))];
-  const {error:disableError}=await supabaseClient.from("staff_aliases").update({active:false}).eq("staff_id",staffId);
-  if(disableError){alert("老師別名更新失敗：\n"+leyeUiMessage(disableError));return false;}
-  for(const aliasName of aliases){
-    const {data:existing,error:findError}=await supabaseClient.from("staff_aliases").select("id,staff_id").eq("alias_name",aliasName).maybeSingle();
-    if(findError){alert("老師別名檢查失敗：\n"+leyeUiMessage(findError));return false;}
-    if(existing&&existing.staff_id!==staffId){alert(`別名「${aliasName}」已經被其他老師使用，請先確認。`);return false;}
-    if(existing){const {error}=await supabaseClient.from("staff_aliases").update({active:true}).eq("id",existing.id);if(error){alert("老師別名更新失敗：\n"+leyeUiMessage(error));return false;}}
-    else{const {error}=await supabaseClient.from("staff_aliases").insert({staff_id:staffId,alias_name:aliasName,active:true});if(error){alert("老師別名新增失敗：\n"+leyeUiMessage(error));return false;}}
-  }
-  return true;
+async function saveStaffFromDialog(){
+ if(!staffAdmin()||!staffDataReady||staffMutationBusy||!currentEditingStaffId||!staffEditSnapshot)return;
+ const id=currentEditingStaffId,input=staffInput("staffEdit"),expected=staffEditSnapshot;
+ if(!checkStaffInput(input,id)||!staffConfirmInput(input,id))return;
+ staffMutationBusy=true;updateStaffButtons();
+ try{await staffAtomicSave(id,input,expected);staffMutationBusy=false;closeStaffEditor();const ok=await refreshStaffManagement();staffSetupMessage(ok?"老師資料已儲存；既有日期排班及 LINE 綁定未變。":"資料已儲存，請重新更新名單。");}
+ catch(e){staffDataReady=false;alert("儲存未確認："+staffSaveError(e)+"。請關閉編輯視窗、更新名單後核對再操作。");}
+ finally{staffMutationBusy=false;updateStaffButtons();renderStaffManagement();}
 }
-
 async function toggleCurrentStaffActive(){
-  if(!currentEditingStaffId) return;
-  const staff=staffList.find(s=>s.id===currentEditingStaffId); if(!staff) return;
-  const newActive=!staff.active;
-  if(!confirm(`確定要${newActive?"重新啟用":"停用"}「${staff.display_name}」嗎？`)) return;
-  const {error}=await supabaseClient.from("staff").update({active:newActive,updated_at:new Date().toISOString()}).eq("id",staff.id);
-  if(error){alert("更新老師狀態失敗：\n"+leyeUiMessage(error));return;}
-  closeStaffEditor(); await refreshStaffManagement();
+ if(!staffAdmin()||!staffDataReady||staffMutationBusy||!currentEditingStaffId)return;
+ const staff=staffList.find(s=>s.id===currentEditingStaffId);if(!staff)return;
+ if(staff.id===currentStaff.id){alert("不可停用自己的行政帳號，請由另一位行政管理人員操作。");return;}
+ const active=!staff.active;
+ if(!confirm("確定要"+(active?"重新啟用":"停用")+"「"+staff.display_name+"」？既有紀錄仍保留；請核對班表與通知路由。"))return;
+ staffMutationBusy=true;updateStaffButtons();
+ try{const {data,error}=await supabaseClient.from("staff").update({active,updated_at:new Date().toISOString()}).eq("id",staff.id).eq("active",staff.active).select("id,active").maybeSingle();if(error)throw error;if(!data||data.active!==active)throw Error("老師狀態已變更，請先更新名單。");staffMutationBusy=false;closeStaffEditor();await refreshStaffManagement();$("staffActiveFilter").value=active?"active":"inactive";renderStaffManagement();staffSetupMessage(active?"老師已重新啟用，請確認班級與通知路由。":"老師已停用；既有紀錄保留。")}
+ catch(e){staffDataReady=false;alert("未確認狀態："+leyeUiMessage(e));}finally{staffMutationBusy=false;updateStaffButtons();}
 }
-
 async function unbindCurrentStaffLine(){
-  if(!currentEditingStaffId) return;
-  const staff=staffList.find(s=>s.id===currentEditingStaffId); if(!staff?.line_user_id) return;
-  if(!confirm(`確定解除「${staff.display_name}」的 LINE 綁定嗎？`)) return;
-  const {error}=await supabaseClient.rpc("admin_unbind_teacher_line",{p_staff_id:staff.id});
-  if(error){alert("解除 LINE 綁定失敗：\n"+leyeUiMessage(error));return;}
-  alert("✅ LINE 綁定已解除。"); closeStaffEditor(); await refreshStaffManagement();
+ if(!staffAdmin()||!staffDataReady||!staffBindingReady||staffMutationBusy||!currentEditingStaffId)return;
+ const staff=staffList.find(s=>s.id===currentEditingStaffId);if(!staff?.line_user_id||!staff.active)return;
+ if(staff.id===currentStaff.id){alert("不可解除自己的 LINE 綁定，請由另一位行政管理人員協助。");return}
+ if(!confirm("確定解除「"+staff.display_name+"」的 LINE 綁定嗎？"))return;
+ staffMutationBusy=true;updateStaffButtons();
+ try{const {error}=await supabaseClient.rpc("admin_unbind_teacher_line",{p_staff_id:staff.id});if(error)throw error;staffMutationBusy=false;closeStaffEditor();const ok=await refreshStaffManagement();staffSetupMessage(ok?"LINE 已解除綁定，若需重新啟用請產生新專屬連結。":"LINE 解除結果待更新名單核對。");}
+ catch(e){staffBindingReady=false;alert("解除綁定未確認："+leyeUiMessage(e));}finally{staffMutationBusy=false;updateStaffButtons();}
 }
-
 async function issueStaffBindingCode(staffId){
-  const staff=staffList.find(s=>s.id===staffId);
-  if(!staff) return;
-
-  if(staff.line_user_id){
-    alert("這位教職員已完成 LINE 綁定。");
-    return;
-  }
-
-  if(!confirm(`確定要為「${staff.display_name}」產生新的 16 碼一次性綁定碼嗎？\n\n產生新碼後，舊的未使用綁定碼會立即失效。`)){
-    return;
-  }
-
-  const {data,error}=await supabaseClient.rpc(
-    "admin_issue_staff_binding_code",
-    {
-      p_staff_id:staffId,
-      p_valid_days:14
-    }
-  );
-
-  if(error){
-    alert("產生教職員綁定碼失敗：\n"+leyeUiMessage(error));
-    return;
-  }
-
-  const code=data?.binding_code||"";
-  const expires=data?.expires_at
-    ? formatDateTime(data.expires_at)
-    : "14 日內";
-
-  if(!code){
-    alert("綁定碼產生失敗，請重新操作。");
-    return;
-  }
-
-  window.prompt(
-    `請複製並私下交給「${staff.display_name}」。\n有效期限：${expires}\n\n請勿張貼在群組或公開畫面。`,
-    code
-  );
+ if(!staffAdmin()||!staffDataReady||!staffBindingReady||staffMutationBusy)return;
+ const staff=staffList.find(s=>s.id===staffId);if(!staff?.active||isTestStaff(staff))return;
+ if(staff.line_user_id||teacherBindingRequests.some(r=>r.staff_id===staffId&&r.status==="pending")){alert("已有綁定或待確認申請，請先查看 LINE 綁定狀態。");return;}
+ if(!confirm("為「"+staff.display_name+"」產生14天內有效的專屬連結？\n舊的未使用連結會失效。"))return;
+ staffMutationBusy=true;updateStaffButtons();renderStaffManagement();
+ try{
+  const {data,error}=await supabaseClient.rpc("admin_issue_staff_binding_code",{p_staff_id:staffId,p_valid_days:14});if(error)throw error;if(!data?.binding_code)throw Error("沒有產生綁定連結");
+  if(!staffAdmin())return;
+  const privateLink="https://una92774312-ai.github.io/leye-parent-platform/teacher.html#bind="+encodeURIComponent(data.binding_code);
+  const expires=data.expires_at?formatDateTime(data.expires_at):"14日內";
+  const copied=window.prompt("請私訊給「"+staff.display_name+"」。有效期限："+expires+"。老師開啟後仍須登入 LINE 及行政核准。請勿張貼群組。",privateLink);
+  if(copied!==null)staffSetupMessage("專屬連結已產生。請私訊老師；尚未發送或完成綁定。");
+ }catch(e){staffSetupMessage("連結產生未確認："+leyeUiMessage(e)+"，請先更新綁定狀態再試。");}
+ finally{staffMutationBusy=false;updateStaffButtons();renderStaffManagement();}
 }
-
 function renderLineBindingManagement(){
-  const stats=$("lineBindingStats"),list=$("lineBindingList"); if(!stats||!list) return;
-  const active=staffList.filter(s=>s.active===true&&!isTestStaff(s));
-  const bound=active.filter(s=>!!s.line_user_id).length;
-  const pending=teacherBindingRequests.filter(r=>r.status==="pending");
-  stats.innerHTML=`<div class="staffStatBox"><div class="staffStatLabel">正式老師</div><div class="staffStatNum">${active.length}</div></div><div class="staffStatBox"><div class="staffStatLabel">已綁定</div><div class="staffStatNum green">${bound}</div></div><div class="staffStatBox"><div class="staffStatLabel">尚未綁定</div><div class="staffStatNum">${active.length-bound}</div></div><div class="staffStatBox"><div class="staffStatLabel">待確認申請</div><div class="staffStatNum ${pending.length?"red":""}">${pending.length}</div></div>`;
-  if(!pending.length){list.innerHTML='<div class="empty">目前沒有待確認的 LINE 綁定申請。<br><span class="helper">老師端 LIFF 綁定流程完成後，申請會出現在這裡。</span></div>';return;}
-  list.innerHTML=pending.map(req=>{
-    const staff=staffList.find(s=>s.id===req.staff_id);
-    return `<div class="lineBindingRow"><div><div class="staffCompactName">${escapeHtml(staff?.display_name||"未知老師")}</div><div class="lineBindingMeta">LINE 顯示名稱：${escapeHtml(req.line_display_name||"—")}<br>申請時間：${escapeHtml(formatDateTime(req.requested_at))}</div></div><div class="lineBindingActions"><button class="staffMiniBtn staffMiniGreen" type="button" onclick="reviewTeacherLineBinding('${escapeJs(req.id)}','approved')">確認綁定</button><button class="staffMiniBtn staffMiniDanger" type="button" onclick="reviewTeacherLineBinding('${escapeJs(req.id)}','rejected')">拒絕</button></div></div>`;
-  }).join("");
+ const stats=$("lineBindingStats"),list=$("lineBindingList");if(!stats||!list)return;
+ const active=staffList.filter(s=>s.active===true&&!isTestStaff(s)),bound=active.filter(s=>!!s.line_user_id).length,pending=teacherBindingRequests.filter(r=>r.status==="pending");
+ if(!staffBindingReady){stats.replaceChildren();list.textContent="綁定狀態尚未完整讀取。請按「更新綁定狀態」。";return;}
+ stats.innerHTML=[["啟用老師",active.length],["平台已綁",bound],["尚未綁定",active.length-bound],["待確認",pending.length]].map(([l,n])=>'<div class="staffStatBox"><div class="staffStatLabel">'+l+'</div><div class="staffStatNum">'+n+'</div></div>').join("");
+ if(!pending.length){list.innerHTML='<div class="empty">目前沒有待確認綁定申請。已綁定老師仍須核對指定官方帳號與通知路由。</div>';return;}
+ list.innerHTML=pending.map(req=>{
+ const staff=staffList.find(s=>s.id===req.staff_id);const enabled=staff?.active===true&&staffDataReady&&!staffMutationBusy;
+ const actions=enabled?'<button class="staffMiniBtn staffMiniGreen" type="button" onclick="reviewTeacherLineBinding(\''+escapeJs(req.id)+'\',\'approved\')">確認綁定</button><button class="staffMiniBtn staffMiniDanger" type="button" onclick="reviewTeacherLineBinding(\''+escapeJs(req.id)+'\',\'rejected\')">拒絕</button>':'<span class="helper">暫不可確認（資料或老師狀態待核對）</span>';
+ return '<div class="lineBindingRow"><div><div class="staffCompactName">'+escapeHtml(staff?.display_name||"未知老師")+'</div><div class="lineBindingMeta">LINE 顯示名稱：'+escapeHtml(req.line_display_name||"—")+'<br>申請時間：'+escapeHtml(formatDateTime(req.requested_at))+'</div></div><div class="lineBindingActions">'+actions+'</div></div>';
+ }).join("");
+}
+async function reviewTeacherLineBinding(requestId,decision){
+ if(!staffAdmin()||!staffDataReady||!staffBindingReady||staffMutationBusy||!["approved","rejected"].includes(decision))return;
+ const req=teacherBindingRequests.find(r=>r.id===requestId&&r.status==="pending"),staff=staffList.find(s=>s.id===req?.staff_id);
+ if(!req||!staff?.active)return;
+ const label=decision==="approved"?"確認綁定":"拒絕申請";
+ if(!confirm("確定"+label+"「"+staff.display_name+"」？"))return;
+ staffMutationBusy=true;updateStaffButtons();renderLineBindingManagement();
+ try{const {error}=await supabaseClient.rpc("admin_review_teacher_line_binding",{p_request_id:requestId,p_decision:decision,p_admin_note:null});if(error)throw error;staffMutationBusy=false;const ok=await refreshStaffManagement();alert(ok?"已"+label+"。"+(decision==="approved"?"請再核對官方帳號與通知路由。":""):"審核已送出；請更新綁定狀態核對。")}
+ catch(e){staffBindingReady=false;alert("審核未確認："+leyeUiMessage(e));}finally{staffMutationBusy=false;updateStaffButtons();renderLineBindingManagement();}
 }
 
-async function reviewTeacherLineBinding(requestId,decision){
-  const label=decision==="approved"?"確認綁定":"拒絕申請";
-  if(!confirm(`確定要${label}嗎？`)) return;
-  const {error}=await supabaseClient.rpc("admin_review_teacher_line_binding",{p_request_id:requestId,p_decision:decision,p_admin_note:null});
-  if(error){alert("LINE 綁定審核失敗：\n"+leyeUiMessage(error));return;}
-  alert(`✅ 已${label}。`); await refreshStaffManagement();
+function openStaffRouteDetails(){
+ if(!staffAdmin())return;
+ const panel=$("lineQuotaPanel");if(!panel)return;
+ if(panel.classList.contains("panelAutoCollapsed")&&typeof setPanelCollapsed==="function")setPanelCollapsed(panel,false,0);
+ const details=$("lineRouteRows")?.closest("details");if(details)details.open=true;
+ panel.scrollIntoView({behavior:"smooth",block:"start"});
+ if(typeof refreshLineQuota==="function")void refreshLineQuota();
 }
+
 
 /*
 ==================================================

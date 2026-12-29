@@ -1590,7 +1590,7 @@ window.leyeUiMessage=leyeUiMessage;
 </div>
 </div>
 <div class="note">
-            行政確認完成後，重新開啟本頁即可自動登入老師平台。
+            行政確認完成後，請按下方「更新綁定狀態」。<br/>完成平台綁定後，也請依行政指定加入 A／B／C 官方帳號並確認通知路由。
           </div>
 </div>
 <div class="hidden" id="bindSection">
@@ -1717,6 +1717,8 @@ function showStatus(
 }
 
 function hideAllStateSections(){
+  el("reloadBtn").textContent="重新載入";
+  el("reloadBtn").classList.add("hidden");
   el("boundSection")
     .classList.add("hidden");
 
@@ -4557,6 +4559,8 @@ function showPendingState(
     .classList.remove(
       "hidden"
     );
+  el("reloadBtn").textContent="更新綁定狀態";
+  el("reloadBtn").classList.remove("hidden");
 }
 
 async function showUnboundState(){
