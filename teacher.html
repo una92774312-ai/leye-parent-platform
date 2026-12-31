@@ -1474,11 +1474,27 @@ window.leyeUiMessage=leyeUiMessage;
 </div>
 <p aria-live="polite" class="adminSupportStatus adminSupportExpandable" id="adminSupportStatus">每次安排半小時為單位，可新增多個不重疊時段。</p>
 </section>
-<section class="todayBox" id="pickupContactPanel" style="display:none;margin-top:10px" aria-label="逾時接送電話聯絡">
- <div class="todayTitle">☎ 逾時接送・聯絡家長</div>
+<section class="todayBox" id="pickupContactPanel" style="display:none;margin-top:10px" aria-label="聯絡資料核對提醒">
+ <div class="todayTitle">☎ 聯絡資料待核對</div>
  <p id="pickupContactStatus" style="font-size:13px;color:#526b58;line-height:1.5"></p>
  <div id="pickupContactList"></div>
 </section>
+<style>
+/* 聯絡資料跟隨幼兒卡片，而非另列一整張名單。 */
+.pickupContactInline[hidden],.rosterPickupContactBadge[hidden]{display:none!important}
+.rosterPickupContactBadge{background:#fff0d7;color:#854813;border:1px solid #e8c68f;font-weight:800;white-space:normal;max-width:100%;overflow-wrap:anywhere}
+.rosterClassDetails[data-roster-key] > summary{flex-wrap:wrap}
+.rosterPickupContactBadge.contactDone{background:#e8f3e9;color:#3d6945;border-color:#c9decb}
+.rosterContactGroupCount{font-size:.72rem;font-weight:800;color:#8b5018;background:#fff0d7;border:1px solid #e8c68f;padding:3px 7px;border-radius:9px;white-space:normal}
+.pickupContactInline{margin:8px 8px 4px;padding:10px;border:1px solid #e5cfab;border-radius:10px;background:#fffaf0;line-height:1.5;color:#475441;min-width:0}
+.pickupContactInline.contactHistory{background:#f5f9f5;border-color:#d9e7d9}
+.pickupContactInline strong{font-size:.87rem;color:#76501f}
+.pickupContactInline p{font-size:.79rem;margin:4px 0;overflow-wrap:anywhere}
+.pickupContactInline .leyeActionBtn{margin-top:7px;min-height:42px}
+.pickupContactInline details{margin-top:6px}
+.pickupContactInline details>summary{display:block;font-size:.78rem;color:#4e684c;cursor:pointer;font-weight:750;padding:5px 0}
+.pickupContactInline .rosterPointHistory{font-size:.77rem;overflow-wrap:anywhere}
+</style>
 <dialog class="leyeTeacherDialog" id="pickupContactDialog" aria-labelledby="pickupContactTitle">
  <form method="dialog" onsubmit="return false">
   <h3 id="pickupContactTitle">記錄電話聯絡</h3>
@@ -2592,26 +2608,54 @@ const pce=id=>document.getElementById(id);
 function pickupContactLogText(log){
  return log.stage+":00｜"+log.called_at+"｜"+log.recipient+"｜"+log.call_count+" 通｜"+(log.outcome==="connected"?"已接通":"未接通")+(log.teacher?"｜"+log.teacher+"老師":"");
 }
+function pickupContactViewState(row){
+ const logs=Array.isArray(row?.logs)?row.logs:[],last=logs.filter(x=>Number(x.stage)===Number(row?.due)).at(-1);
+ const remind=!!row?.remind&&!row?.picked;
+ const visible=remind||logs.length>0;
+ const label=remind?(!last?"逾時待聯絡":last.outcome==="no_answer"?"未接通・請再聯絡":"已接通・待核對接回"):"聯絡紀錄";
+ return {logs,last,remind,visible,label,total:logs.reduce((n,x)=>n+Number(x.call_count||0),0)};
+}
+function renderPickupContactCard(target,row,view){
+ const wasOpen=!!target.querySelector("details[open]");
+ target.replaceChildren();target.hidden=!view.visible;
+ target.classList.toggle("contactHistory",!view.remind);
+ if(!view.visible)return;
+ const heading=document.createElement("strong");heading.textContent="☎ "+(row.due?row.due+":00｜":"")+view.label;
+ const info=document.createElement("p");info.textContent="累計聯絡 "+view.total+" 通"+(row.picked?"｜已登記接回":view.remind?"｜先確認現場是否仍未接回，再聯絡家長。":"");target.append(heading,info);
+ if(view.logs.length){
+  const fold=document.createElement("details");fold.open=wasOpen;
+  const label=document.createElement("summary");label.textContent="查看 "+view.logs.length+" 筆聯絡紀錄";fold.append(label);
+  for(const x of view.logs){const entry=document.createElement("div");entry.className="rosterPointHistory";const line=document.createElement("strong");line.textContent=pickupContactLogText(x);const reason=document.createElement("p");reason.textContent=[x.reason?"家長說明："+x.reason:"",x.note?"備註："+x.note:""].filter(Boolean).join("｜")||"無其他備註";entry.append(line,reason);fold.append(entry);}
+  target.append(fold);
+ }
+ if(row.can_write&&Array.isArray(row.stages)&&row.stages.length){const b=document.createElement("button");b.type="button";b.className="leyeActionBtn warn";b.textContent="＋ 記錄電話聯絡";b.addEventListener("click",()=>openPickupContactDialog(row.child_id,false));target.append(b);}
+}
 function renderPickupContactRows(rows){
  const panel=pce("pickupContactPanel"),list=pce("pickupContactList");if(!panel||!list)return;
- const open=new Set([...list.querySelectorAll("details[open][data-contact-child]")].map(x=>x.dataset.contactChild));
- list.replaceChildren();panel.style.display=rows.length?"":"none";
- pce("pickupContactStatus").textContent="接回時間已到但系統尚無接回登記，請先核對現場；確定未接回再打電話。已接通或未接通都要保留紀錄。";
- rows.forEach(row=>{
-  const logs=Array.isArray(row.logs)?row.logs:[],stageLogs=logs.filter(x=>Number(x.stage)===Number(row.due));
-  const last=stageLogs.at(-1),total=logs.reduce((n,x)=>n+Number(x.call_count||0),0);
-  const card=document.createElement("details");card.className="rosterClassDetails";card.dataset.contactChild=row.child_id;card.open=open.has(row.child_id);
-  const summary=document.createElement("summary"),label=document.createElement("span"),badge=document.createElement("span");
-  label.textContent=staffChildNickname(row.name)+"｜"+(row.due?row.due+":00":"聯絡紀錄");
-  badge.className="rosterClassCount";
-  badge.textContent=row.remind?(!last?"請先聯絡":last.outcome==="no_answer"?"未接通・請再聯絡":"已接通"):(row.picked?"已登記接回":"聯絡紀錄");
-  summary.append(label,badge);card.append(summary);
-  const body=document.createElement("div");body.className="rosterClassBody";
-  const count=document.createElement("p");count.textContent="累計聯絡 "+total+" 通"+(row.remind&&!last?"｜先打電話詢問家長。":"");body.append(count);
-  logs.forEach(x=>{const entry=document.createElement("div");entry.className="rosterPointHistory";const line=document.createElement("strong");line.textContent=pickupContactLogText(x);const reason=document.createElement("p");reason.textContent=[x.reason?"家長說明："+x.reason:"",x.note?"備註："+x.note:""].filter(Boolean).join("｜")||"無其他備註";entry.append(line,reason);body.append(entry)});
-  if(row.can_write&&Array.isArray(row.stages)&&row.stages.length){const b=document.createElement("button");b.type="button";b.className="leyeActionBtn warn";b.textContent="＋ 記錄電話";b.addEventListener("click",()=>openPickupContactDialog(row.child_id,false));body.append(b)}
-  card.append(body);list.append(card);
- });
+ const byId=new Map((rows||[]).map(row=>[String(row.child_id),{row,view:pickupContactViewState(row)}]));
+ const matched=new Set();
+ for(const target of document.querySelectorAll("[data-pickup-contact-child]")){
+  const id=target.dataset.pickupContactChild,entry=byId.get(id);
+  if(!entry||!entry.view.visible){target.replaceChildren();target.hidden=true;continue;}
+  matched.add(id);renderPickupContactCard(target,entry.row,entry.view);
+ }
+ for(const badge of document.querySelectorAll("[data-pickup-contact-badge]")){
+  const entry=byId.get(badge.dataset.pickupContactBadge),visible=!!entry?.view.visible;
+  badge.hidden=!visible;badge.textContent=visible?"☎ "+entry.view.label:"";
+  badge.classList.toggle("contactDone",visible&&!entry.view.remind);
+ }
+ for(const group of document.querySelectorAll(".rosterClassDetails[data-roster-key]")){
+  const summary=group.querySelector(":scope > summary");if(!summary)continue;
+  summary.querySelector(".rosterContactGroupCount")?.remove();
+  const pending=new Set([...group.querySelectorAll("[data-pickup-contact-child]")].map(x=>x.dataset.pickupContactChild).filter(id=>byId.get(id)?.view.remind));
+  if(pending.size){const badge=document.createElement("span");badge.className="rosterContactGroupCount";badge.textContent="☎ 逾時待核對 "+pending.size+" 人";summary.append(badge);}
+ }
+ // 平時不再顯示獨立清單；若後端提醒未能對應任何名冊卡片，保留精簡異常入口，避免漏掉接送聯絡。
+ const unmatched=[...byId].filter(([id,entry])=>entry.view.visible&&!matched.has(id));
+ list.replaceChildren();panel.style.display=unmatched.length?"":"none";
+ pce("pickupContactStatus").textContent=unmatched.length?"以下聯絡資料暫時無法對應班級卡片，請先重新整理名冊並核對現場。":"";
+ for(const [id,entry] of unmatched){const card=document.createElement("details");card.className="rosterClassDetails";card.dataset.contactChild=id;const title=document.createElement("summary");title.textContent=staffChildNickname(entry.row.name)+"｜"+entry.view.label;
+ const body=document.createElement("div");body.className="pickupContactInline";renderPickupContactCard(body,entry.row,entry.view);card.append(title,body);list.append(card);}
 }
 async function loadPickupContactToday(roster=null,force=false){
  if(roster){pickupContactIds=[...new Set([...(roster.morning_groups||[]),...(roster.aftercare_groups||[])].flatMap(g=>[...(g.children||[]),...(g.regular_children||[]),...(g.temporary_children||[]),...(g.extended_children||[]),...(g.aftercare_leave_children||[])]).map(x=>x.child_id).filter(Boolean))];}
@@ -2623,7 +2667,7 @@ async function loadPickupContactToday(roster=null,force=false){
   if(seq!==pickupContactSeq)return;
   if(error)throw error;
   pickupContactRows=new Map((data?.rows||[]).map(r=>[String(r.child_id),r]));renderPickupContactRows([...pickupContactRows.values()]);
- }catch(e){if(seq===pickupContactSeq&&pce("pickupContactPanel")){pce("pickupContactPanel").style.display="";pce("pickupContactStatus").textContent="電話聯絡紀錄讀取失敗，請重新整理。";pce("pickupContactList").replaceChildren();pickupContactRows.clear();}}})();
+ }catch(e){if(seq===pickupContactSeq&&pce("pickupContactPanel")){pickupContactRows.clear();renderPickupContactRows([]);pce("pickupContactPanel").style.display="";pce("pickupContactStatus").textContent="電話聯絡紀錄讀取失敗，請重新整理名冊核對。";}}})();
  try{await pickupContactBusy;}finally{pickupContactBusy=null;}
 }
 async function openPickupContactDialog(childId,returnToOverdue=false){
@@ -2655,7 +2699,7 @@ async function savePickupContactDialog(){
   if(error||!data?.ok)throw error||new Error("聯絡紀錄尚未確認儲存");
   await loadPickupContactToday(null,true);
   const row=pickupContactRows.get(state.childId);closePickupContactDialog(outcome==="connected"?reason:("已聯絡 "+recipient+" "+count+" 通，未接通"+(note?"："+note:"")));
-  if(row){const card=[...pce("pickupContactList").querySelectorAll("details")].find(x=>x.dataset.contactChild===state.childId);if(card)card.open=true;}
+  if(row){for(const target of document.querySelectorAll("[data-pickup-contact-child]")){if(target.dataset.pickupContactChild!==state.childId)continue;const child=target.closest(".rosterChildDisclosure");if(child?.open){const logs=target.querySelector("details");if(logs)logs.open=true;}}const fallback=[...pce("pickupContactList").querySelectorAll("details[data-contact-child]")].find(x=>x.dataset.contactChild===state.childId);if(fallback)fallback.open=true;}
  }catch(e){err.textContent="儲存失敗："+leyeUiMessage(e);}
  finally{button.disabled=false;pce("pickupContactCancel").disabled=false;}
 }
@@ -2934,10 +2978,11 @@ function rosterChildHtml(
           <span class="rosterChildName">${escapeHtmlText(seat+staffChildNickname(child?.name))}</span>
           <span class="rosterChildMeta">${escapeHtmlText(meta.join("｜"))}</span>
         </span>
-        <span class="rosterChildSummaryBadges">${badges.join("")}</span>
+        <span class="rosterChildSummaryBadges">${badges.join("")}${/^[0-9a-f-]{36}$/i.test(childKey)?`<span class="rosterBadge rosterPickupContactBadge" data-pickup-contact-badge="${escapeHtmlText(childKey)}" hidden></span>`:""}</span>
         <span class="rosterChildChevron" aria-hidden="true"></span>
       </summary>
       ${rosterPointHistoryHtml(child)}
+      ${/^[0-9a-f-]{36}$/i.test(childKey)?`<section class="pickupContactInline" data-pickup-contact-child="${escapeHtmlText(childKey)}" hidden aria-label="電話聯絡家長紀錄"></section>`:""}
       <div class="rosterChildActions">${pickupControl || '<span class="rosterNoActions">目前無需操作</span>'}</div>
     </details>
   `;
