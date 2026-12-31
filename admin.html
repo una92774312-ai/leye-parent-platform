@@ -2636,6 +2636,7 @@ function leyeOpenAdminQuickTarget(hash,scroll=true){
  if(id==="semesterPickupPointsPanel")void loadSemesterPickupPoints();
  if(id==="dailyCareFeePanel"&&$("dailyCareFeeDate").value!==getTaiwanDateString()){$("dailyCareFeeDate").value=getTaiwanDateString();void refreshDailyCareFees();}
  if(scroll)target.scrollIntoView({behavior:"smooth",block:"start"});
+ setTimeout(()=>void autoRefreshAdminPickup(id),1600);
  return true;
 }
 function leyeInstallAdminQuickNav(){
@@ -3105,7 +3106,9 @@ function pickupStatusBadge(
 ==================================================
 */
 
-async function refreshPickupRecords(){
+let pickupRecordReadSeq=0;
+async function refreshPickupRecords(options={}){
+  const background=options?.background===true,seq=++pickupRecordReadSeq;
 
   if(
     !currentUser
@@ -3144,12 +3147,7 @@ async function refreshPickupRecords(){
   }
 
 
-  $("pickupList").innerHTML =
-    `
-      <div class="loading">
-        正在讀取接送資料...
-      </div>
-    `;
+  if(!background)$("pickupList").innerHTML='<div class="loading">正在讀取接送資料...</div>';
 
 
   const {
@@ -3193,6 +3191,8 @@ async function refreshPickupRecords(){
       );
 
 
+  if(seq!==pickupRecordReadSeq||$("pickupDateFilter").value!==targetDate)return;
+  if(recordError && background){$("pickupLastUpdated").textContent="自動同步失敗，保留上次資料，請重新整理。";return;}
   if(
     recordError
   ){
@@ -3215,20 +3215,20 @@ async function refreshPickupRecords(){
 
   const slotResponse=await supabaseClient.rpc("admin_pickup_slots_v1",{p_day:targetDate});
   const slotMap=new Map((slotResponse.data||[]).map(s=>[String(s.child_id),s]));
-  pickupRecords=(records||[]).map(row=>({...row,pickup_slot:slotMap.get(String(row.child_id))||null,pickup_slot_unknown:!!slotResponse.error}));
+  const nextPickupRecords=(records||[]).map(row=>({...row,pickup_slot:slotMap.get(String(row.child_id))||null,pickup_slot_unknown:!!slotResponse.error}));
   // Interval-only confirmation is a real record but is not an exact pickup timestamp.
-  const recordChildren=new Set(pickupRecords.map(row=>String(row.child_id)));
+  const recordChildren=new Set(nextPickupRecords.map(row=>String(row.child_id)));
   for(const slot of slotResponse.data||[]){
-    if(!recordChildren.has(String(slot.child_id)))pickupRecords.push({id:null,child_id:slot.child_id,pickup_date:slot.pickup_date,scheduled_pickup_time:slot.effective_due_at_confirmation||null,pickup_status:"slot_confirmed",pickup_slot:slot,actual_pickup_at:null,fee_amount:0,fee_status:"none",slot_only:true});
+    if(!recordChildren.has(String(slot.child_id)))nextPickupRecords.push({id:null,child_id:slot.child_id,pickup_date:slot.pickup_date,scheduled_pickup_time:slot.effective_due_at_confirmation||null,pickup_status:"slot_confirmed",pickup_slot:slot,actual_pickup_at:null,fee_amount:0,fee_status:"none",slot_only:true});
   }
-  if(slotResponse.error){console.warn("接送時段讀取失敗",slotResponse.error);}
+  if(slotResponse.error){console.warn("接送時段讀取失敗",slotResponse.error);if(background){$("pickupLastUpdated").textContent="接送時段同步失敗，保留上次資料。";return;}}
 
 
 
   const childIds =
     [
       ...new Set(
-        pickupRecords
+        nextPickupRecords
           .map(
             row =>
             row.child_id
@@ -3255,6 +3255,7 @@ async function refreshPickupRecords(){
   else (unexcusedRows||[]).forEach(row=>addPointDay(row.child_id,row.pickup_date));
   const {data:manualPointRows,error:manualPointError}=await readAllSemesterPoints("pickup_manual_unexcused_points","child_id,violation_date,points,reason,parent_notice_status,children(name,morning_class_id)","violation_date",pointStart,targetDate,q=>q.eq("status","active")).then(data=>({data,error:null})).catch(error=>({data:[],error}));
   if(manualPointError)console.warn("讀取人工記點失敗：",manualPointError.message);
+  if(background&&(unexcusedError||manualPointError)){$("pickupLastUpdated").textContent="記點同步失敗，保留上次資料。";return;}
   const manualPoints=(manualPointRows||[]).filter(point=>Number(point.points||0)>0);
   manualPoints.forEach(point=>addPointDay(point.child_id,point.violation_date));
   const manualToday = manualPoints.filter(point => point.violation_date === targetDate);
@@ -3382,6 +3383,8 @@ async function refreshPickupRecords(){
   }
 
 
+  if(seq!==pickupRecordReadSeq||$("pickupDateFilter").value!==targetDate||(background&&!adminAutoRefreshAllowed()))return;
+  pickupRecords=nextPickupRecords;
   const waitingCount =
     pickupRecords
       .filter(
@@ -4155,7 +4158,9 @@ async function completePickupRecord(
 讀取家長申請
 ==================================================
 */
-  async function refreshRequests(){
+  let requestReadSeq=0;
+async function refreshRequests(options={}){
+  const background=options?.background===true,seq=++requestReadSeq;
 
   if(
     !currentUser
@@ -4175,15 +4180,7 @@ async function completePickupRecord(
   }
 
 
-  $("requestList").innerHTML =
-    `
-      <div class="loading">
-        正在讀取家長申請...
-      </div>
-    `;
-
-
-  hideError();
+  if(!background){$("requestList").innerHTML='<div class="loading">正在讀取家長申請...</div>';hideError();}
 
 
   // Service-date scope ensures advance requests for today are not hidden by later submissions
@@ -4201,10 +4198,14 @@ async function completePickupRecord(
       if(page.length<pageSize)return rows;
     }
   }
+  let nextRequests=[];
   try{
     const [todayRows,futureRows,pastRows]=await Promise.all(["today","future","past"].map(readRequestScope));
-    requests=[...todayRows,...futureRows,...pastRows];
+    nextRequests=[...todayRows,...futureRows,...pastRows];
+    if(seq!==requestReadSeq||(background&&!adminAutoRefreshAllowed()))return;
   }catch(requestError){
+    if(seq!==requestReadSeq)return;
+    if(background){$("lastUpdated").textContent="自動同步失敗，保留上次資料。";return;}
     showError("讀取申請失敗："+(leyeUiMessage(requestError))+"。請重新整理，不可將不完整清單視為零筆。");
     $("requestList").innerHTML='<div class="empty">無法確認完整申請資料，請重新整理。</div>';
     for(const id of ["pendingCount","temporaryCount","extendedCount","leaveCount"]){if($(id))$(id).textContent="—";}
@@ -4213,18 +4214,14 @@ async function completePickupRecord(
   }
   const day=getTaiwanDateString();
   const leaveResponse=await supabaseClient.rpc('leye_aftercare_leave_list',{p_start:day,p_end:day});
-  adminAftercareLeaveReadFailed=!!leaveResponse.error;
-  adminAftercareLeaves=Array.isArray(leaveResponse.data)&&!leaveResponse.error?leaveResponse.data:[];
-  const leaveStatus=$("adminAftercareLeaveStatus");
-  if(leaveStatus){
-    leaveStatus.style.display=adminAftercareLeaveReadFailed?"":"none";
-    leaveStatus.textContent=adminAftercareLeaveReadFailed?"課後請假讀取失敗，今日請假數量可能不完整，請重新整理。":"";
-  }
+  const nextAftercareLeaveReadFailed=!!leaveResponse.error;
+  if(background&&nextAftercareLeaveReadFailed){$("lastUpdated").textContent="課後請假同步失敗，保留上次資料。";return;}
+  const nextAftercareLeaves=Array.isArray(leaveResponse.data)&&!leaveResponse.error?leaveResponse.data:[];
 
   const childIds =
     [
       ...new Set(
-        [...requests,...adminAftercareLeaves.filter(r=>r.status==='active')]
+        [...nextRequests,...nextAftercareLeaves.filter(r=>r.status==='active')]
           .map(
             r =>
             r.child_id
@@ -4234,8 +4231,7 @@ async function completePickupRecord(
     ];
 
 
-  childrenMap =
-    {};
+  const nextChildrenMap={};
 
 
   if(
@@ -4266,7 +4262,7 @@ async function completePickupRecord(
     if(
       childError
     ){
-
+      if(background){$("lastUpdated").textContent="幼兒資料同步失敗，保留上次資料。";return;}
       showError(
         "幼兒資料讀取失敗："
         +
@@ -4282,7 +4278,7 @@ async function completePickupRecord(
       .forEach(
         child => {
 
-          childrenMap[
+          nextChildrenMap[
             child.id
           ] =
             child;
@@ -4295,11 +4291,15 @@ async function completePickupRecord(
   }
 
 
+  if(seq!==requestReadSeq||dayForRequests!==getTaiwanDateString()||(background&&!adminAutoRefreshAllowed()))return;
+  requests=nextRequests;childrenMap=nextChildrenMap;adminAftercareLeaveReadFailed=nextAftercareLeaveReadFailed;adminAftercareLeaves=nextAftercareLeaves;
+  const leaveStatus=$("adminAftercareLeaveStatus");
+  if(leaveStatus){leaveStatus.style.display=adminAftercareLeaveReadFailed?"":"none";leaveStatus.textContent=adminAftercareLeaveReadFailed?"課後請假讀取失敗，今日請假數量可能不完整，請重新整理。":"";}
   updateCounts();
 
   renderAdminCancelledCare();
   renderRequests();
-  void refreshCareQuotaFallback();
+  if(!background)void refreshCareQuotaFallback();
 
 
   $("lastUpdated").textContent =
@@ -8781,6 +8781,7 @@ function setPanelCollapsed(panel,collapsed,index){
 function togglePanelAndFocus(panel,index){
   const willOpen=panel.classList.contains("panelAutoCollapsed");
   setPanelCollapsed(panel,!willOpen,index);
+  if(willOpen)setTimeout(()=>void autoRefreshAdminPickup(panel.id),1600);
 }
 
 function installPanelCollapsers(){
@@ -8959,12 +8960,14 @@ async function openPickupManagement(date,childId=null,pickupId=null,fallbackName
  const panel=document.getElementById("latePickupAdminPanel");if(panel.classList.contains("panelAutoCollapsed"))setPanelCollapsed(panel,false,0);
  const fold=document.getElementById("latePickupEditFold");fold.open=true;fold.scrollIntoView({behavior:"smooth",block:"start"});
 }
-async function loadLatePickupAdmin(){
-  if(!currentStaff||currentStaff.role!=="admin")return;
+async function loadLatePickupAdmin(options={}){
+  const background=options?.background===true;
+  if(!currentStaff||currentStaff.role!=="admin"||(background&&!adminAutoRefreshAllowed()))return;
   const date=lateVal("latePickupDate")||getTaiwanDateString();
   const summary=document.getElementById("latePickupSummary"),list=document.getElementById("latePickupList");
   if(!summary||!list)return;
-  const seq=++latePickupLoadSeq;latePickupLoadedDate="";latePickupPointReadOk=false;latePickupEditorSnapshot=null;document.getElementById("latePickupSaveBtn").disabled=true;summary.textContent="正在查詢……";list.replaceChildren();
+  const seq=++latePickupLoadSeq;
+  if(!background){latePickupLoadedDate="";latePickupPointReadOk=false;latePickupEditorSnapshot=null;document.getElementById("latePickupSaveBtn").disabled=true;summary.textContent="正在查詢……";list.replaceChildren();}
   const [recordResult,childResult,slotResult,pointResult,contactResult,careResult]=await Promise.all([
     supabaseClient.from("pickup_records").select("id,child_id,pickup_date,scheduled_pickup_time,actual_pickup_at,pickup_status,fee_amount,fee_status,fee_collected_at,fee_collected_amount,unexcused_late,correction_reason,updated_at").eq("pickup_date",date).order("created_at",{ascending:false}),
     supabaseClient.from("children").select("id,name,morning_class_id,active").eq("active",true).order("morning_class_id").order("name"),
@@ -8973,8 +8976,9 @@ async function loadLatePickupAdmin(){
     supabaseClient.rpc("teacher_pickup_contact_overview_v1",{p_day:date,p_child_ids:null}),
     supabaseClient.from("requests").select("child_id,request_type,status,requested_end_time,scheduled_pickup_time,fee_status").eq("request_date",date).in("request_type",["temporary","extended"]).in("status",["approved","completed"])
   ]);
-  if(seq!==latePickupLoadSeq||date!==(lateVal("latePickupDate")||getTaiwanDateString()))return;
-  if(recordResult.error||childResult.error){summary.textContent="查詢失敗："+leyeUiMessage(recordResult.error||childResult.error);return;}
+  if(seq!==latePickupLoadSeq||date!==(lateVal("latePickupDate")||getTaiwanDateString())||(background&&!adminAutoRefreshAllowed()))return;
+  if(recordResult.error||childResult.error){summary.textContent=(background?"自動同步失敗，保留上次資料：":"查詢失敗：")+leyeUiMessage(recordResult.error||childResult.error);return;}
+  list.replaceChildren();
   latePickupRows=recordResult.data||[];latePickupChildren=childResult.data||[];latePickupLoadedDate=date;latePickupCareReadOk=!careResult.error;latePickupSlots=Array.isArray(slotResult.data)?slotResult.data:[];latePickupPointRows=Array.isArray(pointResult.data)?pointResult.data:[];latePickupPointReadOk=!pointResult.error;
   
   latePickupCareMap=new Map();for(const row of careResult.data||[]){if(!latePickupCareMap.has(row.child_id))latePickupCareMap.set(row.child_id,[]);latePickupCareMap.get(row.child_id).push(row);}
@@ -9048,32 +9052,33 @@ function adminLateFeeButton(row){
   b.onclick=async()=>{
     if(latePickupEditorBusy||!latePickupEditorSnapshot||pickupEditorChanged(latePickupEditorSnapshot,getUnifiedPickupInputs())){alert("請先儲存本次修改，再確認實際收費。");return;}
     if(!confirm("確認已實際收到逾時費 NT$"+row.fee_amount+"？若尚未收款請取消；如有找零請當場完成。"))return;
-    b.disabled=true;
+    b.disabled=true;adminPickupActiveWrites++;
     try{
       const {data,error}=await supabaseClient.rpc("staff_collect_late_pickup_fee",{p_pickup_id:row.id,p_expected_amount:Number(row.fee_amount)});
       if(error||!data?.ok)throw new Error(error?.message||"收費登記未完成");
       alert("逾時費已登記收款。");
     }catch(e){alert("登記失敗，請重新核對："+leyeUiMessage(e));}
-    finally{await refreshPickupPointViews(row.child_id,row.pickup_date);b.disabled=false;}
+    finally{try{await refreshPickupPointViews(row.child_id,row.pickup_date);}finally{adminPickupActiveWrites--;b.disabled=false;}}
   };
   return b;
 }
 let dailyCareFeeSeq=0;
-async function refreshDailyCareFees(){
-  if(currentStaff?.role!=="admin")return;
+async function refreshDailyCareFees(options={}){
+  const background=options?.background===true;
+  if(currentStaff?.role!=="admin"||(background&&!adminAutoRefreshAllowed()))return;
   const input=document.getElementById("dailyCareFeeDate");
   const date=input?.value||getTaiwanDateString();
   if(input&&!input.value)input.value=date;
   const summary=document.getElementById("dailyCareFeeSummary"),list=document.getElementById("dailyCareFeeList"),other=document.getElementById("dailyCareFeeOtherDates");
   if(!summary||!list||!other)return;
   const seq=++dailyCareFeeSeq;
-  void refreshCareCashPending();
-  summary.textContent="正在查詢……";list.replaceChildren();other.replaceChildren();
+  if(!background){void refreshCareCashPending();summary.textContent="正在查詢……";list.replaceChildren();other.replaceChildren();}
   try{
     const {data,error}=await supabaseClient.rpc("admin_daily_care_fee_overview",{p_date:date});
-    if(seq!==dailyCareFeeSeq)return;
+    if(seq!==dailyCareFeeSeq||date!==(input?.value||getTaiwanDateString())||(background&&!adminAutoRefreshAllowed()))return;
     if(error)throw error;
     if(!Array.isArray(data?.items)||!Array.isArray(data?.late_items)||!Array.isArray(data?.late_pending_dates))throw new Error("收費資料格式不完整，請確認後台版本。");
+    list.replaceChildren();other.replaceChildren();
     const items=[...data.items,...data.late_items];
     const accountingReviews=items.filter(x=>x.accounting_review===true);
     const approved=items.filter(x=>["approved","completed"].includes(x.status)&&x.fee_status!=="waived"&&x.accounting_review!==true);
@@ -9626,12 +9631,14 @@ async function readAllSemesterPoints(table,fields,dateColumn,start,end,extra){
   }
   throw new Error('記點資料超過查詢上限，請聯絡管理員。');
 }
-async function loadSemesterPickupPoints(openChildId=null){
+let semesterReadSeq=0;
+async function loadSemesterPickupPoints(openChildId=null,options={}){
+  const background=options?.background===true,seq=++semesterReadSeq;
   const target=document.getElementById('pointSemesterList');if(!target)return;
   if(!currentStaff||!['admin','admin_viewer'].includes(currentStaff.role)){target.textContent='僅行政人員可以查看記點名單。';return;}
   setupSemesterPointSelect();const val=document.getElementById('pointSemesterSelect').value;
   const [year,term]=val.split(':');const {start,end}=semesterRange(Number(year),term);
-  target.textContent='正在載入本學期記點…';
+  if(!background)target.textContent='正在載入本學期記點…';
   try{
     const [auto,manual]=await Promise.all([
       readAllSemesterPoints('pickup_records','id,child_id,pickup_date,scheduled_pickup_time,actual_pickup_at,correction_reason,children(name,morning_class_id)', 'pickup_date',start,end,q=>q.eq('unexcused_late',true)),
@@ -9659,12 +9666,15 @@ async function loadSemesterPickupPoints(openChildId=null){
       if(!byChild.has(row.childId))byChild.set(row.childId,{childId:row.childId,name:row.name,className:row.className,records:[],points:0});
       const item=byChild.get(row.childId);item.records.push(row);item.points+=1;
     }
+    if(seq!==semesterReadSeq||val!==document.getElementById('pointSemesterSelect').value||(background&&!adminAutoRefreshAllowed()))return;
+    const expanded=new Set([...target.querySelectorAll("details[data-point-child][open]")].map(c=>c.dataset.pointChild));
     semesterPointRows=[...byChild.values()].sort((a,b)=>b.points-a.points||a.className.localeCompare(b.className,'zh-Hant')||a.name.localeCompare(b.name,'zh-Hant'));
     const total=semesterPointRows.reduce((n,r)=>n+r.points,0),three=semesterPointRows.filter(r=>r.points>=3).length;
     document.getElementById('pointSemesterStats').innerHTML=`<span class="pickupStat">記點幼兒 ${semesterPointRows.length} 人</span><span class="pickupStat">本學期 ${total} 點</span><span class="pickupStat waiting">達 3 點 ${three} 人</span><span class="pickupStat">${start} ～ ${end}</span>`;
     renderSemesterPickupPoints();
-    if(openChildId)for(const card of target.querySelectorAll("details[data-point-child]"))if(card.dataset.pointChild===openChildId)card.open=true;
-  }catch(e){target.textContent='讀取失敗：'+(leyeUiMessage(e));}
+    if(openChildId)expanded.add(openChildId);
+    for(const card of target.querySelectorAll("details[data-point-child]"))if(expanded.has(card.dataset.pointChild))card.open=true;
+  }catch(e){if(seq===semesterReadSeq){if(background){document.getElementById('pointSemesterStats').textContent='自動同步失敗，保留上次資料。';}else target.textContent='讀取失敗：'+(leyeUiMessage(e));}}
 }
 function renderSemesterPickupPoints(){
   const target=document.getElementById('pointSemesterList');if(!target)return;
@@ -9812,6 +9822,43 @@ async function submitFamilyBatchReview(){
 
 </script>
 <script src="leye-unified-holiday-schedule.js?v=20261229-journey-v1"></script>
-<script src="leye-next-term-care-v1.js?v=20261229-next-care"></script>
+<script src="leye-next-term-care-v1.js?v=20261229-next-care">
+/* Foreground read-only refresh. Pending edits stay untouched; server writes retain their existing guards. */
+let adminPickupActiveWrites=0,adminAutoRefreshBusy=false,adminLastInteraction=0;
+const adminLastAutoPanel=new Map();
+function adminRequestFieldsDirty(){
+ for(const input of document.querySelectorAll("#requestList input:not([type=hidden]),#requestList select,#requestList textarea")){
+  if(input.disabled)continue;
+  if(input.type==="checkbox"||input.type==="radio"){if(input.checked!==input.defaultChecked)return true;continue;}
+  if(input.tagName==="SELECT"){const chosen=[...input.options].find(o=>o.defaultSelected)||input.options[0];if(chosen&&input.value!==chosen.value)return true;continue;}
+  if(input.value!==input.defaultValue)return true;
+ }
+ return false;
+}
+function adminAutoRefreshAllowed(){
+ if(document.hidden||!currentUser||!currentStaff||adminPickupActiveWrites||latePickupEditorBusy||document.querySelector("dialog[open]")||document.activeElement?.matches("input,textarea,select,[contenteditable=true]")||Date.now()-adminLastInteraction<1500)return false;
+ if(latePickupEditorSnapshot&&(pickupEditorChanged(latePickupEditorSnapshot,getUnifiedPickupInputs())||lateVal("latePickupReason").trim()))return false;
+ if(adminRequestFieldsDirty())return false;
+ return true;
+}
+function adminPanelInView(id){
+ const p=document.getElementById(id);if(!p||p.hidden||p.classList.contains("panelAutoCollapsed")||getComputedStyle(p).display==="none")return false;
+ const r=p.getBoundingClientRect();return r.bottom>=-120&&r.top<=window.innerHeight+120;
+}
+async function autoRefreshAdminPickup(forcedPanel=null){
+ if(adminAutoRefreshBusy||!adminAutoRefreshAllowed())return;
+ const admin=currentStaff.role==="admin",tasks=[["todayPickupPanel",()=>refreshPickupRecords({background:true}),60000],["request-management",()=>refreshRequests({background:true}),120000],["semesterPickupPointsPanel",()=>loadSemesterPickupPoints(null,{background:true}),60000]];
+ if(admin)tasks.push(["latePickupAdminPanel",()=>loadLatePickupAdmin({background:true}),60000],["dailyCareFeePanel",()=>refreshDailyCareFees({background:true}),60000]);
+ const now=Date.now(),ready=tasks.filter(([id,_,interval])=>(id===forcedPanel||adminPanelInView(id))&&now-(adminLastAutoPanel.get(id)||0)>=(id===forcedPanel?15000:interval));
+ if(!ready.length)return;adminAutoRefreshBusy=true;
+ try{for(const [id,fn] of ready){if(!adminAutoRefreshAllowed())break;adminLastAutoPanel.set(id,Date.now());try{await fn();}catch(e){console.warn("行政自動同步失敗",e);}}}
+ finally{adminAutoRefreshBusy=false;}
+}
+document.addEventListener("pointerdown",()=>{adminLastInteraction=Date.now();},{passive:true});
+document.addEventListener("keydown",()=>{adminLastInteraction=Date.now();});
+setInterval(()=>void autoRefreshAdminPickup(),30000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(()=>void autoRefreshAdminPickup(),1600);});
+window.addEventListener("focus",()=>setTimeout(()=>void autoRefreshAdminPickup(),1600));
+</script>
 </body>
 </html>
