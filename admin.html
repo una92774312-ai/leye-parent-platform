@@ -55,6 +55,7 @@ const dict={
  NO_LINE_BINDING:'家長尚未綁定 LINE，請先人工告知，無須重複補發。',
  'THIS GUARDIAN HAS NO LINE USER ID BINDING.':'家長尚未綁定 LINE，請先人工告知，無須重複補發。',
  MONTHLY_QUOTA:'家長 LINE 月通知額度不足，請人工告知。',
+ QUOTA_RESERVED_PLATFORM_ONLY:'為保留通知額度，已改用平台顯示。',
  BATCH_RESERVED:'已保留於合併通知批次，請由原批次確認。',
 };
 function leyeUiMessage(value){
@@ -1699,7 +1700,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
 <div class="panelTitle">LINE 本月通知額度</div><div id="lineQuotaRows" aria-live="polite" class="helper">尚未讀取</div><button class="btn btnGray" type="button" onclick="refreshLineQuota()">↻ 更新額度紀錄</button><p class="helper">各帳號獨立額度：160則預警、180則高用量提醒。資料為後台最近一次查詢紀錄，非即時用量。</p><details><summary>教師 LINE 分組與好友驗證</summary><div id="lineRouteRows" aria-live="polite" class="helper">尚未讀取</div></details></section>
 <section class="panel" hidden="" id="notificationCenterPanel" style="display:none;margin:10px 0 16px;border:1px solid #dce6d9">
 <div class="panelTitle">🔔 通知紀錄</div>
-<p class="helper">顯示近 14 日教師／行政通知發送紀錄；「已送出」代表 LINE API 接受，不代表收件人已閱讀。家長通知尚未納入這份集中日誌。</p>
+<p class="helper">顯示近 14 日教師／行政通知發送紀錄；「已送出」代表 LINE 已接受發送請求，不代表收件人已閱讀。家長通知尚未納入這份集中日誌。</p>
 <div class="pickupToolbar">
 <button class="btn btnBlue" onclick="refreshNotificationCenter()" type="button">↻ 更新紀錄</button>
 <button class="btn btnGray" onclick="toggleNotificationCenter(false)" type="button">關閉</button>
@@ -1746,7 +1747,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
 <form id="portalAnnForm" hidden>
 <label for="portalAnnTitle">公告標題</label><input id="portalAnnTitle" type="text" required maxlength="100">
 <label for="portalAnnBody">公告內容</label><textarea id="portalAnnBody" required maxlength="5000" rows="6"></textarea>
-<details><summary>英文版（選填）</summary><label for="portalAnnTitleEn">English title</label><input id="portalAnnTitleEn" type="text" maxlength="100"><label for="portalAnnBodyEn">English content</label><textarea id="portalAnnBodyEn" maxlength="5000" rows="4"></textarea></details>
+<details><summary>英文版（選填）</summary><label for="portalAnnTitleEn">英文標題</label><input id="portalAnnTitleEn" type="text" maxlength="100"><label for="portalAnnBodyEn">英文內容</label><textarea id="portalAnnBodyEn" maxlength="5000" rows="4"></textarea></details>
 <label>公告對象</label><label style="font-weight:500"><input id="portalAnnAll" type="checkbox" checked> 全園家長</label><div id="portalAnnClasses" hidden></div>
 <label style="font-weight:500"><input id="portalAnnAck" type="checkbox" checked> 請家長確認閱讀（未讀的新版公告首次進入平台時彈出）</label>
 <p class="helper" id="portalAnnEditHelp"></p>
@@ -2916,40 +2917,9 @@ function formatDateTime(
 ==================================================
 */
 
-function pickupModeText(
-  mode
-){
-
-  const map = {
-
-    normal_1600:
-      "正常放學 16:00",
-
-    first_1700:
-      "第一梯 17:00",
-
-    second_1800:
-      "第二梯 18:00",
-
-    early:
-      "提早接孩子",
-
-    late_notice:
-      "我會晚到"
-
-  };
-
-
-  return (
-    map[
-      mode
-    ]
-    ||
-    mode
-    ||
-    "—"
-  );
-
+function pickupModeText(mode){
+  const map={normal_1600:"正常放學 16:00",first_1700:"第一梯 17:00",second_1800:"第二梯 18:00",early:"提早接孩子",late_notice:"晚到通報"};
+  return Object.hasOwn(map,mode)?map[mode]:"接送方式待核對";
 }
 
 
@@ -2959,37 +2929,9 @@ function pickupModeText(
 ==================================================
 */
 
-function pickupStatusText(
-  status
-){
-
-  const map = {
-
-    waiting:
-      "等待接送",
-
-    on_time:
-      "正常完成",
-
-    delayed_pickup:
-      "延遲接回",
-
-    late_pickup:
-      "逾時接送"
-
-  };
-
-
-  return (
-    map[
-      status
-    ]
-    ||
-    status
-    ||
-    "—"
-  );
-
+function pickupStatusText(status){
+  const map={waiting:"等待接送",on_time:"正常完成",delayed_pickup:"延遲接回",late_pickup:"逾時接送",slot_confirmed:"已登記接回時段"};
+  return Object.hasOwn(map,status)?map[status]:"接送狀態待核對";
 }
 
 
@@ -3067,7 +3009,7 @@ function pickupStatusBadge(
     '<span class="badge badgeOther">'
     +
     escapeHtml(
-      status || "未知"
+      pickupStatusText(status)
     )
     +
     "</span>"
@@ -6490,7 +6432,7 @@ async function refreshStaffManagement(){
  renderStaffManagement();renderLineBindingManagement();updateStaffButtons();return staffDataReady;
  }catch(e){if(current()){staffList=[];staffSetupMessage("老師名單讀取失敗，請按「更新名單」重試。");$("staffManageList").textContent="讀取失敗："+leyeUiMessage(e);renderLineBindingManagement();updateStaffButtons()} return false;}
 }
-function staffRoleText(role){return STAFF_ROLE_LABELS[role]||role||"—";}
+function staffRoleText(role){return Object.hasOwn(STAFF_ROLE_LABELS,role)?STAFF_ROLE_LABELS[role]:"身分待核對";}
 function getStaffAliasText(staffId){const a=staffAliases.filter(r=>r.staff_id===staffId&&r.active===true).map(r=>r.alias_name);return a.length?a.join("、"):"無";}
 function isTestStaff(staff){return staff.display_name==="測試行政老師";}
 function staffClassName(id,care=false){return id?(care?staffCareOptions:staffClassOptions).find(c=>String(c.id)===String(id))?.name||id:"—";}
@@ -8360,77 +8302,15 @@ function shortTime(
 }
 
 
-function requestTypeText(
-  type
-){
-
-  const map = {
-
-    leave:
-      "今日請假",
-
-    temporary:
-      "臨時托育",
-
-    extended:
-      "延長托育",
-
-    pickup:
-      "接送通知",
-
-    late:
-      "晚到通報"
-
-  };
-
-
-  return (
-    map[
-      type
-    ]
-    ||
-    type
-    ||
-    "未知"
-  );
-
+function requestTypeText(type){
+  const map={leave:"今日請假",temporary:"臨時托育",extended:"延長托育",pickup:"接送通知",late:"晚到通報",pickup_early:"提早接送",pickup_normal:"正常接送",pickup_late:"晚到通報"};
+  return Object.hasOwn(map,type)?map[type]:"申請類別待核對";
 }
 
 
-function statusText(
-  status
-){
-
-  const map = {
-
-    pending:
-      "待處理",
-
-    approved:
-      "已核准",
-
-    rejected:
-      "無法安排",
-
-    waitlist:
-      "候補",
-
-    cancelled:
-      "已取消"
-
-  };
-
-
-  return (
-    map[
-      status
-    ]
-    ||
-    status
-    ||
-    "未知"
-  );
-
+function statusText(status){
+  const map={submitted:"已送出",pending:"待處理",approved:"已核准",rejected:"無法安排",waitlist:"候補",cancelled:"已取消",completed:"已完成"};
+  return Object.hasOwn(map,status)?map[status]:"狀態待核對";
 }
 
 
@@ -8479,34 +8359,8 @@ function statusClass(
 }
 
 
-function careGroupText(
-  value
-){
-
-  if(
-    value === "mixed"
-  ){
-
-    return "混齡";
-
-  }
-
-
-  if(
-    value === "toddler"
-  ){
-
-    return "幼幼";
-
-  }
-
-
-  return (
-    value
-    ||
-    "-"
-  );
-
+function careGroupText(value){
+  return value==="mixed"?"混齡":value==="toddler"?"幼幼":"托育類別待核對";
 }
 
 
@@ -9156,7 +9010,7 @@ async function refreshDailyCareFees(){
       const kind=late?(x.auto_overdue?"逾時自動延托":"逾時費"):x.type==="temporary"?(x.auto_overdue?"臨托（逾時轉至18:00）":"臨托"):"延托";
       line.textContent=(x.morning_class||"未分班")+"｜"+pilotChildShortName(x.child_name)+"｜"+kind;
       const state=document.createElement("div");state.className="helper";
-      const label=x.accounting_review===true?"⚠️ 核准托育可能已涵蓋此費用，待行政核對（不可收款）":x.fee_status==="collected"?"✅ 已收款 NT$"+x.collected_amount:x.fee_status==="refund_required"?"⚠️ 待退款 NT$"+x.collected_amount:x.fee_status==="refunded"?"✓ 已退款 NT$"+x.collected_amount:x.fee_status==="waived"?"💚 免收費（不須登記收款）":eligible?(late?"⏳ 待核對 NT$":"⏳ 待收 NT$")+x.expected_amount:"申請狀態："+x.status;
+      const label=x.accounting_review===true?"⚠️ 核准托育可能已涵蓋此費用，待行政核對（不可收款）":x.fee_status==="collected"?"✅ 已收款 NT$"+x.collected_amount:x.fee_status==="refund_required"?"⚠️ 待退款 NT$"+x.collected_amount:x.fee_status==="refunded"?"✓ 已退款 NT$"+x.collected_amount:x.fee_status==="waived"?"💚 免收費（不須登記收款）":eligible?(late?"⏳ 待核對 NT$":"⏳ 待收 NT$")+x.expected_amount:"申請狀態："+statusText(x.status);
       state.textContent=label+(late&&x.care_exempt&&x.expected_amount>0?"｜臨托／延托免收，逾時費仍適用":"")+(x.collected_at?"｜"+new Date(x.collected_at).toLocaleString("zh-TW",{timeZone:"Asia/Taipei"}):"");
       el.append(line);
       if(late){const detail=document.createElement("div");detail.className="helper";detail.textContent="原訂 "+lateTime(x.scheduled_pickup_time)+"｜實際 "+lateActualTime(x.actual_pickup_at);el.append(detail);}
@@ -9245,7 +9099,7 @@ async function refreshCareCashPending(){
       detail.textContent=(x.request_type==="temporary"?"臨托":"延托")+"｜應收 "+(x.amount_due==null?"待確認":"NT$"+x.amount_due)+"｜"+(x.fee_status==="voided"?"收款紀錄已作廢"+(x.fee_void_reason?"："+x.fee_void_reason:""):"尚未登記收款");
       el.append(head,detail);
       if(x.action_block_reason||!Number(x.amount_due)){
-        const warn=document.createElement("div");warn.className="helper";warn.textContent="請先核對："+(x.action_block_reason||"應收金額不明");el.append(warn);
+        const warn=document.createElement("div");warn.className="helper";warn.textContent="請先核對："+(x.action_block_reason?leyeUiMessage(x.action_block_reason):"應收金額不明");el.append(warn);
       }else{
         const actions=document.createElement("div");actions.style.cssText="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px";
         const paid=document.createElement("button");paid.type="button";paid.className="btn btnGreen";paid.textContent="補登已收費";
@@ -9272,6 +9126,10 @@ async function refreshCareCashPending(){
 }
 
 
+function notificationTypeText(type){
+  const map={temporary:"臨托通知",extended:"延托通知",leave:"請假通知",pickup:"接送通知",pickup_early:"提早接送通知",pickup_late:"晚到通知",pickup_normal:"正常接送通知",late_notice:"晚到通知",pickup_overdue:"逾時接送通知",announcement:"公告",request_result:"申請結果通知",teacher_reminder:"教師提醒",guardian_reminder:"家長提醒"};
+  return Object.hasOwn(map,type)?map[type]:"其他通知（類別待核對）";
+}
 function toggleNotificationCenter(force){
  const panel=document.getElementById("notificationCenterPanel"),button=document.getElementById("notificationCenterToggle");
  if(!panel)return;
@@ -9287,18 +9145,18 @@ async function refreshNotificationCenter(){
  const {data,error}=await supabaseClient.rpc("admin_notification_center",{p_limit:60});
  if(error){summary.textContent="讀取失敗，請確認已登入行政帳號："+leyeUiMessage(error);return;}
  const counts=data?.summary||{};
- summary.textContent="近14日｜LINE API 已接受 "+Number(counts.sent||0)+"｜失敗 "+Number(counts.failed||0)+"｜待處理 "+Number(counts.pending||0)+"｜略過 "+Number(counts.skipped||0);
+ summary.textContent="近14日｜LINE 已接受發送請求 "+Number(counts.sent||0)+"｜失敗 "+Number(counts.failed||0)+"｜待處理 "+Number(counts.pending||0)+"｜略過 "+Number(counts.skipped||0);
  const items=Array.isArray(data?.items)?data.items:[];
  if(!items.length){rows.textContent="目前沒有教師／行政通知紀錄。";return;}
  for(const x of items){
    const line=document.createElement("div");line.className="staffRow";
    const head=document.createElement("div");head.style.fontWeight="bold";
-   const labels={sent:"✅ LINE API 已接受",failed:"❌ 發送失敗",pending:"⏳ 待處理",skipped:"— 略過"};
-   head.textContent=(labels[x.status]||x.status)+"｜"+(x.recipient_name||"未知教師");
+   const labels={sent:"✅ LINE 已接受發送請求",failed:"❌ 發送失敗",pending:"⏳ 待處理",skipped:"— 略過"};
+   head.textContent=(Object.hasOwn(labels,x.status)?labels[x.status]:"狀態待核對")+"｜"+(x.recipient_name||"未知教師");
    const detail=document.createElement("div");detail.className="helper";
-   detail.textContent=(x.notification_type||"事項")+"｜"+(x.created_at?new Date(x.created_at).toLocaleString("zh-TW",{timeZone:"Asia/Taipei"}):"");
+   detail.textContent=notificationTypeText(x.notification_type)+"｜"+(x.created_at?new Date(x.created_at).toLocaleString("zh-TW",{timeZone:"Asia/Taipei"}):"");
    line.append(head,detail);
-   if(x.error_detail){const fail=document.createElement("div");fail.className="helper";fail.textContent="錯誤："+x.error_detail;line.append(fail);}
+   if(x.error_detail){const fail=document.createElement("div");fail.className="helper";fail.textContent="錯誤："+leyeUiMessage(x.error_detail);line.append(fail);}
    rows.append(line);
  }
 }
