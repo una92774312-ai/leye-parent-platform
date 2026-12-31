@@ -1512,9 +1512,9 @@ window.leyeUiMessage=leyeUiMessage;
 </dialog>
 <div class="todayClassRosters" id="todayClassRosters"></div>
 <section aria-label="16點尚未接回待安排" class="todayBox" id="leyeProvisionalSection" style="display:none;margin-top:10px">
-<div class="todayTitle">⏰ 16:00 未接回｜暫列17:00／18:00</div>
+<div class="todayTitle">⏰ 尚未接回｜暫時照顧安排（名冊未對應）</div>
 <div id="leyeProvisionalList" style="padding:10px"></div>
-<small>這是待確認的照顧名單，不代表臨托已核准；不處理收費。</small>
+<small>僅顯示尚未接回、且暫時無法對應班級卡片的幼兒。確認現場後才需調整；已接回無須操作。</small>
 </section>
 <dialog class="leyeTeacherDialog" id="leyeTeacherDialog">
 <form method="dialog" onsubmit="return false">
@@ -2925,7 +2925,7 @@ function rosterChildHtml(
 
   const childKey=String(child?.child_id||"");
   const pickedUp=todayStatus?.status_code==="picked_up" || completedPilotPickupIds.has(childKey);
-  const isWaitingLater=todayStatus?.status_code==="provisional";
+  const isWaitingLater=todayStatus?.status_code==="provisional"&&!pickedUp&&!isLeave&&!isClosed&&!isAftercareLeave;
   let pickupControl="";
   if(!isClosed && !isLeave && /^[0-9a-f-]{36}$/i.test(childKey)){
     if(pickedUp)pickupControl='<span class="leyeCurrentBadge">✓ 已接送</span>';
@@ -2939,7 +2939,7 @@ function rosterChildHtml(
       pickupControl+=leyeTeacherActionButton(childKey,"late","16:00 未接回",true);
     }
     if(mode==="morning" && isWaitingLater){
-      pickupControl+=leyeTeacherActionButton(childKey,"late18","調整17:00／18:00",true);
+      pickupControl+=leyeTeacherActionButton(childKey,"late18","未接回：調整暫時照顧時段",true);
       pickupControl+=leyeTeacherActionButton(childKey,"slot","必要時補登接送時段");
     }
     const alreadyPoint=ordinaryStatusText.includes("逾時已記點");
@@ -2965,7 +2965,7 @@ function rosterChildHtml(
 
   if(isClosed&&/^[0-9a-f-]{36}$/i.test(childKey))pickupControl=leyeTeacherActionButton(childKey,"proxy","未來日期代辦");
   return `
-    <details class="rosterChildRow rosterChildDisclosure ${isPriority?"leavePriority":""} ${rosterHasTodayChange(child,mode)?"changePriority":""} ${child?.is_test_account===true?"rosterTestAccount":""}" data-roster-child-key="${escapeHtmlText(mode+":"+childKey)}">
+    <details class="rosterChildRow rosterChildDisclosure ${isPriority?"leavePriority":""} ${rosterHasTodayChange(child,mode)?"changePriority":""} ${child?.is_test_account===true?"rosterTestAccount":""}" data-roster-child-key="${escapeHtmlText(mode+":"+childKey)}"${mode==="morning"&&isWaitingLater?` data-provisional-child="${escapeHtmlText(childKey)}"`:""}>
       <summary class="rosterChildSummary">
         <span class="rosterChildIdentity">
           <span class="rosterChildName">${escapeHtmlText(seat+staffChildNickname(child?.name))}</span>
@@ -3252,14 +3252,22 @@ function renderTeacherRoster(data,todayScope={}){
   });
 }
 
+function provisionalFallbackRows(data,matched){
+  return (Array.isArray(data)?data:[]).filter(x=>{
+    const id=String(x.child_id||""),st=leyeTodayChildStatus(id);
+    return id&&!matched.has(id)&&!completedPilotPickupIds.has(id)&&st?.status_code!=="picked_up"&&st?.status_code!=="leave";
+  });
+}
 async function refreshLeYeProvisional(){
   const box=document.getElementById("leyeProvisionalSection"),target=document.getElementById("leyeProvisionalList");
   if(!box||!target)return;
   const {data,error}=await teacherSupabase.rpc("teacher_provisional_pickup_list");
   if(error){console.warn("暫列名單讀取失敗",error);box.style.display="none";return;}
-  if(!Array.isArray(data)||!data.length){box.style.display="none";return;}
+  const matched=new Set([...document.querySelectorAll("[data-provisional-child]")].map(x=>x.dataset.provisionalChild));
+  const rows=provisionalFallbackRows(data,matched);
+  if(!rows.length){box.style.display="none";target.replaceChildren();return;}
   box.style.display="";
-  target.innerHTML=data.map(x=>`<div class="rosterChildRow"><span>${escapeHtmlText(x.morning_class_name||"")}・${escapeHtmlText(staffChildNickname(x.child_name))}</span><span>${escapeHtmlText(String(x.provisional_end_time||"").slice(0,5))} 待確認 ${leyeTeacherActionButton(x.child_id,"late18","調整時間",true)}</span></div>`).join("");
+  target.innerHTML=rows.map(x=>`<div class="rosterChildRow"><span>${escapeHtmlText(x.morning_class_name||"")}・${escapeHtmlText(staffChildNickname(x.child_name))}</span><span>${escapeHtmlText(String(x.provisional_end_time||"").slice(0,5))} 暫列照顧 ${leyeTeacherActionButton(x.child_id,"late18","未接回才調整",true)}</span></div>`).join("");
 }
 
 async function leyeApplyAftercareLeaveToRoster(roster){
