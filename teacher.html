@@ -1481,7 +1481,7 @@ window.leyeUiMessage=leyeUiMessage;
 </section>
 <style>
 /* 聯絡資料跟隨幼兒卡片，而非另列一整張名單。 */
-.pickupContactInline[hidden],.rosterPickupContactBadge[hidden]{display:none!important}
+.pickupContactInline[hidden],.rosterPickupContactBadge[hidden],.rosterLateFeeBadge[hidden]{display:none!important}.rosterLateFeeBadge{background:#fff0d7;color:#854813;white-space:normal}.rosterLateFeeBadge.feePaid{background:#e8f3e9;color:#3d6945}.lateFeeInline.feePaid{background:#f5f9f5;border-color:#d9e7d9}
 .rosterPickupContactBadge{background:#fff0d7;color:#854813;border:1px solid #e8c68f;font-weight:800;white-space:normal;max-width:100%;overflow-wrap:anywhere}
 .rosterClassDetails[data-roster-key] > summary{flex-wrap:wrap}
 .rosterPickupContactBadge.contactDone{background:#e8f3e9;color:#3d6945;border-color:#c9decb}
@@ -1573,7 +1573,7 @@ window.leyeUiMessage=leyeUiMessage;
 <div class="countLabel">今日接送</div></button>
 </div>
 <details class="itemGroup teacherFoldGroup hidden" id="teacherLateFeeFold">
-<summary class="teacherFoldHeading"><span>💰 逾時接送待收費</span><span class="groupCount" id="teacherLateFeeCount">0</span><span aria-hidden="true" class="teacherFoldToggle"></span></summary>
+<summary class="teacherFoldHeading"><span>💰 其他日期／未對應名冊的待收逾時費</span><span class="groupCount" id="teacherLateFeeCount">0</span><span aria-hidden="true" class="teacherFoldToggle"></span></summary>
 <div class="itemList teacherFoldContent" style="padding:8px"><div id="teacherLateFeeSummary" role="status"></div><button class="weekUtilityBtn" type="button" onclick="loadTeacherLateFees()">↻ 更新逾時費</button><div id="teacherLateFeeRows" style="display:grid;gap:8px"></div></div>
 </details>
 <details class="cancelledMiniFold" id="cancelledCareFold">
@@ -2189,10 +2189,10 @@ async function loadLeYeTodayStatus(roster){
     for(const x of [...(g?.children||[]),...(g?.regular_children||[]),...(g?.temporary_children||[]),...(g?.extended_children||[]),...(g?.aftercare_leave_children||[])])if(x?.child_id)list.push(x.child_id);
   }
   const ids=[...new Set(list)];
-  if(!ids.length){leyeTodayStatus=new Map();return;}
+  if(!ids.length)return new Map();
   const {data,error}=await teacherSupabase.rpc("teacher_today_child_status",{p_child_ids:ids,p_day:leyeTaipeiDay()});
-  if(error){console.warn("今日狀態讀取失敗",error);leyeTodayStatus=new Map();return;}
-  leyeTodayStatus=new Map((data||[]).map(x=>[String(x.child_id),x]));
+  if(error)throw error;
+  return new Map((data||[]).map(x=>[String(x.child_id),x]));
 }
 function fillLeYeTimeOptions(opts){
  const elSel=document.getElementById("leyeDialogTime");
@@ -2705,8 +2705,7 @@ pce("pickupContactCancel").addEventListener("click",closePickupContactDialog);
 pce("pickupContactSave").addEventListener("click",savePickupContactDialog);
 pce("pickupContactDialog").addEventListener("cancel",e=>{e.preventDefault();if(!pce("pickupContactSave").disabled)closePickupContactDialog();});
 pce("pickupContactOpenFromOverdue").addEventListener("click",()=>openPickupContactDialog(leyeDialogChild,true));
-setInterval(()=>{if(!document.hidden&&leyeTaipeiClock()>="17:00"&&leyeTaipeiClock()<="19:30")loadPickupContactToday();},60000);
-document.addEventListener("visibilitychange",()=>{if(!document.hidden)loadPickupContactToday(null,true)});
+// 接送聯絡與收費由同一個名冊刷新流程同步讀取。
 
 // Expand the existing child card to view point history; never create or modify a point here.
 let rosterPointTerm=null;
@@ -2963,11 +2962,11 @@ function rosterChildHtml(
           <span class="rosterChildName">${escapeHtmlText(seat+staffChildNickname(child?.name))}</span>
           <span class="rosterChildMeta">${escapeHtmlText(meta.join("｜"))}</span>
         </span>
-        <span class="rosterChildSummaryBadges">${badges.join("")}${/^[0-9a-f-]{36}$/i.test(childKey)?`<span class="rosterBadge rosterPickupContactBadge" data-pickup-contact-badge="${escapeHtmlText(childKey)}" hidden></span>`:""}</span>
+        <span class="rosterChildSummaryBadges">${badges.join("")}${/^[0-9a-f-]{36}$/i.test(childKey)?`<span class="rosterBadge rosterPickupContactBadge" data-pickup-contact-badge="${escapeHtmlText(childKey)}" hidden></span><span class="rosterBadge rosterLateFeeBadge" data-pickup-fee-badge="${escapeHtmlText(childKey)}" hidden></span>`:""}</span>
         <span class="rosterChildChevron" aria-hidden="true"></span>
       </summary>
       ${rosterPointHistoryHtml(child)}
-      ${/^[0-9a-f-]{36}$/i.test(childKey)?`<section class="pickupContactInline" data-pickup-contact-child="${escapeHtmlText(childKey)}" hidden aria-label="電話聯絡家長紀錄"></section>`:""}
+      ${/^[0-9a-f-]{36}$/i.test(childKey)?`<section class="pickupContactInline" data-pickup-contact-child="${escapeHtmlText(childKey)}" hidden aria-label="電話聯絡家長紀錄"></section><section data-pickup-fee-child="${escapeHtmlText(childKey)}" class="pickupContactInline lateFeeInline" hidden aria-label="逾時費"></section>`:""}
       <div class="rosterChildActions">${pickupControl || '<span class="rosterNoActions">目前無需操作</span>'}</div>
     </details>
   `;
@@ -3293,80 +3292,105 @@ async function refreshTeacherData(){
 }
 
 let teacherLateFeeSeq=0;
-async function loadTeacherLateFees(){
-  const pane=el("teacherLateFeeFold"),summary=el("teacherLateFeeSummary"),list=el("teacherLateFeeRows"),count=el("teacherLateFeeCount");
-  if(!pane||!summary||!list||!count)return;
-  if(currentRosterStaffRole==="admin_viewer"){pane.classList.add("hidden");return;}
-  const seq=++teacherLateFeeSeq;
-  summary.textContent="正在讀取…";list.replaceChildren();
+const teacherLateFeeWrites=new Set();
+function groupTeacherLateFees(data,matched){
+  const today=String(data?.date||leyeTaipeiDay()),byChild=new Map(),fallback=[];
+  const add=(r,k)=>{const id=String(r.child_id||"");if(!id)return;if(!byChild.has(id))byChild.set(id,{pending:[],paid:[]});const group=byChild.get(id);if(!group[k].some(x=>String(x.id)===String(r.id)))group[k].push(r);};
+  const seen=new Set();
+  for(const r of data?.pending||[]){const id=String(r.id||"");if(!id||seen.has(id))continue;seen.add(id);if(String(r.pickup_date)===today&&matched.has(String(r.child_id)))add(r,"pending");else fallback.push(r);}
+  for(const r of data?.paid||[]){if(String(r.pickup_date)===today&&matched.has(String(r.child_id))&&!seen.has(String(r.id)))add(r,"paid");}
+  return {byChild,fallback};
+}
+function teacherLateFeeLine(r,paid=false,showName=false){
+  const card=document.createElement("div");card.className="rosterChildRow";card.style.display="block";
+  const title=document.createElement("strong");title.textContent=(showName?r.pickup_date+"｜"+(r.morning_class||"")+"｜"+staffChildNickname(r.child_name)+"｜":"")+(paid?"✓ 逾時費已收 NT$"+Number(r.fee_collected_amount):"逾時費待收 NT$"+Number(r.fee_amount));card.append(title);
+  if(!paid){const detail=document.createElement("div");detail.className="rosterChildMeta";detail.textContent="原訂 "+formatClock(r.scheduled_pickup_time)+"｜實際 "+new Date(r.actual_pickup_at).toLocaleTimeString("en-GB",{timeZone:"Asia/Taipei",hour:"2-digit",minute:"2-digit"});card.append(detail);
+    const btn=document.createElement("button");btn.type="button";btn.className="feeCollectBtn";btn.style.marginTop="8px";btn.dataset.lateFeeId=String(r.id);btn.textContent="✓ 確認已收費 NT$"+r.fee_amount;btn.disabled=teacherLateFeeWrites.has(String(r.id));btn.onclick=()=>collectTeacherLateFee(r);card.append(btn);}
+  return card;
+}
+async function collectTeacherLateFee(r){
+  const id=String(r.id||"");if(!id||teacherLateFeeWrites.has(id))return;
+  if(!confirm("確認已實際收到逾時費 NT$"+r.fee_amount+"？若尚未收款請取消；如有找零請當場完成。"))return;
+  teacherLateFeeWrites.add(id);
+  for(const b of document.querySelectorAll("[data-late-fee-id]"))if(b.dataset.lateFeeId===id)b.disabled=true;
   try{
-    const {data,error}=await teacherSupabase.rpc("staff_pending_late_pickup_fees");
-    if(seq!==teacherLateFeeSeq)return;if(error)throw error;if(!Array.isArray(data))throw new Error("資料格式異常");
-    count.textContent=String(data.length);
-    if(!data.length && currentRosterStaffRole==="class_teacher"){pane.classList.add("hidden");return;}
-    pane.classList.remove("hidden");
-    summary.textContent=data.length?"待核對 "+data.length+" 筆｜NT$"+data.reduce((n,r)=>n+Number(r.fee_amount||0),0):"目前沒有待核對的逾時費。";
-    for(const r of data){
-      const card=document.createElement("div");card.className="rosterChildRow";card.style.display="block";
-      const title=document.createElement("strong");title.textContent=r.pickup_date+"｜"+(r.morning_class||"")+"｜"+staffChildNickname(r.child_name);
-      const detail=document.createElement("div");detail.className="rosterChildMeta";detail.textContent="原訂 "+formatClock(r.scheduled_pickup_time)+"｜實際 "+new Date(r.actual_pickup_at).toLocaleTimeString("en-GB",{timeZone:"Asia/Taipei",hour:"2-digit",minute:"2-digit"})+"｜待核對 NT$"+r.fee_amount;
-      const btn=document.createElement("button");btn.type="button";btn.className="feeCollectBtn";btn.style.marginTop="8px";btn.textContent="✓ 確認已收費 NT$"+r.fee_amount;
-      btn.onclick=async()=>{
-        if(!confirm("確認已實際收到逾時費 NT$"+r.fee_amount+"？若尚未收款請取消；如有找零請當場完成。"))return;
-        btn.disabled=true;
-        try{
-          await ensureTeacherWriteSession();
-          const {data,error}=await teacherSupabase.rpc("staff_collect_late_pickup_fee",{p_pickup_id:r.id,p_expected_amount:Number(r.fee_amount)});
-          if(error||!data?.ok)throw new Error(error?.message||"登記未完成");
-          alert("逾時費已登記收款。");
-        }catch(e){alert("登記失敗，請重新核對："+leyeUiMessage(e));}
-        finally{await loadTeacherLateFees();btn.disabled=false;}
-      };
-      card.append(title,detail,btn);list.append(card);
-    }
-  }catch(e){
-    if(seq!==teacherLateFeeSeq)return;
-    pane.classList.remove("hidden");summary.textContent="逾時費讀取失敗，請重新查詢："+leyeUiMessage(e);
-  }
+    await ensureTeacherWriteSession();
+    const {data,error}=await teacherSupabase.rpc("staff_collect_late_pickup_fee",{p_pickup_id:r.id,p_expected_amount:Number(r.fee_amount)});
+    if(error||!data?.ok)throw error||new Error("登記未完成");
+    alert("逾時費已登記收款。");
+  }catch(e){alert("未能確認收款登記，請重新核對："+leyeUiMessage(e));}
+  finally{teacherLateFeeWrites.delete(id);await loadTeacherLateFees();}
 }
-async function loadTeacherRoster(){
-  const status=el("rosterStatus");
-
-  status.className="status show info";
-  status.textContent="正在讀取班級名冊…";
-
-  const {data,error}=
-    await teacherSupabase.rpc(
-      "get_teacher_roster_overview",
-      {p_date:null}
-    );
-
-  if(error){
-    console.error(
-      "get_teacher_roster_overview error:",
-      error
-    );
-
-    status.className="status show error";
-    status.textContent="班級名冊讀取失敗，請重新整理。";
-    return;
-  }
-
-  const pickupStatuses=await teacherSupabase.rpc("teacher_pilot_completed_pickup_ids");
-  completedPilotPickupIds=new Set(Array.isArray(pickupStatuses.data)?pickupStatuses.data.map(String):[]);
-  const {data:todayScope,error:todayError}=await teacherSupabase.rpc("get_teacher_today_assigned_classes");
-  if(todayError){console.error("today assigned classes error",todayError);status.className="status show error";status.textContent="當日班級資料讀取失敗。";return;}
-  const syncedRoster=await leyeApplyAftercareLeaveToRoster(data||{});
-  await loadLeYeTodayStatus(syncedRoster);
-  renderTeacherRoster(syncedRoster,todayScope||{});
-  await loadPickupContactToday(syncedRoster);
-  await loadTeacherLateFees();
-  await loadAdminMorningSupport(data||{});
-
-  status.className="status show ok";
-  status.textContent=
-    `✓ ${formatDateText(data?.date)} 班級名冊已更新`;
+function renderTeacherLateFees(data){
+ const pane=el("teacherLateFeeFold"),summary=el("teacherLateFeeSummary"),list=el("teacherLateFeeRows"),count=el("teacherLateFeeCount");
+ if(!pane||!summary||!list||!count)return;
+ const holders=[...document.querySelectorAll("[data-pickup-fee-child]")],matched=new Set(holders.map(x=>x.dataset.pickupFeeChild));
+ const {byChild,fallback}=groupTeacherLateFees(data,matched);
+ for(const holder of holders){const group=byChild.get(holder.dataset.pickupFeeChild);holder.replaceChildren();holder.hidden=!group;holder.classList.toggle("feePaid",!!group&&!group.pending.length);if(!group)continue;for(const r of group.pending)holder.append(teacherLateFeeLine(r));for(const r of group.paid)holder.append(teacherLateFeeLine(r,true));}
+ for(const badge of document.querySelectorAll("[data-pickup-fee-badge]")){const group=byChild.get(badge.dataset.pickupFeeBadge);badge.hidden=!group;badge.classList.toggle("feePaid",!!group&&!group.pending.length);badge.textContent=!group?"":group.pending.length?"逾時費待收 NT$"+group.pending.reduce((n,r)=>n+Number(r.fee_amount||0),0):"逾時費已收 NT$"+group.paid.reduce((n,r)=>n+Number(r.fee_collected_amount||0),0);}
+ list.replaceChildren();count.textContent=String(fallback.length);pane.classList.toggle("hidden",!fallback.length);
+ summary.textContent=fallback.length?"其他待收 "+fallback.length+" 筆｜NT$"+fallback.reduce((n,r)=>n+Number(r.fee_amount||0),0):"目前沒有其他待收逾時費。";
+ for(const r of fallback)list.append(teacherLateFeeLine(r,false,true));
 }
+async function loadTeacherLateFees(){
+ const pane=el("teacherLateFeeFold"),summary=el("teacherLateFeeSummary"),count=el("teacherLateFeeCount");
+ if(!pane||!summary||!count)return;
+ if(currentRosterStaffRole==="admin_viewer"||!currentRosterStaffRole){renderTeacherLateFees({pending:[],paid:[]});return;}
+ const seq=++teacherLateFeeSeq;
+ try{
+   const {data,error}=await teacherSupabase.rpc("staff_late_pickup_fees_overview_v1");
+   if(seq!==teacherLateFeeSeq)return;if(error)throw error;if(!Array.isArray(data?.pending)||!Array.isArray(data?.paid))throw new Error("資料格式異常");
+   renderTeacherLateFees(data);
+ }catch(e){
+   if(seq!==teacherLateFeeSeq)return;renderTeacherLateFees({pending:[],paid:[]});pane.classList.remove("hidden");count.textContent="—";summary.textContent="逾時費讀取失敗，請重新查詢；請勿重複收費："+leyeUiMessage(e);
+ }
+}
+let teacherRosterInFlight=null,teacherAutoRefreshBusy=false,teacherLastWeekRefresh=0,teacherLastAutoAttempt=0,teacherLastInteraction=0;
+function teacherAutoRefreshAllowed(){
+ return !document.hidden&&!!currentRosterStaffRole&&!el("boundSection")?.classList.contains("hidden")&&!el("workEntry")?.classList.contains("hidden")&&!document.querySelector("dialog[open]")&&!document.activeElement?.matches("input,textarea,select,[contenteditable=true]")&&!leyeCareBatchRunning&&!teacherLateFeeWrites.size&&Date.now()-teacherLastInteraction>1500;
+}
+async function loadTeacherRoster(options={}){
+ const background=options?.background===true;
+ if(background&&(!teacherAutoRefreshAllowed()||teacherRosterInFlight))return;
+ if(teacherRosterInFlight){try{await teacherRosterInFlight;}catch{} if(teacherRosterInFlight)return loadTeacherRoster(options);}
+ const work=readTeacherRoster(background);teacherRosterInFlight=work;
+ try{await work;}finally{if(teacherRosterInFlight===work)teacherRosterInFlight=null;}
+}
+async function readTeacherRoster(background){
+ const status=el("rosterStatus");
+ if(!background){status.className="status show info";status.textContent="正在讀取班級名冊…";}
+ try{
+   const {data,error}=await teacherSupabase.rpc("get_teacher_roster_overview",{p_date:null});
+   if(error)throw error;
+   const [pickupStatuses,scope]=await Promise.all([teacherSupabase.rpc("teacher_pilot_completed_pickup_ids"),teacherSupabase.rpc("get_teacher_today_assigned_classes")]);
+   if(pickupStatuses.error||scope.error)throw pickupStatuses.error||scope.error;
+   const syncedRoster=await leyeApplyAftercareLeaveToRoster(data||{});
+   const nextStatus=await loadLeYeTodayStatus(syncedRoster);
+   // 等資料完整、且老師沒有開始編輯，再一起換新名冊，避免讀取半套。
+   if(background&&!teacherAutoRefreshAllowed())return;
+   completedPilotPickupIds=new Set(Array.isArray(pickupStatuses.data)?pickupStatuses.data.map(String):[]);
+   leyeTodayStatus=nextStatus;
+   renderTeacherRoster(syncedRoster,scope.data||{});
+   await loadPickupContactToday(syncedRoster);
+   await loadTeacherLateFees();
+   if(!background)await loadAdminMorningSupport(data||{});
+   status.className="status show ok";status.textContent="✓ "+formatDateText(data?.date)+" 班級名冊已更新｜"+leyeTaipeiClock();
+ }catch(e){console.warn("班級名冊更新失敗",e);status.className="status show error";status.textContent="班級名冊同步失敗，保留上次資料，請重新整理核對後再操作。";}
+}
+async function autoRefreshTeacherPickup(forceWeek=false){
+ if(teacherAutoRefreshBusy||!teacherAutoRefreshAllowed()||Date.now()-teacherLastAutoAttempt<15000)return;
+ teacherAutoRefreshBusy=true;teacherLastAutoAttempt=Date.now();
+ try{
+   await loadTeacherRoster({background:true});
+   if(teacherAutoRefreshAllowed()&&(forceWeek||Date.now()-teacherLastWeekRefresh>=120000)){await loadTeacherWeekItems({background:true});teacherLastWeekRefresh=Date.now();}
+ }catch(e){console.warn("自動同步失敗",e);}
+ finally{teacherAutoRefreshBusy=false;}
+}
+document.addEventListener("pointerdown",()=>{teacherLastInteraction=Date.now();},{passive:true});
+document.addEventListener("keydown",()=>{teacherLastInteraction=Date.now();});
+setInterval(()=>void autoRefreshTeacherPickup(false),60000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(()=>void autoRefreshTeacherPickup(true),1600);});
+window.addEventListener("focus",()=>setTimeout(()=>void autoRefreshTeacherPickup(true),1600));
 
 async function correctCareFeeCollection(
   requestId,
@@ -4332,15 +4356,16 @@ function makeAftercareLeaveNotice(item){
   return card;
 }
 
-async function loadTeacherWeekItems(){
+let teacherWeekReadSeq=0,teacherWeekBusy=0;
+async function loadTeacherWeekItems(options={}){
+  const background=options?.background===true;
+  if(background&&(teacherWeekBusy||!teacherAutoRefreshAllowed()))return;
+  const seq=++teacherWeekReadSeq,offset=teacherWeekOffset;teacherWeekBusy++;
+  try{
   const statusBox =
     el("todayItemsStatus");
 
-  statusBox.className =
-    "status show info";
-
-  statusBox.textContent =
-    "正在讀取今日學生事項…";
+  if(!background){statusBox.className="status show info";statusBox.textContent="正在讀取今日學生事項…";}
 
   const referenceDate=(()=>{const now=new Date();const t=new Date(now.toLocaleString("en-US",{timeZone:"Asia/Taipei"}));t.setDate(t.getDate()+teacherWeekOffset*7);return [t.getFullYear(),String(t.getMonth()+1).padStart(2,"0"),String(t.getDate()).padStart(2,"0")].join("-");})();
   const fetchWeek=async(date)=>{
@@ -4376,6 +4401,7 @@ async function loadTeacherWeekItems(){
   let todayAftercareLeave=[],aftercareLeaveReadFailed=false;
   try{todayAftercareLeave=await fetchTodayAftercareLeaves(today,todayLeave);}
   catch(error){aftercareLeaveReadFailed=true;console.warn('課後請假統計讀取失敗',error);}
+  if(seq!==teacherWeekReadSeq||offset!==teacherWeekOffset||(background&&!teacherAutoRefreshAllowed()))return data;
   const allTodayCare = (Array.isArray(data?.care) ? data.care : []).filter(isToday);
   const cancelledCare = allTodayCare.filter(x => String(x?.status || "").toLowerCase() === "cancelled");
   const todayCare = allTodayCare.filter(x => String(x?.status || "").toLowerCase() !== "cancelled");
@@ -4421,6 +4447,7 @@ async function loadTeacherWeekItems(){
 
   // 請假取消即時同步，不需另外確認。
   return data;
+  }finally{teacherWeekBusy--;}
 }
 
 function toDateInputValue(date){
