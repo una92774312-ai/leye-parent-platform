@@ -2610,25 +2610,29 @@ function pickupContactLogText(log){
 }
 function pickupContactViewState(row){
  const logs=Array.isArray(row?.logs)?row.logs:[],last=logs.filter(x=>Number(x.stage)===Number(row?.due)).at(-1);
- const remind=!!row?.remind&&!row?.picked;
- const visible=remind||logs.length>0;
- const label=remind?(!last?"逾時待聯絡":last.outcome==="no_answer"?"未接通・請再聯絡":"已接通・待核對接回"):"聯絡紀錄";
- return {logs,last,remind,visible,label,total:logs.reduce((n,x)=>n+Number(x.call_count||0),0)};
+ const id=String(row?.child_id||"");
+ const knownPicked=!!row?.picked||leyeTodayChildStatus(id)?.status_code==="picked_up"||completedPilotPickupIds.has(id);
+ const available=!!row?.remind&&!knownPicked&&!!row?.can_write&&Array.isArray(row?.stages)&&row.stages.length>0;
+ // 時間已到不代表幼兒仍在園；沒有現場聯絡紀錄時不主動標記逾時。
+ const visible=available||logs.length>0;
+ const label=knownPicked||!last?"聯絡紀錄":last.outcome==="no_answer"?"未接通":"已接通";
+ return {logs,last,knownPicked,available,visible,label,total:logs.reduce((n,x)=>n+Number(x.call_count||0),0)};
 }
 function renderPickupContactCard(target,row,view){
  const wasOpen=!!target.querySelector("details[open]");
  target.replaceChildren();target.hidden=!view.visible;
- target.classList.toggle("contactHistory",!view.remind);
+ target.classList.toggle("contactHistory",!view.available);
  if(!view.visible)return;
- const heading=document.createElement("strong");heading.textContent="☎ "+(row.due?row.due+":00｜":"")+view.label;
- const info=document.createElement("p");info.textContent="累計聯絡 "+view.total+" 通"+(row.picked?"｜已登記接回":view.remind?"｜先確認現場是否仍未接回，再聯絡家長。":"");target.append(heading,info);
+ const heading=document.createElement("strong");heading.textContent=view.available?"家長尚未接回時才使用":"電話聯絡紀錄";target.append(heading);
+ if(view.available){const info=document.createElement("p");info.textContent="若家長已接走幼兒，直接略過，不必確認或登記。";target.append(info);}
+ if(view.logs.length){const info=document.createElement("p");info.textContent="累計聯絡 "+view.total+" 通"+(view.knownPicked?"｜已接回":"");target.append(info);}
  if(view.logs.length){
   const fold=document.createElement("details");fold.open=wasOpen;
   const label=document.createElement("summary");label.textContent="查看 "+view.logs.length+" 筆聯絡紀錄";fold.append(label);
   for(const x of view.logs){const entry=document.createElement("div");entry.className="rosterPointHistory";const line=document.createElement("strong");line.textContent=pickupContactLogText(x);const reason=document.createElement("p");reason.textContent=[x.reason?"家長說明："+x.reason:"",x.note?"備註："+x.note:""].filter(Boolean).join("｜")||"無其他備註";entry.append(line,reason);fold.append(entry);}
   target.append(fold);
  }
- if(row.can_write&&Array.isArray(row.stages)&&row.stages.length){const b=document.createElement("button");b.type="button";b.className="leyeActionBtn warn";b.textContent="＋ 記錄電話聯絡";b.addEventListener("click",()=>openPickupContactDialog(row.child_id,false));target.append(b);}
+ if(view.available){const b=document.createElement("button");b.type="button";b.className="leyeActionBtn warn";b.textContent="☎ 未接回：記錄電話聯絡";b.addEventListener("click",()=>openPickupContactDialog(row.child_id,false));target.append(b);}
 }
 function renderPickupContactRows(rows){
  const panel=pce("pickupContactPanel"),list=pce("pickupContactList");if(!panel||!list)return;
@@ -2639,23 +2643,12 @@ function renderPickupContactRows(rows){
   if(!entry||!entry.view.visible){target.replaceChildren();target.hidden=true;continue;}
   matched.add(id);renderPickupContactCard(target,entry.row,entry.view);
  }
- for(const badge of document.querySelectorAll("[data-pickup-contact-badge]")){
-  const entry=byId.get(badge.dataset.pickupContactBadge),visible=!!entry?.view.visible;
-  badge.hidden=!visible;badge.textContent=visible?"☎ "+entry.view.label:"";
-  badge.classList.toggle("contactDone",visible&&!entry.view.remind);
- }
- for(const group of document.querySelectorAll(".rosterClassDetails[data-roster-key]")){
-  const summary=group.querySelector(":scope > summary");if(!summary)continue;
-  summary.querySelector(".rosterContactGroupCount")?.remove();
-  const pending=new Set([...group.querySelectorAll("[data-pickup-contact-child]")].map(x=>x.dataset.pickupContactChild).filter(id=>byId.get(id)?.view.remind));
-  if(pending.size){const badge=document.createElement("span");badge.className="rosterContactGroupCount";badge.textContent="☎ 逾時待核對 "+pending.size+" 人";summary.append(badge);}
- }
- // 平時不再顯示獨立清單；若後端提醒未能對應任何名冊卡片，保留精簡異常入口，避免漏掉接送聯絡。
- const unmatched=[...byId].filter(([id,entry])=>entry.view.visible&&!matched.has(id));
- list.replaceChildren();panel.style.display=unmatched.length?"":"none";
- pce("pickupContactStatus").textContent=unmatched.length?"以下聯絡資料暫時無法對應班級卡片，請先重新整理名冊並核對現場。":"";
- for(const [id,entry] of unmatched){const card=document.createElement("details");card.className="rosterClassDetails";card.dataset.contactChild=id;const title=document.createElement("summary");title.textContent=staffChildNickname(entry.row.name)+"｜"+entry.view.label;
- const body=document.createElement("div");body.className="pickupContactInline";renderPickupContactCard(body,entry.row,entry.view);card.append(title,body);list.append(card);}
+ // 不在班級或幼兒摘要加上推測性的待聯絡標記；只在展開該幼兒時出現。
+ for(const badge of document.querySelectorAll("[data-pickup-contact-badge]")){badge.hidden=true;badge.textContent="";}
+ for(const group of document.querySelectorAll(".rosterClassDetails[data-roster-key]"))group.querySelector(".rosterContactGroupCount")?.remove();
+ const unmatched=[...byId].some(([id,entry])=>entry.view.available&&entry.view.logs.length&&!matched.has(id));
+ list.replaceChildren();panel.style.display=unmatched?"":"none";
+ pce("pickupContactStatus").textContent=unmatched?"部分已有聯絡紀錄無法對應幼兒卡片，請重新整理名冊。":"";
 }
 async function loadPickupContactToday(roster=null,force=false){
  if(roster){pickupContactIds=[...new Set([...(roster.morning_groups||[]),...(roster.aftercare_groups||[])].flatMap(g=>[...(g.children||[]),...(g.regular_children||[]),...(g.temporary_children||[]),...(g.extended_children||[]),...(g.aftercare_leave_children||[])]).map(x=>x.child_id).filter(Boolean))];}
@@ -2672,9 +2665,9 @@ async function loadPickupContactToday(roster=null,force=false){
 }
 async function openPickupContactDialog(childId,returnToOverdue=false){
  // Refresh before writing if no entry; current scope and stage are checked again on the server.
- if(!pickupContactRows.has(String(childId)))await loadPickupContactToday(null,true);
+ await loadPickupContactToday(null,true);
  const row=pickupContactRows.get(String(childId));
- if(!row?.can_write||!row.stages?.length){alert("目前沒有可登記的逾時聯絡時段，請重新整理確認幼兒與接送安排。");return;}
+ if(!row||!pickupContactViewState(row).available){alert("目前無需登記聯絡；如幼兒仍在園，請重新整理確認接送安排。");return;}
  pickupContactReturnToOverdue=returnToOverdue;pickupContactEditing={childId:String(childId),day:leyeTaipeiDay(),attempt:crypto.randomUUID()};
  pce("pickupContactTitle").textContent="記錄電話｜"+staffChildNickname(row.name);
  const eligible=row.stages.filter(x=>leyeTaipeiClock()>=String(x)+":00");if(!eligible.length){alert("尚未到原訂接回時間。");return;}
@@ -2707,8 +2700,8 @@ function pickupContactOverdueLink(){
  const box=pce("pickupContactAction");if(!box)return;
  const type=leyeDialogAction==="proxy"?pce("leyeDialogType").value:"";
  const due=String(leyeTodayChildStatus(leyeDialogChild)?.original_pickup_time||"").slice(0,5);
- box.hidden=type!=="overdue"||!["17:00","18:00"].includes(due);
- if(!box.hidden){const row=pickupContactRows.get(String(leyeDialogChild)),logs=(row?.logs||[]).filter(x=>x.stage===Number(due.slice(0,2)));pce("pickupContactActionHint").textContent=logs.length?"已有 "+logs.reduce((n,x)=>n+x.call_count,0)+" 通聯絡紀錄，可查看或追加。":"登記逾時前請先電話詢問家長，並記錄接通／未接通情況。";}
+ box.hidden=type!=="overdue"||!["17:00","18:00"].includes(due)||leyeTodayChildStatus(leyeDialogChild)?.status_code==="picked_up"||completedPilotPickupIds.has(String(leyeDialogChild));
+ if(!box.hidden){const row=pickupContactRows.get(String(leyeDialogChild)),logs=(row?.logs||[]).filter(x=>x.stage===Number(due.slice(0,2)));pce("pickupContactActionHint").textContent=logs.length?"已有 "+logs.reduce((n,x)=>n+x.call_count,0)+" 通聯絡紀錄，可查看或追加。":"僅在幼兒仍未接回時，才需電話聯絡家長並登記。已接回不需操作。";}
 }
 pce("pickupContactOutcome").addEventListener("change",()=>{pce("pickupContactReasonWrap").hidden=pce("pickupContactOutcome").value!=="connected";});
 pce("pickupContactCancel").addEventListener("click",closePickupContactDialog);
@@ -2940,20 +2933,20 @@ function rosterChildHtml(
       pickupControl+=leyeTeacherActionButton(childKey,"slot","必要時登記實際接送");
     }
     else if(!isPriority && (mode==="regular"||mode==="temporary"||mode==="extended")){
-      pickupControl+=leyeTeacherActionButton(childKey,"slot","選擇已接送時段");
+      pickupControl+=leyeTeacherActionButton(childKey,"slot","必要時補登接送時段");
     }
     if(mode==="morning" && todayStatus?.status_code==="normal" && leyeTaipeiClock()>="16:00"){
       pickupControl+=leyeTeacherActionButton(childKey,"late","16:00 未接回",true);
     }
     if(mode==="morning" && isWaitingLater){
       pickupControl+=leyeTeacherActionButton(childKey,"late18","調整17:00／18:00",true);
-      pickupControl+=leyeTeacherActionButton(childKey,"slot","選擇已接送時段");
+      pickupControl+=leyeTeacherActionButton(childKey,"slot","必要時補登接送時段");
     }
     const alreadyPoint=ordinaryStatusText.includes("逾時已記點");
     const original1600=String(todayStatus?.original_pickup_time||"").slice(0,5)==="16:00";
     if(mode==="morning" && !pickedUp && !isLeave && original1600 && !isAftercareLeave){
       if(alreadyPoint){
-        if(todayStatus?.status_code==="normal" && !isWaitingLater && !isEarly)pickupControl+=leyeTeacherActionButton(childKey,"slot","選擇已接送時段");
+        if(todayStatus?.status_code==="normal" && !isWaitingLater && !isEarly)pickupControl+=leyeTeacherActionButton(childKey,"slot","必要時補登接送時段");
       }else if(["normal","provisional"].includes(todayStatus?.status_code)){
         pickupControl+=leyeTeacherActionButton(childKey,"overdue","登記逾時接送（16:10起）",true);
       }
