@@ -1681,14 +1681,14 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
 <div class="app">
 <div class="header">
 <div class="headerTop">
-<div>
+<div class="leyeBrandRow"><button id="leyeAdminHamburger" class="leyeHamburger" type="button" hidden aria-controls="leyeAdminMenuDialog" aria-expanded="false" aria-label="開啟行政功能選單"><span aria-hidden="true" class="leyeMenuBars"><i></i><i></i><i></i></span><span class="leyeHamburgerText">選單</span></button><div class="leyeBrandCopy">
 <a class="brand brandHomeLink" href="admin.html">
         樂業附幼｜行政管理平台
       </a>
 <div class="subtitle">
         第二後台｜行政日常 · 申請、收費、接送、名冊與排班
       </div>
-</div>
+</div></div>
 <div class="adminHeaderActions">
 <a class="btn btnGray adminHeaderLink" href="teacher.html?v=20261229-journey-v1">← 教職員平台</a>
 <a class="btn btnGreen adminHeaderLink" href="admin-manage.html?v=20261229-journey-v1" id="manageAdminSettingsLink">⚙️ 園務／學期／寒暑假設定</a>
@@ -1724,12 +1724,42 @@ input[type="date"]::-webkit-calendar-picker-indicator{margin:0;padding:0}
       開啟教職員平台
     </a>
 </div>
-</div><nav aria-label="行政功能分類" class="adminSectionNav" id="leyeAdminQuickNav" hidden>
-<h2>📋 行政日常作業</h2><p>處理今日申請、收費及接送；名冊與月班表亦可直接前往。寒暑假／新學期的資料設定在「園務／寒暑假設定」。</p>
+</div><div id="leyeMenuFallbackBackdrop" hidden aria-hidden="true"></div><dialog id="leyeAdminMenuDialog" aria-labelledby="leyeAdminMenuTitle" aria-modal="true"><nav aria-label="行政功能分類" class="adminSectionNav" id="leyeAdminQuickNav" hidden>
+<div class="leyeDrawerHeader"><div><h2 id="leyeAdminMenuTitle">行政功能選單</h2><p>樂業附幼｜行政管理平台</p></div><button type="button" class="leyeDrawerClose" id="leyeAdminMenuClose" aria-label="關閉行政功能選單">✕</button></div><p class="leyeDrawerIntro">選擇功能後即可直接前往操作畫面。</p>
 <h3 class="dailyNavCaption">今天要做</h3><div class="adminNavLinks"><a href="#request-management">📝 申請處理</a><a href="#todayPickupPanel">🚗 今日接送</a><a data-admin-only href="#latePickupAdminPanel">⏰ 接送／費用／記點管理</a><a data-admin-only href="#dailyCareFeePanel">💰 其他托育收費</a></div><h3 class="dailyNavCaption">其他行政作業</h3><div class="adminNavLinks"><a id="portalAnnNav" hidden href="#portalAnnouncementAdmin">📢 家長公告</a><a data-admin-only href="#crossDayCashPanel">💵 跨日帳務</a><a href="#semesterPickupPointsPanel">📋 本學期記點報表</a><a data-admin-only href="#fees">📊 每月統計</a></div>
 <div id="leyeStaffQuickGroup" data-admin-only><h3>👩‍🏫 名冊與排班</h3><div class="adminNavLinks"><a data-admin-only href="#manageStaffSection">老師名單</a><a data-admin-only href="#manageLineSection">LINE 綁定</a><a data-admin-only href="#manageRosterSection">幼生名冊</a><a data-admin-only href="#manageScheduleSection">月排班／換班</a><a data-admin-only href="#substitutionPanel">臨時代課</a></div></div>
-<p id="leyeQuickAccessStatus" role="status" hidden></p></nav><button id="leyeAdminReturnMenu" type="button" hidden class="btn btnGray" onclick="$('leyeAdminQuickNav').scrollIntoView({behavior:'smooth',block:'start'})">↑ 功能選單</button><style>.dailyNavCaption{font-size:.9rem;color:#496a50;margin:13px 0 7px}#leyeAdminReturnMenu[hidden],#requestOtherDates[hidden]{display:none!important}#leyeAdminReturnMenu{position:fixed;bottom:max(16px,env(safe-area-inset-bottom));right:14px;z-index:50;border-radius:24px;box-shadow:0 4px 16px #183d3030;font-size:.9rem}.requestLookup{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}.requestLookup input{flex:1 1 230px;min-width:0;max-width:100%;padding:10px;border:1px solid #d4e0d6;border-radius:9px;font:inherit}.requestLookup label{font-weight:800}@media(max-width:560px){.requestLookup label{width:100%}}#leyeAdminQuickNav[hidden],#leyeAdminQuickNav [hidden]{display:none!important}#leyeStaffQuickGroup h3{font-size:.9rem;color:#496a50;margin:13px 0 7px}#leyeStaffQuickGroup .adminNavLinks a{background:#f3f8f2;color:#265337;border:1px solid #dae8d9;grid-column:auto!important}</style>
+<p id="leyeQuickAccessStatus" role="status" hidden></p></nav></dialog><button id="leyeAdminReturnMenu" type="button" hidden class="btn btnGray" aria-controls="leyeAdminMenuDialog" aria-expanded="false" aria-label="開啟行政功能選單"><span aria-hidden="true">☰</span> 功能選單</button><style>.dailyNavCaption{font-size:.9rem;color:#496a50;margin:13px 0 7px}#leyeAdminReturnMenu[hidden],#requestOtherDates[hidden]{display:none!important}#leyeAdminReturnMenu{position:fixed;bottom:max(16px,env(safe-area-inset-bottom));right:14px;z-index:50;border-radius:24px;box-shadow:0 4px 16px #183d3030;font-size:.9rem}.requestLookup{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}.requestLookup input{flex:1 1 230px;min-width:0;max-width:100%;padding:10px;border:1px solid #d4e0d6;border-radius:9px;font:inherit}.requestLookup label{font-weight:800}@media(max-width:560px){.requestLookup label{width:100%}}#leyeAdminQuickNav[hidden],#leyeAdminQuickNav [hidden]{display:none!important}#leyeStaffQuickGroup h3{font-size:.9rem;color:#496a50;margin:13px 0 7px}#leyeStaffQuickGroup .adminNavLinks a{background:#f3f8f2;color:#265337;border:1px solid #dae8d9;grid-column:auto!important}</style>
 
+<style>
+/* 手機與電腦使用同一個側滑功能選單；不影響各區原有表單。 */
+.leyeBrandRow{display:flex;align-items:flex-start;gap:10px;min-width:0;max-width:100%}
+.leyeBrandCopy{min-width:0}
+#leyeAdminHamburger[hidden],#leyeMenuFallbackBackdrop[hidden]{display:none!important}
+.leyeHamburger{flex:0 0 52px;width:52px;min-height:52px;padding:5px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1px solid #d0e0d1;border-radius:12px;background:#edf5ed;color:#285b35;cursor:pointer}
+.leyeMenuBars{display:grid;gap:4px;width:23px}
+.leyeMenuBars i{height:2px;background:#285b35;border-radius:3px;display:block}
+.leyeHamburgerText{font-size:.72rem;font-weight:800;line-height:1}
+#leyeAdminMenuDialog:not([open]){display:none}
+#leyeAdminMenuDialog[open]{display:block;position:fixed;inset:0 auto 0 0;margin:0;border:0;border-radius:0 20px 20px 0;width:min(88vw,370px);max-width:100%;height:100vh;height:100dvh;max-height:100%;padding:0;background:#f9fcf8;color:#26412b;box-shadow:6px 0 30px #152c1d33;overflow-y:auto;overscroll-behavior:contain;z-index:1001}
+#leyeAdminMenuDialog::backdrop{background:rgba(21,39,30,.54)}
+#leyeMenuFallbackBackdrop:not([hidden]){position:fixed;inset:0;background:rgba(21,39,30,.54);z-index:1000}
+body.leyeMenuOpen{overflow:hidden}
+#leyeAdminQuickNav{margin:0;border:0;border-radius:0;box-shadow:none;background:transparent;padding: max(16px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom));width:100%;min-height:100%;box-sizing:border-box}
+#leyeAdminQuickNav .leyeDrawerHeader{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0 14px;border-bottom:1px solid #dce7db;margin-bottom:14px}
+#leyeAdminQuickNav .leyeDrawerHeader h2{font-size:1.18rem;color:#244f31;margin:0 0 4px}
+#leyeAdminQuickNav .leyeDrawerHeader p{font-size:.76rem;margin:0}
+.leyeDrawerClose{width:44px;height:44px;flex:0 0 44px;border:1px solid #dbe8da;border-radius:12px;background:white;color:#365c41;font-size:1.15rem;cursor:pointer}
+#leyeAdminQuickNav .leyeDrawerIntro{font-size:.84rem;line-height:1.5;margin:0 0 12px}
+#leyeAdminQuickNav .adminNavLinks{display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
+#leyeAdminQuickNav .adminNavLinks a{display:flex;justify-content:flex-start;align-items:center;min-height:48px;padding:11px 13px;line-height:1.35;font-size:.95rem;text-align:left;background:white;color:#284b31;border:1px solid #e0e9df;border-radius:10px;text-decoration:none;overflow-wrap:anywhere}
+#leyeAdminQuickNav .adminNavLinks a:hover,#leyeAdminQuickNav .adminNavLinks a:focus-visible{background:#e7f2e7;border-color:#accaad}
+#leyeAdminQuickNav .adminNavLinks a:first-child{background:white;color:#284b31;border-color:#e0e9df}
+#leyeAdminQuickNav .adminNavLinks a[aria-current="location"]{background:#dcebdc;color:#1d5229;border-color:#a9c7aa}
+#leyeAdminQuickNav .dailyNavCaption,#leyeStaffQuickGroup h3{font-size:.81rem;letter-spacing:.035em;margin:18px 0 7px;color:#55745b;font-weight:800}
+.leyeHamburger:focus-visible,.leyeDrawerClose:focus-visible{outline:3px solid #5085be;outline-offset:2px}
+#leyeAdminReturnMenu{background:#2e6b40;color:white;border:1px solid #255934}
+@media(max-width:370px){.leyeHamburger{flex-basis:46px;width:46px;min-height:48px}.leyeBrandRow{gap:7px}#leyeAdminMenuDialog[open]{width:92vw}}
+</style>
 <style>
 #portalAnnouncementAdmin{margin:14px 0;padding:16px;border:1px solid #d7e3d5;border-radius:14px;background:#fffefa}
 #portalAnnouncementAdmin[hidden],#portalAnnNav[hidden],#portalAnnForm[hidden],#portalAnnClasses[hidden],#portalAnnDraft[hidden]{display:none!important}
@@ -2549,12 +2579,42 @@ $("portalAnnTemplate").onclick=()=>{
 $("portalAnnDraft").onclick=()=>{try{void portalAnnSave(portalAnnFormData(),"draft");}catch(e){portalAnnMsg(leyeUiMessage(e));}};
 $("portalAnnForm").onsubmit=e=>{e.preventDefault();try{const row=portalAnnFormData();if(confirm("確認發布「"+row.title+"」？家長下次開啟平台時即可看到，不會發送 LINE。"))void portalAnnSave(row,"published");}catch(e){portalAnnMsg(leyeUiMessage(e));}};
 
+let leyeMenuTrigger=null;
+let leyeMenuRestoreFocus=true;
+function leyeUpdateMenuExpanded(open){
+ for(const id of ["leyeAdminHamburger","leyeAdminReturnMenu"]){const btn=$(id);if(btn)btn.setAttribute("aria-expanded",String(open));}
+ document.body.classList.toggle("leyeMenuOpen",open);
+}
+function leyeFinishAdminMenuClose(){
+ if($("leyeAdminMenuDialog")?.open)return;
+ const backdrop=$("leyeMenuFallbackBackdrop");if(backdrop)backdrop.hidden=true;
+ leyeUpdateMenuExpanded(false);
+ const trigger=leyeMenuTrigger;leyeMenuTrigger=null;
+ if(leyeMenuRestoreFocus&&trigger&&!trigger.hidden){try{trigger.focus({preventScroll:true});}catch{}}
+}
+function leyeCloseAdminMenu(restoreFocus=true){
+ const dlg=$("leyeAdminMenuDialog");leyeMenuRestoreFocus=restoreFocus;
+ if(dlg?.open){if(typeof dlg.close==="function")dlg.close();else dlg.removeAttribute("open");}
+ leyeFinishAdminMenuClose();
+}
+function leyeOpenAdminMenu(trigger){
+ const dlg=$("leyeAdminMenuDialog"),nav=$("leyeAdminQuickNav");
+ if(!dlg||!nav||nav.hidden||currentStaff?.active!==true||!["admin","admin_viewer"].includes(currentStaff.role)||dlg.open)return false;
+ leyeMenuTrigger=trigger||$("leyeAdminHamburger");leyeMenuRestoreFocus=true;
+ if(typeof dlg.showModal==="function"){try{dlg.showModal();}catch{return false;}}
+ else{dlg.setAttribute("open","");$("leyeMenuFallbackBackdrop").hidden=false;}
+ leyeUpdateMenuExpanded(true);
+ for(const link of nav.querySelectorAll('a[href^="#"]')){if(link.getAttribute("href")===location.hash)link.setAttribute("aria-current","location");else link.removeAttribute("aria-current");}
+ $("leyeAdminMenuClose")?.focus({preventScroll:true});return true;
+}
 function leyeSyncAdminQuickNav(){
  const nav=$("leyeAdminQuickNav");if(!nav)return;
  const role=currentStaff?.role,valid=currentStaff?.active===true&&["admin","admin_viewer"].includes(role);
  nav.hidden=!valid;
+ const mainBtn=$("leyeAdminHamburger");if(mainBtn)mainBtn.hidden=!valid;
  const back=$("leyeAdminReturnMenu");if(back)back.hidden=!valid||window.scrollY<420;
- nav.querySelectorAll("a[data-admin-only]").forEach(node=>{node.title=role==="admin"?"":"此項目前需要行政管理權限";});
+ nav.querySelectorAll("[data-admin-only]").forEach(node=>{node.hidden=role!=="admin";});
+ if(!valid)leyeCloseAdminMenu(false);
 }
 function leyeOpenAdminQuickTarget(hash,scroll=true){
  const role=currentStaff?.role;if(currentStaff?.active!==true||!["admin","admin_viewer"].includes(role))return false;
@@ -2579,9 +2639,30 @@ function leyeOpenAdminQuickTarget(hash,scroll=true){
  return true;
 }
 function leyeInstallAdminQuickNav(){
- const nav=$("leyeAdminQuickNav");if(!nav||nav.dataset.quickReady)return;nav.dataset.quickReady="1";
+ const nav=$("leyeAdminQuickNav"),dlg=$("leyeAdminMenuDialog");if(!nav||!dlg||nav.dataset.quickReady)return;nav.dataset.quickReady="1";
+ for(const id of ["leyeAdminHamburger","leyeAdminReturnMenu"]){const btn=$(id);btn?.addEventListener("click",()=>leyeOpenAdminMenu(btn));}
+ $("leyeAdminMenuClose")?.addEventListener("click",()=>leyeCloseAdminMenu(true));
+ $("leyeMenuFallbackBackdrop")?.addEventListener("click",()=>leyeCloseAdminMenu(true));
+ dlg.addEventListener("cancel",e=>{e.preventDefault();leyeCloseAdminMenu(true);});
+ dlg.addEventListener("close",leyeFinishAdminMenuClose);
+ dlg.addEventListener("click",e=>{if(e.target===dlg){const rect=dlg.getBoundingClientRect();if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)leyeCloseAdminMenu(true);}});
  window.addEventListener("scroll",()=>{const b=$("leyeAdminReturnMenu");if(b)b.hidden=nav.hidden||window.scrollY<420;},{passive:true});
- nav.addEventListener("click",e=>{const link=e.target.closest('a[href^="#"]');if(!link||link.hidden)return;const hash=link.getAttribute("href");e.preventDefault();if(leyeOpenAdminQuickTarget(hash)){if(location.hash!==hash)history.pushState(null,"",hash);}});
+ nav.addEventListener("click",e=>{
+  const link=e.target.closest('a[href^="#"]');if(!link||link.hidden)return;
+  const hash=link.getAttribute("href");e.preventDefault();
+  if(leyeOpenAdminQuickTarget(hash,false)){
+   leyeCloseAdminMenu(false);if(location.hash!==hash)history.pushState(null,"",hash);
+   requestAnimationFrame(()=>{const target=$(hash.slice(1));if(target){target.scrollIntoView({behavior:"smooth",block:"start"});if(!target.hasAttribute("tabindex"))target.setAttribute("tabindex","-1");target.focus({preventScroll:true});}});
+  }
+ });
+ dlg.addEventListener("keydown",e=>{
+  if(e.key==="Escape"&&typeof dlg.showModal!=="function"){e.preventDefault();leyeCloseAdminMenu(true);return;}
+  if(e.key!=="Tab")return;
+  const items=[...dlg.querySelectorAll('button:not([disabled]),a[href]')].filter(el=>!el.hidden&&!el.closest("[hidden]")&&el.getClientRects().length);
+  if(!items.length)return;
+  if(e.shiftKey&&document.activeElement===items[0]){e.preventDefault();items[items.length-1].focus();}
+  else if(!e.shiftKey&&document.activeElement===items[items.length-1]){e.preventDefault();items[0].focus();}
+ });
 }
 function leyeInitialQuickHash(){
  const type=performance.getEntriesByType?.("navigation")?.[0]?.type;
