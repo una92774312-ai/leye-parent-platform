@@ -32,8 +32,8 @@ const dict={
  INVALID_CARE_CLASS:'選擇的班級不符合托育時段，請重新選擇。',
  PICKUP_ALREADY_COMPLETED:'幼兒已完成接送，請由行政老師協助更正。',
  CLASS_CHANGE_EVENT_MISSING:'班級異動尚未完成，請重新核對，不要重複送出。',
- PARENT_SAME_DAY_CUTOFF_1500:'今日線上申請已截止，請聯絡班級導師。',
- HOMEROOM_PHONE_WINDOW:'15:00–16:00 為班級接送忙碌時段，請致電班級導師代辦。',
+ PARENT_SAME_DAY_CUTOFF_1500:'今日線上申請已於15:00截止。15:00–16:05請電話聯繫班級導師；16:05起請聯繫本園負責老師或行政協助。',
+ HOMEROOM_PHONE_WINDOW:'15:00–16:05 為班級接送忙碌時段。若一般請假、晚到或只更換接送人無法送出，請更新頁面後重試。',
  PAST_DATE_CANNOT_CANCEL:'超過期限的請假請聯繫本園協助更正。',
  PAST_LEAVE_CANNOT_CANCEL:'超過期限的請假請聯繫本園協助更正。',
  AFTERCARE_1700_PLAN_REQUIRED:'所選日期沒有適用的固定課後照顧資格。',
@@ -2357,7 +2357,7 @@ html[lang="en"] .todayPickupTimeSub{white-space:normal}
   </button>
   </div>
   <div id="leyeAftercareLeaveForm" style="display:none">
-    <div class="notice noticeBlue">僅取消指定日期的課後照顧，正常上課不受影響。固定17:00或18:00接回的幼兒均可申請，請假日改為16:00接回。當日15:00起請電話聯繫班級導師；其他服務日仍可提前申請。</div>
+    <div class="notice noticeBlue">僅取消指定日期的課後照顧，正常上課不受影響。固定17:00或18:00接回的幼兒均可申請，請假日改為16:00接回。當日15:00起停止線上申請：15:00–16:05請電話聯繫班級導師；16:05起請聯繫本園負責老師或行政。其他服務日仍可提前申請。</div>
     <div class="group"><label class="title">👶 選擇幼兒</label><div id="aftercareLeaveChildren" class="childList"></div></div>
     <div class="group"><label class="title">📅 課後請假日期</label>
       <div style="display:flex;gap:16px;flex-wrap:wrap;margin:8px 0"><label><input type="radio" name="leyeAftercareMode" value="single" checked onchange="leyeToggleAftercareMode()"> 單日</label><label><input type="radio" name="leyeAftercareMode" value="multi" onchange="leyeToggleAftercareMode()"> 連續多日</label></div>
@@ -2573,7 +2573,7 @@ html[lang="en"] .todayPickupTimeSub{white-space:normal}
 
   </div>
 
-  <div class="helper" style="color:#a05b23;font-weight:600">當日臨托線上申請僅受理至15:00前；15:00起請直接電話聯繫班級導師。15:30後提出臨托需求仍依原逾時規定記點一次；原定16:00放學且無課後的幼兒，16:10仍未接回亦列為逾時接送。<br>Same-day online temporary care closes at 15:00. Call the class teacher thereafter. Requests after 15:30 remain subject to the late-pickup rule. Children scheduled for 16:00 pickup without aftercare count as late if not collected by 16:10.</div>
+  <div class="helper" style="color:#a05b23;font-weight:600">當日臨托線上申請僅受理至15:00前；15:00–16:05請電話聯繫班級導師，16:05起請聯繫本園負責老師或行政。15:30後提出臨托需求仍依原逾時規定記點一次；原定16:00放學且無課後的幼兒，16:10仍未接回亦列為逾時接送。<br>Same-day online temporary care closes at 15:00. Call the class teacher from 15:00 to 16:05; from 16:05, contact the preschool for the responsible teacher or administrator. Requests after 15:30 remain subject to the late-pickup rule. Children scheduled for 16:00 pickup without aftercare count as late if not collected by 16:10.</div>
   <details class="simpleDetails"><summary>了解申請與審核流程</summary><p>送出申請 → 本園確認安排 → LINE 通知審核結果及核准的課後班級。請勿重複送出。</p></details>
 
   <div id="cutoff-temporary" class="cutoffPanel" hidden aria-live="polite"></div>
@@ -4597,18 +4597,28 @@ function leyeAfter15(now=new Date()){
 }
 function leyeHomeroomPhoneWindow(now=new Date()){
  const time=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now);
- return time>='15:00'&&time<'16:00';
+ return time>='15:00'&&time<'16:05';
 }
 function leyeCutoffApplies(prefix, dates){
  const sameDay=Array.isArray(dates)&&dates.includes(taipeiPickupToday());
  if(prefix==='pickup')return leyeAfter15()&&currentPickupMode==='提早接孩子';
- if(prefix==='leave')return sameDay&&leyeHomeroomPhoneWindow();
+ // General or daytime partial absence is exempt; only a partial leave extending into aftercare uses the 15:00 phone-only cutoff.
+ if(prefix==='leave'){
+   const partial=document.querySelector('input[name="leaveMode"]:checked')?.value!=='multi'&&document.querySelector('input[name="leaveTimeMode"]:checked')?.value==='partial';
+   const end=$('leaveEndTime')?.value;
+   return sameDay&&partial&&Boolean(end)&&end>'16:00'&&leyeAfter15();
+ }
  if(prefix==='temporary'||prefix==='aftercareLeave')return sameDay&&leyeAfter15();
  return false;
 }
 function leyeCutoffDates(prefix){
  try{return prefix==='temporary'?getTemporaryDates():prefix==='aftercareLeave'?leyeAftercareDates():prefix==='leave'?getSelectedLeaveDates():[taipeiPickupToday()];}
  catch(_){return [];}
+}
+function leyePhoneCutoffGuidance(now=new Date(),en=false){
+ return leyeHomeroomPhoneWindow(now)
+  ? (en?'15:00–16:05: please call your child’s class teacher.':'15:00–16:05 為班級接送忙碌時段；請電話聯繫班級導師代辦。')
+  : (en?'From 16:05, please call the preschool; the teacher responsible for current care or the administrator will assist. Same-day online applications remain closed.':'16:05 起請聯繫本園，由當時負責照顧的老師或行政協助；今日線上申請仍不重新開放。');
 }
 function leyeRenderCutoff(prefix,force=false){
  const panel=$('cutoff-'+prefix);if(!panel)return false;
@@ -4618,12 +4628,13 @@ function leyeRenderCutoff(prefix,force=false){
  const en=document.documentElement.lang==='en';
  const selected=selectedChildren(prefix);
  const list=selected.length?selected:children;
- const groups=[...new Map(list.filter(c=>CLASS_PHONE_EXT[c.classId]).map(c=>[c.classId,c])).values()];
+ const now=new Date();
+ const groups=leyeHomeroomPhoneWindow(now)?[...new Map(list.filter(c=>CLASS_PHONE_EXT[c.classId]).map(c=>[c.classId,c])).values()]:[];
  const names={C01:'Cherry',C02:'Apple',C03:'Butterfly',C04:'Rabbit',C05:'Bee',C06:'Kangaroo',C07:'Sheep',C08:'Penguin'};
- const html='<strong>'+ (en?'Same-day requests closed at 15:00':'今日線上申請已於 15:00 截止')+'</strong><p>'+ (en?'Please call your child’s class teacher for same-day changes. Future dates remain available.':'如有今日臨時異動，請直接電話聯繫班級導師。其他日期仍可提前申請。')+'</p>'+groups.map(c=>{
+ const html='<strong>'+ (en?'Same-day requests closed at 15:00':'今日線上申請已於 15:00 截止')+'</strong><p>'+ (leyePhoneCutoffGuidance(now,en)+(en?' Future dates remain available.':' 其他日期仍可提前申請。'))+'</p>'+groups.map(c=>{
  const ext=CLASS_PHONE_EXT[c.classId],name=en?names[c.classId]:c.className;
  return '<div class="cutoffPhone"><b>'+escapeHtml(name)+'</b><span>04-22121293 #'+ext+'</span><a href="tel:'+SCHOOL_PHONE+','+ext+'">'+(en?'☎ Call class':'☎ 撥打班級電話')+'</a></div>';
- }).join('')+(!groups.length?'<p><a href="tel:'+SCHOOL_PHONE+'">04-22121293</a></p>':'')+'<small>'+(en?'If the extension is not dialed automatically, enter the number shown above.':'如未自動轉接，請於接通後手動輸入上述分機。')+'</small>';
+ }).join('')+(!groups.length?'<p><a href="tel:'+SCHOOL_PHONE+'">04-22121293</a></p>':'')+(groups.length?'<small>'+(en?'If the extension is not dialed automatically, enter the number shown above.':'如未自動轉接，請於接通後手動輸入上述分機。')+'</small>':'');
  if(panel.dataset.rendered!==html){panel.innerHTML=html;panel.dataset.rendered=html;}
  return true;
 }
@@ -5115,11 +5126,7 @@ async function submitPickup(){
   }
 
 
-  if(leyeHomeroomPhoneWindow() && scheduledTime==='16:00'){
-    leyeRenderCutoff('pickup',true);
-    alert('15:00–16:00 班級導師正在準備接送，原訂16:00接回的異動請直接電話聯繫班級導師。');
-    return;
-  }
+  // A late notice or person-only change is exempt from the 15:00 phone-only cutoff. Existing due-window and completed-pickup validations remain.
 
   // 一般接送必須與本園原訂時段相同，避免當日誤選導致後續逾時統計錯誤。
   if(['normal_1600','first_1700','second_1800'].includes(pickupModeCode)){
@@ -5290,7 +5297,7 @@ async function submitPickup(){
 
     alert(
 
-      String(e.message||e).includes("PARENT_SAME_DAY_CUTOFF_1500") ? "今日提早接送線上申請已於15:00截止，請致電班級導師。" : "接送通知送出失敗。\n\n"
+      String(e.message||e).includes("PARENT_SAME_DAY_CUTOFF_1500") ? ("今日提早接送線上申請已於15:00截止。"+leyePhoneCutoffGuidance()) : "接送通知送出失敗。\n\n"
       +
       (
         leyeUiMessage(e)
@@ -5376,7 +5383,7 @@ async function leyeSubmitAftercareLeave(){
    p_child_ids:list.map(c=>c.id),p_dates:dates,p_note:note||null
   });
   if(error){
-   const messages={PARENT_SAME_DAY_CUTOFF_1500:"今日線上申請已於15:00截止，請致電班級導師。",AFTERCARE_1700_PLAN_REQUIRED:"所選日期沒有17:00或18:00固定課後照顧資格，請確認申請日期。",FULL_DAY_LEAVE_CONFLICT:"所選日期已有整日請假，無須再申請課後請假。",CARE_REQUEST_CONFLICT:"所選日期已有臨托或延托申請，請先確認該申請。",PICKUP_ALREADY_COMPLETED:"所選日期已完成接送登記，無法再申請課後請假。",AFTERCARE_LEAVE_ALREADY_EXISTS:"所選日期已有課後請假紀錄，無須重複申請。",REQUEST_DATE_OUT_OF_RANGE:"請選擇今天起30天內的日期。",SCHOOL_CLOSED:"所選日期非上課日，請重新選擇。"};
+   const messages={PARENT_SAME_DAY_CUTOFF_1500:"今日線上申請已於15:00截止。"+leyePhoneCutoffGuidance(),AFTERCARE_1700_PLAN_REQUIRED:"所選日期沒有17:00或18:00固定課後照顧資格，請確認申請日期。",FULL_DAY_LEAVE_CONFLICT:"所選日期已有整日請假，無須再申請課後請假。",CARE_REQUEST_CONFLICT:"所選日期已有臨托或延托申請，請先確認該申請。",PICKUP_ALREADY_COMPLETED:"所選日期已完成接送登記，無法再申請課後請假。",AFTERCARE_LEAVE_ALREADY_EXISTS:"所選日期已有課後請假紀錄，無須重複申請。",REQUEST_DATE_OUT_OF_RANGE:"請選擇今天起30天內的日期。",SCHOOL_CLOSED:"所選日期非上課日，請重新選擇。"};
    const code=Object.keys(messages).find(k=>String(error.message||"").includes(k));
    throw Error(code?messages[code]:"課後請假送出失敗，請聯絡本園確認。");
   }
@@ -5459,7 +5466,7 @@ async function submitLeave(){
     alert("指定時段須介於 08:00–18:00，且結束時間必須晚於開始時間。");return;
   }
   if(partialTime && dates.includes(taipeiPickupToday()) && leyeAfter15() && leaveEndTime>"16:00"){
-    alert("15:00起不得線上新增含課後時段的當日指定時段請假。請直接聯繫班級導師。");return;
+    alert("15:00起不得線上新增含課後時段的當日指定時段請假。"+leyePhoneCutoffGuidance());return;
   }
   const reason =
     $("leaveReason").value;
@@ -5996,7 +6003,7 @@ async function submitTemporary(){
     void refreshCareTimeEligibility('extended');
   }catch(e){
     console.error('臨托批次申請結果無法確認',e);
-    if(String(e.message||e).includes('PARENT_SAME_DAY_CUTOFF_1500'))alert('今日臨托線上申請已於15:00截止，請致電班級導師。');
+    if(String(e.message||e).includes('PARENT_SAME_DAY_CUTOFF_1500'))alert('今日臨托線上申請已於15:00截止。'+leyePhoneCutoffGuidance());
     else showCareBatchUnconfirmed('temporary',list,dates);
   }finally{
     temporarySubmitting=false;
